@@ -1665,7 +1665,15 @@ export function Editor({ className, ...props }: React.ComponentProps<'div'>) {
             {
               type: 'checkbox_list_item',
               checked: false,
-              content: [{ type: 'text', text: 'Type : to insert an emoji' }],
+              content: [
+                { type: 'text', text: 'Type ' },
+                {
+                  marks: { code: true },
+                  text: ':',
+                  type: 'text',
+                },
+                { type: 'text', text: ' to insert an emoji' },
+              ],
             },
             {
               type: 'divider',
