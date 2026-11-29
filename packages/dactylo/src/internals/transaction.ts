@@ -1678,7 +1678,7 @@ export class TransactionPipeline {
    * with the given emoji in the current {@link TextNode}.
    *
    * Enforces core constraints invariants:
-   *  - A emojis trigger is currently being buffered.
+   *  - An emojis trigger is currently being buffered.
    *  - The emoji to insert is a non-empty string.
    *  - The emojis trigger buffer is confirmed by a user action.
    *  - When the emojis trigger buffer is confirmed, the opened character and the query text are replaced
