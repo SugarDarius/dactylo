@@ -4824,3 +4824,213 @@ describe('Dactylo commands batch', () => {
     expect(editor.mentions.tools.getBufferedText()).toBeNull()
   })
 })
+
+const EXPORT_CREATED_AT = '2026-11-23T00:00:00.000Z'
+
+function exportNodeBase() {
+  return {
+    createdAt: EXPORT_CREATED_AT,
+    metadata: { bag: 'node' },
+    updatedAt: null,
+  }
+}
+
+function exportBlockBase() {
+  return {
+    createdAt: EXPORT_CREATED_AT,
+    metadata: { bag: 'block' },
+    updatedAt: null,
+  }
+}
+
+function exportMarks() {
+  return {
+    bold: false,
+    code: false,
+    italic: false,
+    strikethrough: false,
+    underline: false,
+  }
+}
+
+function exportTextNode(text = 'Hello') {
+  return {
+    ...exportNodeBase(),
+    marks: exportMarks(),
+    text,
+    type: 'text' as const,
+  }
+}
+
+describe('Dactylo export', () => {
+  test('toJSON snapshots the empty editor as a paragraph with an empty text node', () => {
+    const editor = makeEditor()
+    const json = editor.export.toJSON()
+    const [block] = json.blocks
+
+    expect(json.blocks).toHaveLength(1)
+    if (block === undefined || block.type !== 'paragraph') {
+      throw new Error('Expected a paragraph block')
+    }
+
+    expect(block).not.toHaveProperty('id')
+    expect(block).not.toHaveProperty('parentId')
+    expect(block).not.toHaveProperty('posKey')
+    expect(block).not.toHaveProperty('__type')
+    expect(block.content).toHaveLength(1)
+    const [node] = block.content
+    if (node === undefined || node.type !== 'text') {
+      throw new Error('Expected a text node')
+    }
+
+    expect(node).not.toHaveProperty('id')
+    expect(node.text).toBe('')
+    expect(node.marks).toEqual(exportMarks())
+    expect(node.updatedAt).toBeNull()
+  })
+
+  test('toJSON maps initialContent, drops identity, and keeps mention entity.id', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            ...exportBlockBase(),
+            content: [exportTextNode('Title')],
+            level: 2,
+            type: 'heading',
+          },
+          {
+            ...exportBlockBase(),
+            content: [
+              exportTextNode('Hello'),
+              {
+                ...exportNodeBase(),
+                entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+                type: 'mention',
+              },
+            ],
+            type: 'paragraph',
+          },
+          {
+            ...exportBlockBase(),
+            type: 'divider',
+          },
+        ],
+      },
+    })
+    const json = editor.export.toJSON()
+
+    expect(json.blocks.map((block) => block.type)).toEqual([
+      'heading',
+      'paragraph',
+      'divider',
+    ])
+
+    const [heading, paragraph, divider] = json.blocks
+    if (
+      heading === undefined ||
+      paragraph === undefined ||
+      divider === undefined
+    ) {
+      throw new Error('Expected heading, paragraph, and divider')
+    }
+
+    expect(heading).not.toHaveProperty('id')
+    expect(heading).not.toHaveProperty('parentId')
+    expect(heading).not.toHaveProperty('posKey')
+    expect(paragraph).not.toHaveProperty('id')
+    expect(divider).not.toHaveProperty('content')
+
+    if (heading.type !== 'heading' || paragraph.type !== 'paragraph') {
+      throw new Error('Expected heading and paragraph types')
+    }
+
+    expect(heading.level).toBe(2)
+    expect(heading.createdAt).toBe(EXPORT_CREATED_AT)
+    expect(paragraph.content.map((node) => node.type)).toEqual([
+      'text',
+      'mention',
+    ])
+    const [, mention] = paragraph.content
+    if (mention === undefined || mention.type !== 'mention') {
+      throw new Error('Expected a mention node')
+    }
+
+    expect(mention).not.toHaveProperty('id')
+    expect(mention.entity).toEqual({
+      data: { email: 'jane@example.com' },
+      id: 'user_1',
+    })
+  })
+
+  test('toJSON is always executable while read-only', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    editor.setEditable(false)
+
+    const json = editor.export.toJSON()
+    const [block] = json.blocks
+    if (block === undefined || block.type !== 'paragraph') {
+      throw new Error('Expected a paragraph block')
+    }
+    if (block.content[0] === undefined || block.content[0].type !== 'text') {
+      throw new Error('Expected a text node')
+    }
+
+    expect(block.content[0].text).toBe('Hello')
+  })
+
+  test('toJSON emits export/to-json tool events', () => {
+    const editor = makeEditor()
+    const tools: DactyloToolEvent[] = []
+    editor.events.tools.subscribe((event) => {
+      tools.push(event)
+    })
+
+    const json = editor.export.toJSON()
+
+    expect(tools).toEqual([
+      expect.objectContaining({
+        result: json,
+        status: 'success',
+        tool: 'export/to-json',
+      }),
+    ])
+  })
+
+  test('toJSON reuses the same object until the document changes', () => {
+    const editor = makeTypingEditor()
+    const first = editor.export.toJSON()
+    const second = editor.export.toJSON()
+
+    expect(second).toBe(first)
+
+    editor.selection.commands.focus()
+    expect(editor.export.toJSON()).toBe(first)
+
+    typeText(editor, 'Hi')
+    const afterType = editor.export.toJSON()
+    expect(afterType).not.toBe(first)
+    expect(afterType.blocks[0]).not.toBe(first.blocks[0])
+  })
+
+  test('toJSON reuses unchanged block JSON after a sibling edit', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    const inserted = editor.blocks.commands.insert({
+      pos: { type: 'end' },
+      spec: { type: 'paragraph' },
+    })
+    if (!inserted) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const before = editor.export.toJSON()
+    typeText(editor, 'x')
+    const afterJson = editor.export.toJSON()
+
+    expect(afterJson.blocks[0]).toBe(before.blocks[0])
+    expect(afterJson.blocks[1]).not.toBe(before.blocks[1])
+  })
+})
