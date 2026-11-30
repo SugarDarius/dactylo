@@ -1694,6 +1694,9 @@ export function Editor({ className, ...props }: React.ComponentProps<'div'>) {
             },
           ],
         }}
+        onChange={(json) => {
+          console.log('document changed', json)
+        }}
       >
         <Toolbar />
         <EditableListener />

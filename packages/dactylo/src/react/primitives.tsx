@@ -56,6 +56,7 @@ import {
   ROOT_ATTR_NAME,
   TEXT_NODE_ATTR_NAME,
 } from '../internals/constants'
+import type { DocumentJsonOutput } from '../internals/document-json-output'
 import { paintTextForDOM } from '../internals/dom'
 import {
   ComposerEditableProvider,
@@ -69,6 +70,7 @@ import {
   useCommandTriggerPointer,
   useComposer,
   useComposerEditable,
+  useDocumentStatus,
   useEditable,
   useEditableBlock,
   useEditableNode,
@@ -99,6 +101,7 @@ import {
   COMPOSER_MENTION_NODE_NAME,
   COMPOSER_NUMBERED_LIST_ITEM_BLOCK_NAME,
   COMPOSER_NUMBERED_LIST_ITEM_MARKER_NUMBERING_NAME,
+  COMPOSER_ON_CHANGE_NAME,
   COMPOSER_PARAGRAPH_BLOCK_NAME,
   COMPOSER_QUOTE_BLOCK_MARKER_BORDER_NAME,
   COMPOSER_QUOTE_BLOCK_NAME,
@@ -131,6 +134,7 @@ import type {
   ComposerMentionNodeProps,
   ComposerNumberedListItemBlockMarkerNumberingProps,
   ComposerNumberedListItemBlockProps,
+  ComposerOnChangeProps,
   ComposerParagraphBlockProps,
   ComposerQuoteBlockMarkerBorderProps,
   ComposerQuoteBlockProps,
@@ -149,7 +153,44 @@ const EDITABLE_OUTLINE_STYLE: React.CSSProperties = {
 // --- Composer.Root ─────────────────────────────────────────-------
 
 /**
+ * Adds the on change component to the composer.
+ * Triggers the `onChange` callback when:
+ *  - {@link DocumentStatus} is set to `ready`
+ *  - {@link DocumentState} is changed.
+ *
+ * @private
+ */
+const ComposerOnChange = memo<React.PropsWithChildren<ComposerOnChangeProps>>(
+  ({ onChange, children }) => {
+    const { editor } = useComposer()
+    const docStatus = useDocumentStatus()
+
+    const stableOnChange = useStableCallback((json: DocumentJsonOutput): void =>
+      onChange?.(json),
+    )
+
+    useEffect(() => {
+      if (docStatus !== 'ready') {
+        return
+      }
+
+      const unsub = editor.subscribe(() => {
+        const json = editor.export.toJSON()
+
+        stableOnChange(json)
+      })
+
+      return unsub
+    }, [editor, stableOnChange, docStatus])
+
+    return children
+  },
+)
+ComposerOnChange.displayName = COMPOSER_ON_CHANGE_NAME
+
+/**
  * Adds the root of the composers.
+ *
  * @example
  * ```tsx
  * import { Composer } from '@sugardarius/dactylo/react'
@@ -181,6 +222,7 @@ const ComposerRoot = forwardRef<HTMLDivElement, ComposerRootProps>(
       placeholder,
       pipeline,
       quote,
+      onChange,
       ...props
     },
     forwardedRef,
@@ -225,7 +267,9 @@ const ComposerRoot = forwardRef<HTMLDivElement, ComposerRootProps>(
         aria-roledescription='root'
         style={{ position: 'relative' }}
       >
-        <ComposerProvider value={ctx}>{children}</ComposerProvider>
+        <ComposerProvider value={ctx}>
+          <ComposerOnChange onChange={onChange}>{children}</ComposerOnChange>
+        </ComposerProvider>
       </div>
     )
   },
@@ -246,6 +290,8 @@ ComposerRoot.displayName = COMPOSER_ROOT_NAME
  *  - `[data-dactylo-command-trigger-query="…"]`
  *  - `[data-dactylo-emojis-trigger-query="…"]`
  *  - `[data-dactylo-mention-query="…"]`
+ *
+ * @private
  */
 const ComposerInlineQueryNode = memo<
   React.PropsWithChildren<ComposerInlineQueryNodeProps>
@@ -478,7 +524,10 @@ export const ComposerMentionNode = memo(
 )
 ComposerMentionNode.displayName = COMPOSER_MENTION_NODE_NAME
 
-/** Adds a slot inline content component for a block with inline content to the composer. */
+/**
+ * Adds a slot inline content component for a block with inline content to the composer.
+ * @private
+ */
 const ComposerSlotInlineContent = memo<ComposerSlotInlineContentProps>(
   ({ content }) => {
     const { components } = useComposerEditable()
@@ -572,7 +621,10 @@ const ComposerParagraphBlock = forwardRef<
 })
 ComposerParagraphBlock.displayName = COMPOSER_PARAGRAPH_BLOCK_NAME
 
-/** Quote block marker border primitive for the composer. */
+/**
+ * Quote block marker border primitive for the composer.
+ * @private
+ */
 const ComposerQuoteBlockMarkerBorder =
   memo<ComposerQuoteBlockMarkerBorderProps>((props) => <div {...props} />)
 ComposerQuoteBlockMarkerBorder.displayName =
@@ -641,7 +693,10 @@ const ComposerQuoteBlock = forwardRef<HTMLDivElement, ComposerQuoteBlockProps>(
 )
 ComposerQuoteBlock.displayName = COMPOSER_QUOTE_BLOCK_NAME
 
-/** Headings primitive for the composer. */
+/**
+ * Headings primitive for the composer.
+ * @private
+ */
 const ComposerHeadingsPrimitive = COMPOSER_HEADING_LEVELS.reduce(
   (headings, level) => {
     const Heading = forwardRef<
@@ -719,7 +774,10 @@ const ComposerHeadingBlock = forwardRef<
 })
 ComposerHeadingBlock.displayName = COMPOSER_HEADING_BLOCK_NAME
 
-/** Bullet list item marker dot primitive for the composer. */
+/**
+ * Bullet list item marker dot primitive for the composer.
+ * @private
+ */
 const ComposerBulletListItemMarkerDot =
   memo<ComposerBulletListItemBlockMarkerDotProps>((props) => <div {...props} />)
 ComposerBulletListItemMarkerDot.displayName =
@@ -788,7 +846,10 @@ const ComposerBulletListItemBlock = forwardRef<
 })
 ComposerBulletListItemBlock.displayName = COMPOSER_BULLET_LIST_ITEM_BLOCK_NAME
 
-/** Numbered list item marker numbering primitive for the composer. */
+/**
+ * Numbered list item marker numbering primitive for the composer.
+ * @private
+ */
 const ComposerNumberedListItemMarkerNumbering =
   memo<ComposerNumberedListItemBlockMarkerNumberingProps>(
     ({ numbering, ...props }) => <div {...props}>{numbering}</div>,
@@ -862,7 +923,10 @@ const ComposerNumberedListItemBlock = forwardRef<
 ComposerNumberedListItemBlock.displayName =
   COMPOSER_NUMBERED_LIST_ITEM_BLOCK_NAME
 
-/** Checkbox list item block checkbox primitive for the composer. */
+/**
+ * Checkbox list item block checkbox primitive for the composer.
+ * @private
+ */
 const ComposerCheckboxListItemCheckbox =
   memo<ComposerCheckboxListItemCheckboxProps>(
     ({ disabled, checked, onCheckedChange, ...props }) => {
@@ -973,7 +1037,10 @@ const ComposerCheckboxListItemBlock = forwardRef<
 ComposerCheckboxListItemBlock.displayName =
   COMPOSER_CHECKBOX_LIST_ITEM_BLOCK_NAME
 
-/** Divider block separator primitive for the composer. */
+/**
+ * Divider block separator primitive for the composer.
+ * @private
+ */
 const ComposerDividerBlockSeparator = memo<ComposerDividerBlockSeparatorProps>(
   (props) => <div {...props} />,
 )
@@ -1020,7 +1087,10 @@ const ComposerDividerBlock = forwardRef<
 })
 ComposerDividerBlock.displayName = COMPOSER_DIVIDER_BLOCK_NAME
 
-/** Renders a block based on its type. */
+/**
+ * Renders a block based on its type.
+ * @private
+ */
 const ComposerSlotBlock = memo<ComposerSlotBlockProps>(
   ({ blockId, ...props }) => {
     const { components } = useComposerEditable()
@@ -1088,7 +1158,10 @@ const ComposerSlotBlock = memo<ComposerSlotBlockProps>(
 )
 ComposerSlotBlock.displayName = COMPOSER_SLOT_BLOCK_NAME
 
-/** Renders the composed blocks. */
+/**
+ * Renders the composed blocks.
+ * @private
+ */
 const ComposerBlocks = memo(
   forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
     (props, forwardedRef) => {

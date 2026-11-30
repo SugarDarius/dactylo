@@ -309,7 +309,7 @@ export function useDocumentStatusListener(
 }
 
 /**
- * Get informed once when the document is ready to work with.
+ * Get informed **once** when the document is ready to work with.
  *
  * @example
  * ```tsx

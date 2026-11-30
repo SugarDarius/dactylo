@@ -3,6 +3,9 @@ import type { HeadingBlock } from '../../internals/blocks'
 /** Root component name. */
 export const COMPOSER_ROOT_NAME = 'Composer.Root'
 
+/** OnChange component name. */
+export const COMPOSER_ON_CHANGE_NAME = 'Composer.OnChange'
+
 /** Editable component name. */
 export const COMPOSER_EDITABLE_NAME = 'Composer.Editable'
 

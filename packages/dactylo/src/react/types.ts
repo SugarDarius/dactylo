@@ -9,6 +9,7 @@ import type {
   ParagraphBlock,
   QuoteBlock,
 } from '../internals/blocks'
+import type { DocumentJsonOutput } from '../internals/document-json-output'
 import type {
   InlineNode,
   LineBreakNode,
@@ -51,9 +52,19 @@ export interface ComposerContext {
 
 // --- Composer.Root ─────────────────────────────────────────-------
 
+/**
+ * Props for declaring the composer onchange component.
+ * @private
+ */
+export interface ComposerOnChangeProps {
+  onChange?: (json: DocumentJsonOutput) => void
+}
+
 /** Props for declaring the composer root component. */
 export interface ComposerRootProps
-  extends React.HTMLAttributes<HTMLDivElement>, DactyloOptions {
+  extends
+    Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'>,
+    DactyloOptions {
   /**
    * Whether to render the composer root only on the client side.
    * 👉🏻 Set it to `false` if there is server-side rendering in the app
@@ -62,6 +73,34 @@ export interface ComposerRootProps
    * Defaults to `false`.
    */
   clientOnly?: boolean
+
+  /**
+   * Callback function triggered when the {@link DocumentState} changes.
+   * Selection-only updates do not fire it.
+   *
+   * Do not fires neither after the transactions applied for `initialContent` prop are made.
+   *
+   * @example
+   * ```tsx
+   * <Composer.Root
+   *  onChange={(json) => {
+   *    localStorage.set('document', JSON.stringify(json))
+   *    // JSON output:
+   *    {
+   *      blocks: [
+   *        {
+   *          type: 'paragraph',
+   *          content: [
+   *           { type: 'text', text: 'Hello, world!, … },
+   *         ],
+   *        },
+   *      ],
+   *    }
+   *  }}
+   * />
+   * ```
+   */
+  onChange?: (json: DocumentJsonOutput) => void
 }
 
 // --- Composer.Editable ─────────────────────────────────────────---

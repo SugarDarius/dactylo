@@ -1551,7 +1551,7 @@ export interface DactyloExportApi {
    * @example
    * ```ts
    * const json = editor.export.toJSON()
-   * localStore.set('document', JSON.stringify(json))
+   * localStorage.set('document', JSON.stringify(json))
    * ```
    */
   readonly toJSON: () => DocumentJsonOutput
