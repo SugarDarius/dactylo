@@ -1,6 +1,11 @@
 'use client'
 
-import type { BlockId, MarkKey, Selection } from '@sugardarius/dactylo'
+import type {
+  BlockId,
+  DocumentJsonInput,
+  MarkKey,
+  Selection,
+} from '@sugardarius/dactylo'
 import type {
   ComposerBulletListItemBlockMarkerDotProps,
   ComposerBulletListItemBlockProps,
@@ -1589,7 +1594,11 @@ export function EmojisTriggerSuggestions() {
   )
 }
 
-export function Editor({ className, ...props }: React.ComponentProps<'div'>) {
+export function Editor({
+  className,
+  initialContent,
+  ...props
+}: React.ComponentProps<'div'> & { initialContent?: DocumentJsonInput }) {
   return (
     <div
       className={cn('relative flex w-full max-w-6xl flex-col', className)}
@@ -1604,96 +1613,98 @@ export function Editor({ className, ...props }: React.ComponentProps<'div'>) {
         mentions={{ enabled: true }}
         commandTrigger={{ enabled: true, abortOnConsecutiveSpaces: true }}
         emojisTrigger={{ enabled: true, abortOnConsecutiveSpaces: true }}
-        initialContent={{
-          blocks: [
-            {
-              content: [
-                {
-                  text: 'Welcome to Dactylo 🚀',
-                  type: 'text',
-                },
-              ],
-              level: 1,
-              type: 'heading',
-            },
+        initialContent={
+          initialContent ?? {
+            blocks: [
+              {
+                content: [
+                  {
+                    text: 'Welcome to Dactylo 🚀',
+                    type: 'text',
+                  },
+                ],
+                level: 1,
+                type: 'heading',
+              },
 
-            {
-              type: 'quote',
-              content: [
-                {
-                  type: 'text',
-                  text: '"🇫🇷 dactylo (dactylographie)" - is the action of typing text onto a keyboard.',
-                },
-              ],
-            },
-            {
-              type: 'divider',
-            },
-            {
-              content: [
-                {
-                  text: 'Type ',
-                  type: 'text',
-                },
-                {
-                  marks: { code: true },
-                  text: '/',
-                  type: 'text',
-                },
-                {
-                  text: ' to open the command menu and discover blocks and features.',
-                  type: 'text',
-                },
-              ],
-              type: 'paragraph',
-            },
-            {
-              type: 'checkbox_list_item',
-              checked: false,
-              content: [{ type: 'text', text: 'Try markdown shortcuts' }],
-            },
-            {
-              type: 'checkbox_list_item',
-              checked: false,
-              content: [{ type: 'text', text: 'Try a slash command' }],
-            },
-            {
-              type: 'checkbox_list_item',
-              checked: false,
-              content: [{ type: 'text', text: 'Mention someone' }],
-            },
-            {
-              type: 'checkbox_list_item',
-              checked: false,
-              content: [
-                { type: 'text', text: 'Type ' },
-                {
-                  marks: { code: true },
-                  text: ':',
-                  type: 'text',
-                },
-                { type: 'text', text: ' to insert an emoji' },
-              ],
-            },
-            {
-              type: 'divider',
-            },
-            {
-              content: [{ text: 'Make it yours 🪄', type: 'text' }],
-              level: 3,
-              type: 'heading',
-            },
-            {
-              content: [
-                {
-                  text: '',
-                  type: 'text',
-                },
-              ],
-              type: 'paragraph',
-            },
-          ],
-        }}
+              {
+                type: 'quote',
+                content: [
+                  {
+                    type: 'text',
+                    text: '"🇫🇷 dactylo (dactylographie)" - is the action of typing text onto a keyboard.',
+                  },
+                ],
+              },
+              {
+                type: 'divider',
+              },
+              {
+                content: [
+                  {
+                    text: 'Type ',
+                    type: 'text',
+                  },
+                  {
+                    marks: { code: true },
+                    text: '/',
+                    type: 'text',
+                  },
+                  {
+                    text: ' to open the command menu and discover blocks and features.',
+                    type: 'text',
+                  },
+                ],
+                type: 'paragraph',
+              },
+              {
+                type: 'checkbox_list_item',
+                checked: false,
+                content: [{ type: 'text', text: 'Try markdown shortcuts' }],
+              },
+              {
+                type: 'checkbox_list_item',
+                checked: false,
+                content: [{ type: 'text', text: 'Try a slash command' }],
+              },
+              {
+                type: 'checkbox_list_item',
+                checked: false,
+                content: [{ type: 'text', text: 'Mention someone' }],
+              },
+              {
+                type: 'checkbox_list_item',
+                checked: false,
+                content: [
+                  { type: 'text', text: 'Type ' },
+                  {
+                    marks: { code: true },
+                    text: ':',
+                    type: 'text',
+                  },
+                  { type: 'text', text: ' to insert an emoji' },
+                ],
+              },
+              {
+                type: 'divider',
+              },
+              {
+                content: [{ text: 'Make it yours 🪄', type: 'text' }],
+                level: 3,
+                type: 'heading',
+              },
+              {
+                content: [
+                  {
+                    text: '',
+                    type: 'text',
+                  },
+                ],
+                type: 'paragraph',
+              },
+            ],
+          }
+        }
         onChange={(json) => {
           console.log('document changed', json)
         }}
