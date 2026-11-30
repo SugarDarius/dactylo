@@ -36,6 +36,15 @@ export type OptionalInputSeededModelProperties<T> = Omit<
 > &
   Partial<Pick<T, Extract<keyof T, InputSeededModelProperties>>>
 
+/** Makes `content` property from a model type to its JSON input/output schema. */
+export type ToContentJson<T, C> = T extends unknown
+  ? 'content' extends keyof T
+    ? Omit<T, 'content'> & {
+        readonly content: readonly C[]
+      }
+    : T
+  : never
+
 // ---Input Schema -----------────────────────────-------------------
 
 /** Converts a type from Dactylo model {@link InlineNode} or {@link Block} to its JSON input schema. */
@@ -49,15 +58,6 @@ export type ToJsonInput<T> = T extends unknown
 export type ToMarksJsonInput<T> = T extends unknown
   ? 'marks' extends keyof T
     ? Omit<T, 'marks'> & { readonly marks?: Partial<Marks> }
-    : T
-  : never
-
-/** Makes `content` property from a model type to its JSON input schema. */
-export type ToContentJsonInput<T, C> = T extends unknown
-  ? 'content' extends keyof T
-    ? Omit<T, 'content'> & {
-        readonly content: readonly C[]
-      }
     : T
   : never
 

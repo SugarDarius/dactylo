@@ -18,7 +18,7 @@ import type {
   QuoteBlock,
 } from './blocks'
 import type {
-  ToContentJsonInput,
+  ToContentJson,
   ToJsonInput,
   ToMarksJsonInput,
 } from './document-json-schema'
@@ -63,37 +63,37 @@ export type InlineNodeJsonInput =
   | LineBreakNodeJsonInput
 
 /** JSON input schema for {@link HeadingBlock}. */
-export type HeadingBlockJsonInput = ToContentJsonInput<
+export type HeadingBlockJsonInput = ToContentJson<
   ToJsonInput<HeadingBlock>,
   InlineNodeJsonInput
 >
 
 /** JSON input schema for {@link ParagraphBlock}. */
-export type ParagraphBlockJsonInput = ToContentJsonInput<
+export type ParagraphBlockJsonInput = ToContentJson<
   ToJsonInput<ParagraphBlock>,
   InlineNodeJsonInput
 >
 
 /** JSON input schema for {@link QuoteBlock}. */
-export type QuoteBlockJsonInput = ToContentJsonInput<
+export type QuoteBlockJsonInput = ToContentJson<
   ToJsonInput<QuoteBlock>,
   InlineNodeJsonInput
 >
 
 /** JSON input schema for {@link BulletListItemBlock}. */
-export type BulletListItemBlockJsonInput = ToContentJsonInput<
+export type BulletListItemBlockJsonInput = ToContentJson<
   ToJsonInput<BulletListItemBlock>,
   InlineNodeJsonInput
 >
 
 /** JSON input schema for {@link NumberedListItemBlock}. */
-export type NumberedListItemBlockJsonInput = ToContentJsonInput<
+export type NumberedListItemBlockJsonInput = ToContentJson<
   ToJsonInput<NumberedListItemBlock>,
   InlineNodeJsonInput
 >
 
 /** JSON input schema for {@link CheckboxListItemBlock}. */
-export type CheckboxListItemBlockJsonInput = ToContentJsonInput<
+export type CheckboxListItemBlockJsonInput = ToContentJson<
   ToJsonInput<CheckboxListItemBlock>,
   InlineNodeJsonInput
 >
@@ -143,7 +143,7 @@ export type BlockJsonInput =
  * DocumentState / EditorContext   ← the in-memory source of truth
  * ```
  *
- * What you write vs what Dactylo owns:
+ * What developers write vs what {@link Dactylo} owns:
  *
  * | Field              | In this JSON                         | After import into {@link DocumentState}      |
  * |--------------------|--------------------------------------|----------------------------------------------|
@@ -165,7 +165,7 @@ export type BlockJsonInput =
  * paragraph, same as omitting `initialContent`. Extra keys are ignored.
  *
  *
- * Nested blocks (`parentId`) are not supported yet.
+ * Nested blocks (`parentId / children`) are not supported yet.
  *
  * @example
  * ```ts

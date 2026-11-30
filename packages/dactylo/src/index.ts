@@ -94,6 +94,22 @@ export type {
   QuoteBlockJsonInput,
   TextNodeJsonInput,
 } from './internals/document-json-input'
+export type {
+  BulletListItemBlockJsonOutput,
+  BlockJsonOutput,
+  CheckboxListItemBlockJsonOutput,
+  DocumentJsonOutput,
+  DividerBlockJsonOutput,
+  HeadingBlockJsonOutput,
+  InlineNodeJsonOutput,
+  LineBreakNodeJsonOutput,
+  LinkNodeJsonOutput,
+  MentionNodeJsonOutput,
+  NumberedListItemBlockJsonOutput,
+  ParagraphBlockJsonOutput,
+  QuoteBlockJsonOutput,
+  TextNodeJsonOutput,
+} from './internals/document-json-output'
 export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
 export type { InlineBufferPointer } from './internals/inline-buffer'
