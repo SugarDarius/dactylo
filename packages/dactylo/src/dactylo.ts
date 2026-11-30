@@ -43,6 +43,14 @@ import {
 } from './internals/document'
 import type { DocumentStatus } from './internals/document'
 import type { DocumentJsonInput } from './internals/document-json-input'
+import {
+  createDocumentJsonExportCache,
+  serializeDocumentToJson,
+} from './internals/document-json-output'
+import type {
+  DocumentJsonExportCache,
+  DocumentJsonOutput,
+} from './internals/document-json-output'
 import { DOMManager } from './internals/dom-manager'
 import { isMarkActiveInContext } from './internals/editor-context'
 import type { EditorContext } from './internals/editor-context'
@@ -354,6 +362,9 @@ export type DactyloTool =
   | 'emojis-trigger/is-buffering'
   | 'emojis-trigger/get-buffered-text'
   | 'emojis-trigger/get-pointer'
+
+  /** Export tools. */
+  | 'export/to-json'
 
 /** Discriminated union of commands that can be executed by the user/ai-agent. */
 export type DactyloCommand =
@@ -1528,6 +1539,24 @@ export interface DactyloCommandsApi {
   ) => Promise<T>
 }
 
+/**
+ * Api to export {@link DocumentState} to an external format.
+ *  Always executable: you can export the document no matter if the editor is editable or not.
+ */
+export interface DactyloExportApi {
+  /**
+   * Snapshot of the document as {@link DocumentJsonOutput}.
+   * Always executable.
+   *
+   * @example
+   * ```ts
+   * const json = editor.export.toJSON()
+   * localStore.set('document', JSON.stringify(json))
+   * ```
+   */
+  readonly toJSON: () => DocumentJsonOutput
+}
+
 /** Base options for constructing a {@link Dactylo} instance. */
 export interface DactyloBaseOptions {
   /**
@@ -1845,6 +1874,9 @@ export class Dactylo {
   /** Events emitted by Dactylo. */
   readonly #eventSources: DactyloEventSources
 
+  /** Identity cache when serializing the document to {@link DocumentJsonOutput}. */
+  readonly #documentJsonExportCache: DocumentJsonExportCache
+
   constructor(
     ...args: OptionalTupleUnless<
       [options: DactyloOptions],
@@ -2031,6 +2063,8 @@ export class Dactylo {
       errors: new EventSource<DactyloErrorEvent>(),
       tools: new EventSource<DactyloToolEvent>(),
     }
+
+    this.#documentJsonExportCache = createDocumentJsonExportCache()
   }
 
   /**
@@ -3173,6 +3207,33 @@ export class Dactylo {
           },
           notifyBehavior: opts.notifyBehavior,
         }),
+    }
+  }
+
+  /** Returns the Api to export {@link DocumentState} to an external format. */
+  get export(): DactyloExportApi {
+    return {
+      /**
+       * Snapshot of the document as {@link DocumentJsonOutput}.
+       * Always executable.
+       *
+       * @example
+       * ```ts
+       * const json = editor.export.toJSON()
+       * localStore.set('document', JSON.stringify(json))
+       * ```
+       */
+      toJSON: () =>
+        this.#safeExecuteTool(
+          'export/to-json',
+          () =>
+            serializeDocumentToJson(
+              this.#pipeline.context.state,
+              this.#documentJsonExportCache,
+            ),
+          () => ({ blocks: [] }),
+          { alwaysExecute: true },
+        ),
     }
   }
 

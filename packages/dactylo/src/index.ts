@@ -18,6 +18,7 @@ export type {
   DactyloEmojisTriggerTools,
   DactyloErrorEvent,
   DactyloEventsApi,
+  DactyloExportApi,
   DactyloHistoryApi,
   DactyloHistoryCommands,
   DactyloHistoryTools,
