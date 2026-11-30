@@ -248,29 +248,29 @@ export function Editor() {
 
 ### API (🚧 **In Progress**)
 
-| Feature                      | Status             | Notes                                                                                           |
-| ---------------------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
-| Events API                   | 🚧 **In Progress** | Observe events from document state, transaction pipeline, history, errors, and editor's aspects |
-| Tools API                    | 🚧 **In Progress** | Exposes tools api to read document state                                                        |
-| Commands API                 | 🚧 **In Progress** | Exposes commands api to mutate document state                                                   |
-| Marks API                    | ✅ **Done**        | Apply marks on eligible inline nodes                                                            |
-| Comments API                 | 🚧 **In Progress** | Reads and mutate comments data on comments decorator                                            |
-| Document API                 | 🚧 **In Progress** | Init (with JSON ✅ or Markdown), replace, and reset document state                              |
-| History API                  | ✅ **Done**        | Work with build-in history                                                                      |
-| Composer API                 | 🚧 **In Progress** | Sends and reads composing events                                                                |
-| Selection API                | 🚧 **In Progress** | Mutate and reads Dactylo's selection                                                            |
-| DOM API                      | 🚧 **In Progress** | Sync browser DOM native selection with Dactylo's selection                                      |
-| Blocks API                   | ✅ **Done**        | Mutate and reads blocks                                                                         |
-| Inline nodes API             | 🚧 **In Progress** | Mutate and reads inline nodes                                                                   |
-| Insert text API              | ✅ **Done**        | Insert text anywhere you can                                                                    |
-| Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                 |
-| Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                |
-| OnChange API                 | 🚧 **In Progress** | Callback when document state is changing for saving in databases                                |
-| Export JSON and Markdown API | 🚧 **In Progress** | Export document state as JSON and Markdown                                                      |
-| Stats API                    | 📆 **Planned**     | Provides stats like total text length, # of blocks, # number of nodes, # of words & chars       |
-| Batching transactions        | ✅ **Done**        | Supports for batching big number for transactions (Ai Agent use case)                           |
-| Table of contents            | 📆 **Planned**     | Build-in table of content based on headings contained in the document                           |
-| Find & Replace API           | 📆 **Planned**     | Build-in find and replace actions in the document                                               |
+| Feature                      | Status             | Notes                                                                                                       |
+| ---------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Events API                   | 🚧 **In Progress** | Observe events from document state, transaction pipeline, history, errors, and editor's aspects             |
+| Tools API                    | 🚧 **In Progress** | Exposes tools api to read document state                                                                    |
+| Commands API                 | 🚧 **In Progress** | Exposes commands api to mutate document state                                                               |
+| Marks API                    | ✅ **Done**        | Apply marks on eligible inline nodes                                                                        |
+| Comments API                 | 🚧 **In Progress** | Reads and mutate comments data on comments decorator                                                        |
+| Document API                 | 🚧 **In Progress** | Init (with JSON ✅ or Markdown), replace, and reset document state                                          |
+| History API                  | ✅ **Done**        | Work with build-in history                                                                                  |
+| Composer API                 | 🚧 **In Progress** | Sends and reads composing events                                                                            |
+| Selection API                | 🚧 **In Progress** | Mutate and reads Dactylo's selection                                                                        |
+| DOM API                      | 🚧 **In Progress** | Sync browser DOM native selection with Dactylo's selection                                                  |
+| Blocks API                   | ✅ **Done**        | Mutate and reads blocks                                                                                     |
+| Inline nodes API             | 🚧 **In Progress** | Mutate and reads inline nodes                                                                               |
+| Insert text API              | ✅ **Done**        | Insert text anywhere you can                                                                                |
+| Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                             |
+| Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                            |
+| OnChange API                 | 🚧 **In Progress** | Callback when document state is changing for saving in databases                                            |
+| Export JSON and Markdown API | 🚧 **In Progress** | Export document state as JSON and Markdown                                                                  |
+| Stats API                    | 📆 **Planned**     | Provides stats like total text length, # of blocks, # number of nodes, # of words & chars, last modified, … |
+| Batching transactions        | ✅ **Done**        | Supports for batching big number for transactions (Ai Agent use case)                                       |
+| Table of contents            | 📆 **Planned**     | Build-in table of content based on headings contained in the document                                       |
+| Find & Replace API           | 📆 **Planned**     | Build-in find and replace actions in the document                                                           |
 
 ### React integration (🚧 **In Progress**)
 
