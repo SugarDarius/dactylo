@@ -3216,12 +3216,6 @@ export class Dactylo {
       /**
        * Snapshot of the document as {@link DocumentJsonOutput}.
        * Always executable.
-       *
-       * @example
-       * ```ts
-       * const json = editor.export.toJSON()
-       * localStore.set('document', JSON.stringify(json))
-       * ```
        */
       toJSON: () =>
         this.#safeExecuteTool(
