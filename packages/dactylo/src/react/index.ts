@@ -26,6 +26,7 @@ export {
   useEmojisTriggerBufferedText,
   useEmojisTriggerPointer,
   useErrorsListener,
+  useExport,
   useFocus,
   useHeadings,
   useHistory,

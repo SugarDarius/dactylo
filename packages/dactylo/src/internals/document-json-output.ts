@@ -128,7 +128,7 @@ export type BlockJsonOutput =
  * @example
  * ```ts
  * const json = editor.export.toJson()
- * // JSON output schema:
+ * // JSON output:
  * {
  *   blocks:
  *    [
@@ -399,7 +399,6 @@ export function serializeBlockToJson(
  *  - Repeat call on the same state is O(1)
  *  - After a transaction, unchanged blocks hit the WeakMap (same object identity)
  *  - Work is O(K) for `K` changed blocks / node, plus O(n) to write the new array.
- *
  */
 export function serializeDocumentToJson(
   state: DocumentState,

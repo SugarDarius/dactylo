@@ -1575,6 +1575,7 @@ export interface DactyloBaseOptions {
    *
    * @example
    * ```ts
+   * // with structured JSON input
    * new Dactylo({
    *   initialContent: {
    *     type: 'paragraph',
@@ -1584,6 +1585,7 @@ export interface DactyloBaseOptions {
    *   },
    * })
    *
+   * // with markdown string
    * new Dactylo({
    *   initialContent: '# Hello, world!',
    * })

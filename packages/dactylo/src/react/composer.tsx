@@ -1949,6 +1949,36 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
   } as const
 }
 
+// --- Export ---------─────────────────────────────────────────-----
+
+/**
+ * Returns document export tools.
+ *
+ * @example
+ * ```tsx
+ * const { toJSON } = useExport()
+ * console.log(toJSON())
+ *
+ * // JSON output:
+ * {
+ *   blocks:
+ *    [
+ *      { type: 'paragraph', content: [{ type: 'text', text: 'Hello', … }] },
+ *      { type: 'heading', content: [{ type: 'text', text: 'World', … }] },
+ *    ]
+ * }
+ * ```
+ */
+export function useExport() {
+  const { editor } = useComposer()
+
+  const toJSON = useStableCallback(() => editor.export.toJSON())
+
+  return {
+    toJSON,
+  } as const
+}
+
 // --- Listeners ------─────────────────────────────────────────-----
 
 /**
