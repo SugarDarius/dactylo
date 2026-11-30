@@ -9,6 +9,8 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+import { Debouncer } from '../../internals/debouncer'
+import type { DebouncerOptions } from '../../internals/debouncer'
 import { canUseDOM } from '../../internals/utils'
 
 /** Prevents warning on SSR by falling back to `useEffect` when DOM isn't available. */
@@ -195,4 +197,41 @@ export function useSyncExternalStoreWithSelector<Snapshot, Selection>(
   useDebugValue(value)
 
   return value
+}
+
+/** Creates a debouncer that emits a debounced value after being notified of a change. */
+export function useDebouncer<S, V>(options: DebouncerOptions<S, V>) {
+  const getSnapshot = useStableCallback(() => options.getSnapshot())
+
+  const getValue = useStableCallback(() => options.getValue())
+  const emit = useStableCallback((value: V) => options.emit(value))
+
+  const debouncer = useStableValue<Debouncer<S, V>>(
+    new Debouncer({
+      debounceMs: options.debounceMs,
+      getSnapshot,
+      getValue,
+      emit,
+    }),
+  )
+
+  const notify = useStableCallback(() => {
+    debouncer.notify()
+  })
+
+  const flush = useStableCallback(() => {
+    debouncer.flush()
+  })
+
+  useEffect(
+    () => () => {
+      debouncer.flush()
+    },
+    [debouncer],
+  )
+
+  return {
+    notify,
+    flush,
+  } as const
 }
