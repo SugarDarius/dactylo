@@ -1,6 +1,8 @@
 import type { Marks } from './marks'
 import type { DateToString } from './types'
 
+// --- Base Model Properties ─────────────────────-------------------
+
 /**
  * Properties owned by Dactylo model itself.
  * Those properties purely `internal` and are not exposed outside of Dactylo as:
@@ -34,7 +36,9 @@ export type OptionalInputSeededModelProperties<T> = Omit<
 > &
   Partial<Pick<T, Extract<keyof T, InputSeededModelProperties>>>
 
-/** Converts a type from Dactylo model node or block to its JSON input schema. */
+// ---Input Schema -----------────────────────────-------------------
+
+/** Converts a type from Dactylo model {@link InlineNode} or {@link Block} to its JSON input schema. */
 export type ToJsonInput<T> = T extends unknown
   ? OptionalInputSeededModelProperties<
       DateToString<Omit<RenameInputTypeProp<T>, OwnedModelProperties>>
@@ -55,4 +59,15 @@ export type ToContentJsonInput<T, C> = T extends unknown
         readonly content: readonly C[]
       }
     : T
+  : never
+
+// ---Output Schema ----------────────────────────-------------------
+
+/**
+ * Converts a type from Dactylo model {@link InlineNode} or {@link Block} to its JSON output schema.
+ * Unlike {@link ToJsonInput}, dates, metadata, and marks are required because the in-memory model
+ * owns theses properties. Callers persist what the editor owns.
+ */
+export type ToJsonOutput<T> = T extends unknown
+  ? DateToString<Omit<RenameInputTypeProp<T>, OwnedModelProperties>>
   : never
