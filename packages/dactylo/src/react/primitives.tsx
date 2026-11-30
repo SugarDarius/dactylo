@@ -170,7 +170,7 @@ const ComposerOnChange = memo<React.PropsWithChildren<ComposerOnChangeProps>>(
     )
 
     useEffect(() => {
-      if (docStatus !== 'ready') {
+      if (docStatus !== 'ready' || onChange === undefined) {
         return
       }
 
@@ -181,7 +181,7 @@ const ComposerOnChange = memo<React.PropsWithChildren<ComposerOnChangeProps>>(
       })
 
       return unsub
-    }, [editor, stableOnChange, docStatus])
+    }, [editor, stableOnChange, docStatus, onChange])
 
     return children
   },
