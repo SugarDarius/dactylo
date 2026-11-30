@@ -58,6 +58,7 @@ export interface ComposerContext {
  */
 export interface ComposerOnChangeProps {
   onChange?: (json: DocumentJsonOutput) => void
+  onChangeDebounceMs?: number
 }
 
 /** Props for declaring the composer root component. */
@@ -101,6 +102,14 @@ export interface ComposerRootProps
    * ```
    */
   onChange?: (json: DocumentJsonOutput) => void
+
+  /**
+   * The debounce time in milliseconds for the `onChange` callback.
+   * Use it to prevent excessive calls to DB or API when the user is typing.
+   *
+   * Defaults to `0`.
+   */
+  onChangeDebounceMs?: number
 }
 
 // --- Composer.Editable ─────────────────────────────────────────---

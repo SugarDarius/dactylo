@@ -111,6 +111,7 @@ import {
   COMPOSER_TEXT_NODE_NAME,
 } from './internals/constants'
 import {
+  useDebouncer,
   useIsMounted,
   useIsomorphicLayoutEffect,
   useStableCallback,
@@ -161,27 +162,34 @@ const EDITABLE_OUTLINE_STYLE: React.CSSProperties = {
  * @private
  */
 const ComposerOnChange = memo<React.PropsWithChildren<ComposerOnChangeProps>>(
-  ({ onChange, children }) => {
+  ({ onChange, onChangeDebounceMs, children }) => {
     const { editor } = useComposer()
-    const docStatus = useDocumentStatus()
 
     const stableOnChange = useStableCallback((json: DocumentJsonOutput): void =>
       onChange?.(json),
     )
+
+    const debouncer = useDebouncer({
+      debounceMs: onChangeDebounceMs,
+      getSnapshot: () => editor.getContext().state,
+      getValue: () => editor.export.toJSON(),
+      emit: stableOnChange,
+    })
+
+    const docStatus = useDocumentStatus()
 
     useEffect(() => {
       if (docStatus !== 'ready' || onChange === undefined) {
         return
       }
 
-      const unsub = editor.subscribe(() => {
-        const json = editor.export.toJSON()
+      const unsub = editor.subscribe(debouncer.notify)
 
-        stableOnChange(json)
-      })
-
-      return unsub
-    }, [editor, stableOnChange, docStatus, onChange])
+      return () => {
+        unsub()
+        debouncer.flush()
+      }
+    }, [editor, debouncer, docStatus, onChange])
 
     return children
   },
@@ -219,6 +227,7 @@ const ComposerRoot = forwardRef<HTMLDivElement, ComposerRootProps>(
       mentions,
       numberedList,
       onChange,
+      onChangeDebounceMs = 0,
       paragraph,
       placeholder,
       pipeline,
@@ -268,7 +277,12 @@ const ComposerRoot = forwardRef<HTMLDivElement, ComposerRootProps>(
         style={{ position: 'relative' }}
       >
         <ComposerProvider value={ctx}>
-          <ComposerOnChange onChange={onChange}>{children}</ComposerOnChange>
+          <ComposerOnChange
+            onChange={onChange}
+            onChangeDebounceMs={onChangeDebounceMs}
+          >
+            {children}
+          </ComposerOnChange>
         </ComposerProvider>
       </div>
     )
