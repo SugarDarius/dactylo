@@ -104,10 +104,18 @@ export interface ComposerRootProps
   onChange?: (json: DocumentJsonOutput) => void
 
   /**
-   * The debounce time in milliseconds for the `onChange` callback.
+   * The debounce time in milliseconds for calling the `onChange` callback.
    * Use it to prevent excessive calls to DB or API when the user is typing.
    *
    * Defaults to `0`.
+   *
+   * @example
+   * ```tsx
+   * <Composer.Root
+   *  onChange={(json) => { saveToDb(json) })
+   *  onChangeDebounceMs={300}
+   * />
+   * ```
    */
   onChangeDebounceMs?: number
 }
