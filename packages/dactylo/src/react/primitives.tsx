@@ -218,11 +218,11 @@ const ComposerRoot = forwardRef<HTMLDivElement, ComposerRootProps>(
       locales,
       mentions,
       numberedList,
+      onChange,
       paragraph,
       placeholder,
       pipeline,
       quote,
-      onChange,
       ...props
     },
     forwardedRef,
