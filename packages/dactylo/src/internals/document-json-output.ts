@@ -8,7 +8,6 @@ import type {
   ParagraphBlock,
   QuoteBlock,
 } from './blocks'
-import { isBlockWithInlineContent } from './blocks'
 import type { DocumentState } from './document'
 import type { ToContentJson, ToJsonOutput } from './document-json-schema'
 import type { Marks } from './marks'
@@ -19,7 +18,7 @@ import type {
   MentionNode,
   TextNode,
 } from './nodes'
-import { assertNever } from './utils'
+import { assertNever, dateToIsoString, dateToIsoStringOrNull } from './utils'
 
 /** JSON output schema for {@link TextNode}. */
 export type TextNodeJsonOutput = ToJsonOutput<TextNode>
@@ -142,4 +141,290 @@ export type BlockJsonOutput =
 export interface DocumentJsonOutput {
   /** Blocks in the document, top to bottom. */
   readonly blocks: readonly BlockJsonOutput[]
+}
+
+/**
+ * Identity cache when serializing a {@link DocumentState} to a {@link DocumentJsonOutput}.
+ *
+ * {@link DocumentState} is immutable: an unchanged {@link Block} keeps the same
+ * object reference after a transaction. Caching JSON by that identity means
+ * a single keystroke re-serializes one node, not the whole document.
+ *
+ * WeakMaps do not pin old blocks; GC collects JSON for blocks that left the tree.
+ */
+export interface DocumentJsonExportCache {
+  /** Last {@link DocumentState} that produced {@link json}. */
+  state: DocumentState | null
+
+  /** Last serialized document, reused when `state` is unchanged. */
+  json: DocumentJsonOutput | null
+
+  /** Per-block JSON, keyed by live block identity. */
+  readonly blocks: WeakMap<Block, BlockJsonOutput>
+
+  /** Per-node JSON, keyed by live inline-node identity. */
+  readonly nodes: WeakMap<InlineNode, InlineNodeJsonOutput>
+}
+
+/** Creates an empty {@link DocumentJsonExportCache}. */
+export function createDocumentJsonExportCache(): DocumentJsonExportCache {
+  return {
+    blocks: new WeakMap(),
+    json: null,
+    nodes: new WeakMap(),
+    state: null,
+  }
+}
+
+/** Shallow copy of {@link Marks} so export does not alias the live object. */
+export function cloneMarksForJsonOutput(marks: Readonly<Marks>): Marks {
+  return {
+    bold: marks.bold,
+    code: marks.code,
+    italic: marks.italic,
+    strikethrough: marks.strikethrough,
+    underline: marks.underline,
+  }
+}
+
+/**
+ * Serializes an {@link InlineNode} to a {@link InlineNodeJsonOutput}.
+ * Drops `id`, renames `__type` to `type` and converts dates to ISO strings.
+ * Shallow-copies `metadata` and `marks.
+ */
+export function serializeInlineNodeToJson(
+  node: InlineNode,
+  cache: DocumentJsonExportCache,
+): InlineNodeJsonOutput {
+  const cached = cache.nodes.get(node)
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const type = node.__type
+  switch (type) {
+    case 'text': {
+      const json: TextNodeJsonOutput = {
+        type: 'text',
+        createdAt: dateToIsoString(node.createdAt),
+        updatedAt: dateToIsoStringOrNull(node.updatedAt),
+        metadata: { ...node.metadata },
+        text: node.text,
+        marks: cloneMarksForJsonOutput(node.marks),
+      }
+
+      cache.nodes.set(node, json)
+      return json
+    }
+    case 'link': {
+      const json: LinkNodeJsonOutput = {
+        type: 'link',
+        createdAt: dateToIsoString(node.createdAt),
+        updatedAt: dateToIsoStringOrNull(node.updatedAt),
+        metadata: { ...node.metadata },
+        url: {
+          href: node.url.href,
+          title: node.url.title,
+        },
+        text: node.text,
+        marks: cloneMarksForJsonOutput(node.marks),
+      }
+
+      cache.nodes.set(node, json)
+      return json
+    }
+    case 'line_break': {
+      const json: LineBreakNodeJsonOutput = {
+        type: 'line_break',
+        createdAt: dateToIsoString(node.createdAt),
+        updatedAt: dateToIsoStringOrNull(node.updatedAt),
+        metadata: { ...node.metadata },
+      }
+
+      cache.nodes.set(node, json)
+      return json
+    }
+    case 'mention': {
+      const json: MentionNodeJsonOutput = {
+        type: 'mention',
+        createdAt: dateToIsoString(node.createdAt),
+        updatedAt: dateToIsoStringOrNull(node.updatedAt),
+        metadata: { ...node.metadata },
+        entity: {
+          id: node.entity.id,
+          data: node.entity.data,
+        },
+      }
+
+      cache.nodes.set(node, json)
+      return json
+    }
+    default: {
+      assertNever(type, {
+        hint: 'DocumentJsonOutput/serializeInlineNodeToJson',
+      })
+    }
+  }
+}
+
+/**
+ * Serializes a block's inline content to a JSON output array.
+ * Reuses cached node JSON when the live node identity did not change.
+ */
+export function serializeInlineContentToJson(
+  content: readonly InlineNode[],
+  cache: DocumentJsonExportCache,
+): InlineNodeJsonOutput[] {
+  const nodes: InlineNodeJsonOutput[] = []
+  for (const node of content) {
+    nodes.push(serializeInlineNodeToJson(node, cache))
+  }
+  return nodes
+}
+
+/**
+ * Serializes a {@link Block} to a {@link BlockJsonOutput}.
+ * Drops `id`, `posKey`, `parentId` properties, renames `__type` to `type`
+ * and converts dates to ISO strings.
+ */
+export function serializeBlockToJson(
+  block: Block,
+  cache: DocumentJsonExportCache,
+): BlockJsonOutput {
+  const cached = cache.blocks.get(block)
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const type = block.__type
+  switch (type) {
+    case 'paragraph': {
+      const json: ParagraphBlockJsonOutput = {
+        type: 'paragraph',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+        content: serializeInlineContentToJson(block.content, cache),
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    case 'quote': {
+      const json: QuoteBlockJsonOutput = {
+        type: 'quote',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+        content: serializeInlineContentToJson(block.content, cache),
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    case 'heading': {
+      const json: HeadingBlockJsonOutput = {
+        type: 'heading',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+        content: serializeInlineContentToJson(block.content, cache),
+        level: block.level,
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    case 'bullet_list_item': {
+      const json: BulletListItemBlockJsonOutput = {
+        type: 'bullet_list_item',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+        content: serializeInlineContentToJson(block.content, cache),
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    case 'numbered_list_item': {
+      const json: NumberedListItemBlockJsonOutput = {
+        type: 'numbered_list_item',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+        content: serializeInlineContentToJson(block.content, cache),
+        variant: block.variant,
+        markerNumbering: block.markerNumbering,
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    case 'checkbox_list_item': {
+      const json: CheckboxListItemBlockJsonOutput = {
+        checked: block.checked,
+        type: 'checkbox_list_item',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+        content: serializeInlineContentToJson(block.content, cache),
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    case 'divider': {
+      const json: DividerBlockJsonOutput = {
+        type: 'divider',
+        createdAt: dateToIsoString(block.createdAt),
+        updatedAt: dateToIsoStringOrNull(block.updatedAt),
+        metadata: { ...block.metadata },
+      }
+
+      cache.blocks.set(block, json)
+      return json
+    }
+    default: {
+      assertNever(type, { hint: 'DocumentJsonOutput/serializeBlockToJson' })
+    }
+  }
+}
+
+/**
+ * Serializes a {@link DocumentState} to a {@link DocumentJsonOutput}.
+ * Update the cache if needed with the new state and return the serialized document.
+ *
+ * Efficiency:
+ *  - Repeat call on the same state is O(1)
+ *  - After a transaction, unchanged blocks hit the WeakMap (same object identity)
+ *  - Work is O(K) for `K` changed blocks / node, plus O(n) to write the new array.
+ *
+ */
+export function serializeDocumentToJson(
+  state: DocumentState,
+  cache: DocumentJsonExportCache,
+): DocumentJsonOutput {
+  if (cache.state === state && cache.json !== null) {
+    return cache.json
+  }
+
+  const blocks: BlockJsonOutput[] = []
+  for (const blockId of state.blockOrderById) {
+    const block = state.blocks.get(blockId)
+    if (!block) {
+      continue
+    }
+
+    blocks.push(serializeBlockToJson(block, cache))
+  }
+
+  const output: DocumentJsonOutput = {
+    blocks,
+  }
+
+  cache.state = state
+  cache.json = output
+
+  return output
 }

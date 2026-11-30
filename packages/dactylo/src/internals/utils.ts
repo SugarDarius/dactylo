@@ -136,3 +136,13 @@ export function isPromise<T>(
     typeof (value as any).then === 'function'
   )
 }
+
+/** Converts a `Date` to an ISO-8601 string. */
+export function dateToIsoString(value: Date): string {
+  return value.toISOString()
+}
+
+/** Converts a `Date` to an ISO-8601 string or `null`. */
+export function dateToIsoStringOrNull(value: Date | null): string | null {
+  return value === null ? null : dateToIsoString(value)
+}
