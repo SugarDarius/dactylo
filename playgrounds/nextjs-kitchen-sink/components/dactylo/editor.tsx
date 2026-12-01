@@ -2,10 +2,10 @@
 
 import type {
   BlockId,
-  CursorSelection,
   DocumentJsonInput,
   MarkKey,
   RangeSelection,
+  Selection,
 } from '@sugardarius/dactylo'
 import type {
   ComposerBulletListItemBlockMarkerDotProps,
@@ -47,6 +47,7 @@ import {
   useParagraphs,
   useQuotes,
   useRangeSelection,
+  useSelection,
   useSetEditable,
 } from '@sugardarius/dactylo/react'
 import type {
@@ -374,16 +375,16 @@ function EditorEmojiPicker({
 
 export function EmojiPickerButton() {
   const canEdit = useCanEdit()
-  const selection = useCursorSelection()
+  const selection = useSelection()
   const { insertTextAt } = useInlineNodes()
   const [open, setOpen] = useState(false)
-  const [insertAt, setInsertAt] = useState<CursorSelection | null>(null)
+  const [selectionAt, setSelectionAt] = useState<Selection | null>(null)
 
   return (
     <Popover
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
-          setInsertAt(selection)
+          setSelectionAt(selection)
         }
         setOpen(nextOpen)
       }}
@@ -414,7 +415,7 @@ export function EmojiPickerButton() {
       <PopoverContent align='start' className='w-fit overflow-hidden p-0'>
         <EditorEmojiPicker
           onEmojiSelect={(emoji) => {
-            insertTextAt({ at: insertAt, text: emoji })
+            insertTextAt({ at: selectionAt, text: emoji })
             setOpen(false)
           }}
         />
@@ -465,7 +466,7 @@ export function FontColorMenu() {
             <TooltipTrigger
               render={
                 <Button
-                  disabled={!canEdit || selection === null}
+                  disabled={!canEdit}
                   onMouseDown={(event) => {
                     event.preventDefault()
                   }}
@@ -487,7 +488,10 @@ export function FontColorMenu() {
             onClick={() => {
               isolateText({
                 at: rangeAt,
-                metadata: { value: { fontColor: color.value } },
+                metadata: {
+                  value: { fontColor: color.value },
+                  policy: 'replace',
+                },
               })
             }}
             onMouseDown={(event) => {

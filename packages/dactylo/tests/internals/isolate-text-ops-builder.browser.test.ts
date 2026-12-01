@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { isMarkEnabled } from '../../src/internals/marks'
 import { isLinkNode, isTextNode } from '../../src/internals/nodes'
+import { createRange } from '../../src/internals/selection'
 import {
   assertUndoRedo,
   endOfBlock,
@@ -284,5 +285,100 @@ describe('TransactionPipeline isolate', () => {
     }
     expect(ids).toEqual([middle.id])
     expect(middle.text).toBe('lo Wo')
+
+    const { selection } = pipeline.context
+    expect(selection?.__type).toBe('range')
+    if (selection?.__type !== 'range') {
+      throw new Error('Expected the isolated run to stay selected')
+    }
+    expect(selection.anchor.nodeId).toBe(middle.id)
+    expect(selection.anchor.offset).toBe(0)
+    expect(selection.focus.nodeId).toBe(middle.id)
+    expect(selection.focus.offset).toBe(middle.text.length)
+  })
+
+  test('isolating via at after blur selects the isolated middle', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello World')
+    const cursor = requireCursor(pipeline.context)
+    const at = createRange(
+      { blockId: cursor.blockId, nodeId: cursor.nodeId, offset: 3 },
+      { blockId: cursor.blockId, nodeId: cursor.nodeId, offset: 8 },
+    )
+    pipeline.clearSelection('user')
+
+    pipeline.isolateText({ at }, 'user')
+
+    const [prefix, middle, suffix] = firstInlineBlock(pipeline.context).content
+    if (!prefix || !middle || !suffix || !isTextNode(middle)) {
+      throw new Error('Expected a three-way text split')
+    }
+
+    const { selection } = pipeline.context
+    expect(selection?.__type).toBe('range')
+    if (selection?.__type !== 'range') {
+      throw new Error('Expected the isolated run to stay selected')
+    }
+    expect(selection.anchor.nodeId).toBe(middle.id)
+    expect(selection.anchor.offset).toBe(0)
+    expect(selection.focus.nodeId).toBe(middle.id)
+    expect(selection.focus.offset).toBe(middle.text.length)
+  })
+
+  test('isolating a prefix keeps the original id and selects that node', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello World')
+    const originalId = requireCursor(pipeline.context).nodeId
+    selectOffsetsInCurrentNode(pipeline, 0, 5)
+
+    pipeline.isolateText({}, 'user')
+
+    const [middle, suffix] = firstInlineBlock(pipeline.context).content
+    if (!middle || !suffix || !isTextNode(middle) || !isTextNode(suffix)) {
+      throw new Error('Expected a prefix split')
+    }
+    expect(middle.id).toBe(originalId)
+    expect(middle.text).toBe('Hello')
+    expect(suffix.text).toBe(' World')
+
+    const { selection } = pipeline.context
+    expect(selection?.__type).toBe('range')
+    if (selection?.__type !== 'range') {
+      throw new Error('Expected the isolated prefix to stay selected')
+    }
+    expect(selection.anchor.nodeId).toBe(middle.id)
+    expect(selection.anchor.offset).toBe(0)
+    expect(selection.focus.nodeId).toBe(middle.id)
+    expect(selection.focus.offset).toBe(middle.text.length)
+  })
+
+  test('isolating a suffix selects the new middle, not the prefix', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello World')
+    const originalId = requireCursor(pipeline.context).nodeId
+    selectOffsetsInCurrentNode(pipeline, 6, 11)
+
+    pipeline.isolateText({}, 'user')
+
+    const [prefix, middle] = firstInlineBlock(pipeline.context).content
+    if (!prefix || !middle || !isTextNode(prefix) || !isTextNode(middle)) {
+      throw new Error('Expected a suffix split')
+    }
+    expect(prefix.id).toBe(originalId)
+    expect(prefix.text).toBe('Hello ')
+    expect(middle.text).toBe('World')
+
+    const { selection } = pipeline.context
+    expect(selection?.__type).toBe('range')
+    if (selection?.__type !== 'range') {
+      throw new Error('Expected the isolated suffix to stay selected')
+    }
+    expect(selection.anchor.nodeId).toBe(middle.id)
+    expect(selection.anchor.offset).toBe(0)
+    expect(selection.focus.nodeId).toBe(middle.id)
+    expect(selection.focus.offset).toBe(middle.text.length)
   })
 })

@@ -4117,6 +4117,16 @@ describe('Dactylo isolateText', () => {
     expect(middle.metadata).toEqual({ fontSize: 24 })
     expect(prefix.metadata).toEqual({})
     expect(suffix.metadata).toEqual({})
+
+    const { selection } = editor.getContext()
+    expect(selection?.__type).toBe('range')
+    if (selection?.__type !== 'range') {
+      throw new Error('Expected the isolated run to stay selected')
+    }
+    expect(selection.anchor.nodeId).toBe(middle.id)
+    expect(selection.anchor.offset).toBe(0)
+    expect(selection.focus.nodeId).toBe(middle.id)
+    expect(selection.focus.offset).toBe(middle.text.length)
   })
 
   test('isolates a range via at after blur', () => {
@@ -4140,6 +4150,16 @@ describe('Dactylo isolateText', () => {
     }
     expect(ids).toEqual([middle.id])
     expect(middle.text).toBe('lo Wo')
+
+    const { selection } = editor.getContext()
+    expect(selection?.__type).toBe('range')
+    if (selection?.__type !== 'range') {
+      throw new Error('Expected the isolated run to stay selected')
+    }
+    expect(selection.anchor.nodeId).toBe(middle.id)
+    expect(selection.anchor.offset).toBe(0)
+    expect(selection.focus.nodeId).toBe(middle.id)
+    expect(selection.focus.offset).toBe(middle.text.length)
   })
 
   test('undo/redo round-trip', () => {

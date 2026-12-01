@@ -1820,7 +1820,6 @@ export type DactyloOptions = DactyloBaseOptions &
   // oxlint-disable-next-line typescript/ban-types typescript/no-empty-object-type
   WithUnless<'text', {}, 'initialMetadata', TNM> &
   /** Configuration for links. */
-  // oxlint-disable-next-line typescript/ban-types typescript/no-empty-object-type
   WithUnless<
     'link',
     {

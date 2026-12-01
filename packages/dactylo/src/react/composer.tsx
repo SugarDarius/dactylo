@@ -1305,7 +1305,7 @@ export function useInlineNodes() {
 
   const insertTextAt = useStableCallback(
     (
-      opts: { text: string; at?: CursorSelection | null },
+      opts: { text: string; at?: Selection | null },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.insertTextAt(opts, source),
   )
@@ -1739,6 +1739,15 @@ export function useEditable() {
   })
 
   const onFocus = useStableCallback(() => {
+    /**
+     * Painting a caret/range focuses the block content. That re-enters here.
+     * `selection.commands.focus()` puts the caret at document end — keep an
+     * existing model selection (isolate, marks, toolbar `at`, …).
+     */
+    if (editor.selection.tools.isFocused()) {
+      return
+    }
+
     focus()
   })
 

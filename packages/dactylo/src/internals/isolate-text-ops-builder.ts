@@ -207,6 +207,7 @@ export const rangeRules: IsolateTextOpsRule[] = [
       }
 
       const ops: Operation[] = []
+
       let nextAnchor: TextCursor = range.anchor
       let nextFocus: TextCursor = range.focus
 
