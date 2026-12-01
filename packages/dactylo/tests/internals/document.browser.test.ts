@@ -1,18 +1,24 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createDividerBlock,
   createParagraphBlock,
   createParagraphBlockAfter,
   isParagraphBlock,
 } from '../../src/internals/blocks'
-import type { Block, ParagraphBlock } from '../../src/internals/blocks'
+import type { Block, BlockId, ParagraphBlock } from '../../src/internals/blocks'
 import {
   createDocumentState,
+  findInlineNodeInBlock,
   putBlock,
   putBlocks,
 } from '../../src/internals/document'
 import type { DocumentState } from '../../src/internals/document'
-import { createTextNode, isTextNode } from '../../src/internals/nodes'
+import {
+  createTextNode,
+  generateNodeId,
+  isTextNode,
+} from '../../src/internals/nodes'
 import { after, makeInitialPosition } from '../../src/internals/position'
 
 function firstParagraph(state: DocumentState): ParagraphBlock {
@@ -131,5 +137,48 @@ describe('createDocumentState', () => {
 
     expect(state.blockOrderById).toEqual([])
     expect(state.blocks.size).toBe(0)
+  })
+})
+
+describe('findInlineNodeInBlock', () => {
+  test('returns the node when it belongs to the block', () => {
+    const state = documentWithEmptyParagraph()
+    const paragraph = firstParagraph(state)
+    const [node] = paragraph.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    expect(findInlineNodeInBlock(state, paragraph.id, node.id)).toBe(node)
+  })
+
+  test('returns null when the block or node cannot be found', () => {
+    const state = documentWithEmptyParagraph()
+    const paragraph = firstParagraph(state)
+    const [node] = paragraph.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    expect(
+      findInlineNodeInBlock(state, 'bl_missing' as BlockId, node.id),
+    ).toBeNull()
+    expect(
+      findInlineNodeInBlock(state, paragraph.id, generateNodeId()),
+    ).toBeNull()
+
+    const second = paragraphAfter(paragraph, 'B')
+    const [secondNode] = second.content
+    if (!secondNode) {
+      throw new Error('Expected a text node')
+    }
+    const withSecond = putBlock(state, second)
+    expect(
+      findInlineNodeInBlock(withSecond, paragraph.id, secondNode.id),
+    ).toBeNull()
+
+    const divider = createDividerBlock({ posKey: after(paragraph.posKey) })
+    const withDivider = putBlock(state, divider)
+    expect(findInlineNodeInBlock(withDivider, divider.id, node.id)).toBeNull()
   })
 })

@@ -444,16 +444,31 @@ const FONT_COLOR_CLASS_NAME = {
 
 export function FontColorMenu() {
   const canEdit = useCanEdit()
-  const selection = useRangeSelection()
-  const { isolateText } = useInlineNodes()
+
+  const cursor = useCursorSelection()
+  const range = useRangeSelection()
+
+  const { isolateText, read } = useInlineNodes()
+
   const [open, setOpen] = useState(false)
   const [rangeAt, setRangeAt] = useState<RangeSelection | null>(null)
+
+  const pointer =
+    cursor?.anchor ??
+    (range && range.anchor.nodeId === range.focus.nodeId ? range.anchor : null)
+  const selectedNode = pointer
+    ? read({ blockId: pointer.blockId, nodeId: pointer.nodeId })
+    : null
+  const color =
+    selectedNode?.__type === 'text'
+      ? (selectedNode.metadata.fontColor ?? null)
+      : null
 
   return (
     <DropdownMenu
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
-          setRangeAt(selection)
+          setRangeAt(range)
         }
         setOpen(nextOpen)
       }}
@@ -473,7 +488,12 @@ export function FontColorMenu() {
                   size='icon'
                   variant='ghost'
                 >
-                  <Baseline className='size-3.5' />
+                  <Baseline
+                    className={cn(
+                      'size-3.5',
+                      color ? FONT_COLOR_CLASS_NAME[color] : undefined,
+                    )}
+                  />
                 </Button>
               }
             />
@@ -482,14 +502,14 @@ export function FontColorMenu() {
         <TooltipContent>Text color</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align='start' className='w-36'>
-        {FONT_COLORS.map((color) => (
+        {FONT_COLORS.map((fontColor) => (
           <DropdownMenuItem
-            key={color.value}
+            key={fontColor.value}
             onClick={() => {
               isolateText({
                 at: rangeAt,
                 metadata: {
-                  value: { fontColor: color.value },
+                  value: { fontColor: fontColor.value },
                   policy: 'replace',
                 },
               })
@@ -498,8 +518,8 @@ export function FontColorMenu() {
               event.preventDefault()
             }}
           >
-            <span className={cn('size-3.5 rounded-sm', color.swatch)} />
-            {color.label}
+            <span className={cn('size-3.5 rounded-sm', fontColor.swatch)} />
+            {fontColor.label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

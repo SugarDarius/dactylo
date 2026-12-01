@@ -4205,6 +4205,106 @@ describe('Dactylo isolateText', () => {
   })
 })
 
+describe('Dactylo nodes.tools.read', () => {
+  test('returns the inline node by block and node id', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    expect(
+      editor.nodes.tools.read({ blockId: block.id, nodeId: node.id }),
+    ).toEqual(node)
+  })
+
+  test('returns null when the block or node is missing without emitting errors', () => {
+    const editor = makeTypingEditor()
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    const errors: DactyloErrorEvent[] = []
+    editor.events.errors.subscribe((event) => {
+      errors.push(event)
+    })
+
+    expect(
+      editor.nodes.tools.read({
+        blockId: 'bl_missing' as BlockId,
+        nodeId: node.id,
+      }),
+    ).toBeNull()
+    expect(
+      editor.nodes.tools.read({
+        blockId: block.id,
+        nodeId: generateNodeId(),
+      }),
+    ).toBeNull()
+
+    const dividerId = editor.blocks.commands.insert({
+      pos: { type: 'end' },
+      spec: { type: 'divider' },
+    })
+    if (!dividerId) {
+      throw new Error('Expected an inserted divider')
+    }
+    expect(
+      editor.nodes.tools.read({
+        blockId: dividerId,
+        nodeId: node.id,
+      }),
+    ).toBeNull()
+    expect(errors).toEqual([])
+  })
+
+  test('always executes while read-only', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    editor.setEditable(false)
+    expect(
+      editor.nodes.tools.read({ blockId: block.id, nodeId: node.id }),
+    ).toEqual(node)
+  })
+
+  test('emits a tools event with the read payload', () => {
+    const editor = makeTypingEditor()
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    const tools: DactyloToolEvent[] = []
+    editor.events.tools.subscribe((event) => {
+      tools.push(event)
+    })
+
+    const opts = { blockId: block.id, nodeId: node.id }
+    expect(editor.nodes.tools.read(opts)).toEqual(node)
+    expect(tools.at(-1)).toEqual(
+      expect.objectContaining({
+        payload: { opts },
+        result: node,
+        status: 'success',
+        tool: 'nodes/read',
+      }),
+    )
+  })
+})
+
 describe('Dactylo read-only mode', () => {
   test('setEditable(false) clears selection and emits editable events', () => {
     const editor = makeTypingEditor()

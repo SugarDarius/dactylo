@@ -37,6 +37,7 @@ import {
   DEFAULT_QUOTE_PLACEHOLDER,
 } from './internals/constants'
 import {
+  findInlineNodeInBlock,
   getBlockSelectionCoverageTopology,
   getInlineNodeSelectionCoverageTopology,
   isBlockWithInlineContentEmpty,
@@ -69,7 +70,7 @@ import type {
   ExtractMentionQuery,
   MentionWithContext,
 } from './internals/mention'
-import type { NodeId } from './internals/nodes'
+import type { InlineNode, NodeId } from './internals/nodes'
 import type {
   InsertBlockSpec,
   InsertOrMoveBlockPosition,
@@ -346,8 +347,10 @@ export type DactyloTool =
   | 'dom/get-active-range'
 
   /** Blocks tools. */
-  | 'blocks/get'
   | 'blocks/is-with-empty-inline-content'
+
+  /** Inline nodes tools. */
+  | 'nodes/read'
 
   /** Mentions tools. */
   | 'mentions/is-buffering'
@@ -1160,8 +1163,23 @@ export type DactyloBlocksApi = DactyloAspectApi<
 >
 
 /** Tools to query the {@link DocumentState} inline nodes of the editor. */
-// oxlint-disable-next-line typescript/no-empty-object-type typescript/no-empty-interface
-export interface DactyloInlineNodesTools {}
+export interface DactyloInlineNodesTools {
+  /**
+   * Reads an {@link InlineNode} from the {@link DocumentState} by its block and node IDs.
+   * Returns `null` if the block is missing, has no inline content, or the node is not in that block.
+   *
+   * Always executable: you can read a node no matter if the editor is editable or not.
+   *
+   * @example
+   * ```ts
+   * const node = editor.nodes.tools.read({ blockId, nodeId })
+   * ```
+   */
+  readonly read: (opts: {
+    blockId: BlockId
+    nodeId: NodeId
+  }) => InlineNode | null
+}
 
 /** Commands to mutate the {@link DocumentState} inline nodes of the editor. */
 export interface DactyloInlineNodesCommands {
@@ -2976,7 +2994,26 @@ export class Dactylo {
             { payload: { opts, source } },
           ),
       },
-      tools: {},
+      tools: {
+        /**
+         * Reads an {@link InlineNode} from the {@link DocumentState} by its block and node IDs.
+         * Returns `null` if the block is missing, has no inline content, or the node is not in that block.
+         *
+         * Always executes even in read-only mode.
+         */
+        read: (opts: { blockId: BlockId; nodeId: NodeId }) =>
+          this.#safeExecuteTool(
+            'nodes/read',
+            () =>
+              findInlineNodeInBlock(
+                this.#pipeline.context.state,
+                opts.blockId,
+                opts.nodeId,
+              ),
+            nullish,
+            { alwaysExecute: true, payload: { opts } },
+          ),
+      },
     }
   }
 

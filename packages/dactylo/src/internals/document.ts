@@ -842,3 +842,25 @@ export function getInlineNodeSelectionCoverageTopology(
     found.node,
   )
 }
+
+/**
+ * Finds an {@link InlineNode} in a block by its ID.
+ * Returns `null` if the block is missing, has no inline content, or the node is not in that block.
+ */
+export function findInlineNodeInBlock(
+  state: DocumentState,
+  blockId: BlockId,
+  nodeId: NodeId,
+): InlineNode | null {
+  const block = state.blocks.get(blockId)
+  if (!block || !isBlockWithInlineContent(block)) {
+    return null
+  }
+
+  const found = findNodeInBlockWithInlineContent(block, nodeId)
+  if (!found) {
+    return null
+  }
+
+  return found.node
+}

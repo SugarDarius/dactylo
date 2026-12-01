@@ -1276,12 +1276,13 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
 // --- Inline nodes ─────────────────────────────────────────--------
 
 /**
- * Returns {@link InlineNode}s shared commands.
+ * Returns {@link InlineNode}s shared commands and tools.
  *
  * @example
  * ```tsx
- * const { insertText, insertTextAt, isolateText } = useInlineNodes()
+ * const { insertText, insertTextAt, isolateText, read } = useInlineNodes()
  *
+ * // commands
  * insertText({ blockId, nodeId, offset: 0, text: 'Hello' })
  * insertText({ blockId, nodeId, offset: 5, text: ' world' }, 'ai-agent')
  *
@@ -1291,6 +1292,10 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } }, 'ai-agent')
+ *
+ * // tools
+ * const node = read({ blockId, nodeId })
+ * console.log(node)
  * ```
  */
 export function useInlineNodes() {
@@ -1328,7 +1333,11 @@ export function useInlineNodes() {
     ) => editor.nodes.commands.isolateText(opts, source),
   )
 
-  return { insertText, insertTextAt, isolateText } as const
+  const read = useStableCallback((opts: { blockId: BlockId; nodeId: NodeId }) =>
+    editor.nodes.tools.read(opts),
+  )
+
+  return { insertText, insertTextAt, isolateText, read } as const
 }
 /**
  * Returns whether a mention is currently being buffered.
