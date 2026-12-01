@@ -17,6 +17,7 @@ import type {
   NBM,
   PBM,
   QBM,
+  TNM,
 } from '../internals/augmentation'
 import type {
   Block,
@@ -1279,13 +1280,17 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insertText, insertTextAt } = useInlineNodes()
+ * const { insertText, insertTextAt, isolateText } = useInlineNodes()
  *
  * insertText({ blockId, nodeId, offset: 0, text: 'Hello' })
  * insertText({ blockId, nodeId, offset: 5, text: ' world' }, 'ai-agent')
  *
  * insertTextAt({ text: 'Hello' })
  * insertTextAt({ text: '🎉', at: selection })
+ *
+ * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
+ * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
+ * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } }, 'ai-agent')
  * ```
  */
 export function useInlineNodes() {
@@ -1300,12 +1305,30 @@ export function useInlineNodes() {
 
   const insertTextAt = useStableCallback(
     (
-      opts: { text: string; at?: Selection | null },
+      opts: { text: string; at?: CursorSelection | null },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.insertTextAt(opts, source),
   )
 
-  return { insertText, insertTextAt } as const
+  const isolateText = useStableCallback(
+    (
+      opts:
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            from: number
+            to: number
+            metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+          }
+        | {
+            at?: RangeSelection | null
+            metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+          },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.isolateText(opts, source),
+  )
+
+  return { insertText, insertTextAt, isolateText } as const
 }
 /**
  * Returns whether a mention is currently being buffered.

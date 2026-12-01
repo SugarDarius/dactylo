@@ -31,6 +31,7 @@ import {
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isMentionNode,
+  isTextNode,
   joinInlineContentAtMergeSeam,
 } from './nodes'
 import type { InlineNode, InlineNodeWithEditableText, NodeId } from './nodes'
@@ -47,7 +48,9 @@ import type {
   RemoveInlineNodeOp,
   SetMarksOp,
   SetSelectionOp,
+  SetTextNodeMetadataOp,
   SplitBlockOp,
+  SplitTextNodeOp,
   UpdateBlockOp,
 } from './operations'
 import { isPosKey } from './position'
@@ -448,6 +451,66 @@ export function validateSetMarksOp(
   assertRangeInText(op.from, op.to, node.text.length, op)
 }
 
+/** Whether `[from, to)` is a proper sub-range of a node's text. */
+function isProperSubRange(textLen: number, from: number, to: number): boolean {
+  return from !== to && !(from === 0 && to === textLen)
+}
+
+/** Validates a {@link SplitTextNodeOp} operation. */
+export function validateSplitTextNodeOp(
+  context: EditorContext,
+  op: SplitTextNodeOp,
+): void | never {
+  const block = requireBlockWithInlineContent(context.state, op.blockId, op)
+  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
+  if (!found || !isTextNode(found.node)) {
+    validationError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  }
+
+  const { node } = found
+  assertRangeInText(op.from, op.to, node.text.length, op)
+
+  if (!isProperSubRange(node.text.length, op.from, op.to)) {
+    validationError('split_text_node requires a proper sub-range', op)
+  }
+
+  if (op.middle.text !== node.text.slice(op.from, op.to)) {
+    validationError('middle.text does not match sliced range', op)
+  }
+
+  if (op.from === 0 && op.middle.id !== op.nodeId) {
+    validationError('from === 0 must keep the original node id on middle', op)
+  }
+
+  if (op.from > 0 && op.middle.id === op.nodeId) {
+    validationError('interior split must mint a new middle id', op)
+  }
+
+  const afterText = node.text.slice(op.to)
+  if (afterText.length === 0) {
+    if (op.after !== null) {
+      validationError('after must be null when to is the node end', op)
+    }
+    return
+  }
+
+  if (!op.after || op.after.text !== afterText) {
+    validationError('after.text does not match suffix', op)
+  }
+}
+
+/** Validates a {@link SetTextNodeMetadataOp} operation. */
+export function validateSetTextNodeMetadataOp(
+  context: EditorContext,
+  op: SetTextNodeMetadataOp,
+): void | never {
+  const block = requireBlockWithInlineContent(context.state, op.blockId, op)
+  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
+  if (!found || !isTextNode(found.node)) {
+    validationError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  }
+}
+
 /** Validates a {@link SetSelectionOp} operation. */
 export function validateSetSelectionOp(
   context: EditorContext,
@@ -517,6 +580,14 @@ export function validateOp(context: EditorContext, op: Operation): void {
     }
     case 'set_marks': {
       validateSetMarksOp(context, op)
+      break
+    }
+    case 'split_text_node': {
+      validateSplitTextNodeOp(context, op)
+      break
+    }
+    case 'set_text_metadata': {
+      validateSetTextNodeMetadataOp(context, op)
       break
     }
     case 'set_selection': {
@@ -929,6 +1000,69 @@ export function applySetMarksOp(
   return updateBlockWithInlineContent(context, op.blockId, content)
 }
 
+/** Applies a {@link SplitTextNodeOp} operation to {@link EditorContext}. */
+export function applySplitTextNodeOp(
+  context: EditorContext,
+  op: SplitTextNodeOp,
+): EditorContext {
+  const block = getBlockWithInlineContent(context.state, op.blockId)
+  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
+  if (!found || !isTextNode(found.node)) {
+    applyError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  }
+
+  const { node, index } = found
+  const content = [...block.content]
+
+  if (op.from === 0) {
+    content[index] = {
+      ...node,
+      metadata: op.middle.metadata,
+      text: op.middle.text,
+      updatedAt: new Date(),
+    }
+
+    if (op.after) {
+      content.splice(index + 1, 0, op.after)
+    }
+  } else {
+    content[index] = {
+      ...node,
+      text: node.text.slice(0, op.from),
+      updatedAt: new Date(),
+    }
+
+    content.splice(
+      index + 1,
+      0,
+      ...(op.after ? [op.middle, op.after] : [op.middle]),
+    )
+  }
+
+  return updateBlockWithInlineContent(context, op.blockId, content)
+}
+
+/** Applies a {@link SetTextNodeMetadataOp} operation to {@link EditorContext}. */
+export function applySetTextNodeMetadataOp(
+  context: EditorContext,
+  op: SetTextNodeMetadataOp,
+): EditorContext {
+  const block = getBlockWithInlineContent(context.state, op.blockId)
+  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
+  if (!found || !isTextNode(found.node)) {
+    applyError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  }
+
+  const content = [...block.content]
+  content[found.index] = {
+    ...found.node,
+    metadata: op.nextMetadata,
+    updatedAt: new Date(),
+  }
+
+  return updateBlockWithInlineContent(context, op.blockId, content)
+}
+
 /**
  * Applies an operation to the {@link EditorContext} document state.
  * Throws a {@link DactyloError} on failure.
@@ -971,6 +1105,12 @@ export function applyOp(context: EditorContext, op: Operation): EditorContext {
     }
     case 'set_marks': {
       return applySetMarksOp(context, op)
+    }
+    case 'split_text_node': {
+      return applySplitTextNodeOp(context, op)
+    }
+    case 'set_text_metadata': {
+      return applySetTextNodeMetadataOp(context, op)
     }
     case 'set_selection': {
       return withSelection(context, op.next)
@@ -1182,6 +1322,25 @@ export function invertOp(context: EditorContext, op: Operation): Operation {
         nodeId: op.nodeId,
         prevMarks: op.nextMarks,
         to: op.to,
+      }
+    }
+    case 'split_text_node': {
+      const pre = getBlockWithInlineContent(context.state, op.blockId)
+      const post = applySplitTextNodeOp(context, op)
+
+      return {
+        __type: 'update_block',
+        patch: pre,
+        snapshot: getBlockWithInlineContent(post.state, op.blockId),
+      }
+    }
+    case 'set_text_metadata': {
+      return {
+        __type: 'set_text_metadata',
+        blockId: op.blockId,
+        nextMetadata: op.prevMetadata,
+        nodeId: op.nodeId,
+        prevMetadata: op.nextMetadata,
       }
     }
     case 'set_selection': {

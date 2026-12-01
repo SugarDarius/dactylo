@@ -75,6 +75,7 @@ import type {
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
+  PatchMetadataPolicy,
 } from './internals/operations-builder'
 import {
   isBlockWithActiveCursor,
@@ -83,6 +84,7 @@ import {
   isSelectionActive,
 } from './internals/selection'
 import type {
+  RangeSelection,
   Selection,
   SelectionCoverageTopology,
 } from './internals/selection'
@@ -105,7 +107,7 @@ import type {
   Relax,
   WithUnless,
 } from './internals/types'
-import { canUseDOM, negate, noop, nullish } from './internals/utils'
+import { canUseDOM, emptyArray, negate, noop, nullish } from './internals/utils'
 
 /** Api to interact with one aspect of the editor. */
 export interface DactyloAspectApi<T extends object, C extends object> {
@@ -405,6 +407,7 @@ export type DactyloCommand =
   /** Inline nodes commands. */
   | 'nodes/insert-text'
   | 'nodes/insert-text-at-selection'
+  | 'nodes/isolate-text'
 
   /** Mentions commands. */
   | 'mentions/confirm-buffer'
@@ -1221,6 +1224,53 @@ export interface DactyloInlineNodesCommands {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
+
+  /**
+   * Isolates a text run to its own {@link TextNode}.
+   *
+   * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
+   * Optional `metadata` is written on the isolated middle only (default policy:
+   * `'merge'`). Prefix and suffix keep the original metadata.
+   *
+   * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
+   * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+   *
+   * A caret, or a range with no text, is a no-op.
+   *
+   * Returns the isolated node ids, or an empty array when nothing was applied.
+   *
+   * @example
+   * ```ts
+   * // Isolates the text run at the current selection.
+   * const isolated = editor.nodes.commands.isolate({
+   *   metadata: { value: { fontSize: 24 }, policy: 'merge' },
+   * })
+   *
+   * // Isolates the text run at the given block and node.
+   * const isolated = editor.nodes.commands.isolateText({
+   *   blockId,
+   *   nodeId,
+   *   from: 3, // Start of the text run.
+   *   to: 8, // End of the text run.
+   *   metadata: { value: { fontColor: 'red' } }, // Metadata to apply to the isolated text run.
+   * })
+   * ```
+   */
+  readonly isolateText: (
+    opts?:
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          from: number
+          to: number
+          metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+        }
+      | {
+          at?: RangeSelection | null
+          metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+        },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId[]
 }
 
 /** Api to interact with the {@link DocumentState} inline nodes of the editor. */
@@ -2892,6 +2942,38 @@ export class Dactylo {
             'nodes/insert-text-at-selection',
             () => this.#pipeline.insertTextAt(opts, source),
             negate,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Isolates a text run to its own {@link TextNode}.
+         *
+         * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
+         * Optional `metadata` is written on the isolated middle only (default policy:
+         * `'merge'`). Prefix and suffix keep the original metadata.
+         *
+         * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
+         * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+         *
+         * A caret, or a range with no text, is a no-op.
+         *
+         * Returns the isolated node ids, or an empty array when nothing was applied.
+         */
+        isolateText: (
+          opts: {
+            blockId?: BlockId
+            nodeId?: NodeId
+            from?: number
+            to?: number
+            at?: RangeSelection | null
+            metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+          } = {},
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/isolate-text',
+            () => this.#pipeline.isolateText(opts, source),
+            emptyArray<NodeId>,
             { payload: { opts, source } },
           ),
       },

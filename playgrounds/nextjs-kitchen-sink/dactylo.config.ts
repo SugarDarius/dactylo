@@ -1,7 +1,11 @@
 declare global {
   interface DactyloTypes {
     ParagraphBlockMetadata: {
-      fontSize: string
+      fontSize: `${string}px`
+    }
+
+    TextNodeMetadata: {
+      fontColor?: 'red' | 'orange' | 'green' | 'blue' | 'purple' | 'pink'
     }
 
     MentionNodeEntityData: {

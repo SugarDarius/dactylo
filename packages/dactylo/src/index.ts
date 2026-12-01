@@ -145,7 +145,9 @@ export type {
   RemoveInlineNodeOp,
   SetMarksOp,
   SetSelectionOp,
+  SetTextNodeMetadataOp,
   SplitBlockOp,
+  SplitTextNodeOp,
   UpdateBlockOp,
 } from './internals/operations'
 export type {

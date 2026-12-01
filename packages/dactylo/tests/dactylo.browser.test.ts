@@ -4053,6 +4053,138 @@ describe('Dactylo insertTextAt', () => {
   })
 })
 
+describe('Dactylo isolateText', () => {
+  test('a caret is a no-op', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.isolateText({
+        metadata: { value: { fontSize: 24 } },
+      }),
+    ).toEqual([])
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('returns [] when there is no selection', () => {
+    const editor = makeTypingEditor()
+    const unfocused = snapshot(editor.getContext())
+
+    expect(editor.nodes.commands.isolateText()).toEqual([])
+    expect(
+      editor.nodes.commands.isolateText({
+        at: null,
+        metadata: { value: { fontSize: 24 } },
+      }),
+    ).toEqual([])
+    expect(snapshot(editor.getContext())).toEqual(unfocused)
+  })
+
+  test('isolates an explicit range and writes metadata on the middle', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello World')
+    const { blockId, nodeId } = requireCursor(editor.getContext())
+
+    const ids = editor.nodes.commands.isolateText({
+      blockId,
+      from: 3,
+      metadata: { value: { fontSize: 24 } },
+      nodeId,
+      to: 8,
+    })
+
+    const [prefix, middle, suffix] = firstInlineBlock(
+      editor.getContext(),
+    ).content
+    if (
+      !prefix ||
+      !middle ||
+      !suffix ||
+      !isTextNode(prefix) ||
+      !isTextNode(middle) ||
+      !isTextNode(suffix)
+    ) {
+      throw new Error('Expected a three-way text split')
+    }
+
+    expect(ids).toEqual([middle.id])
+    expect(prefix.text).toBe('Hel')
+    expect(middle.text).toBe('lo Wo')
+    expect(suffix.text).toBe('rld')
+    expect(middle.metadata).toEqual({ fontSize: 24 })
+    expect(prefix.metadata).toEqual({})
+    expect(suffix.metadata).toEqual({})
+  })
+
+  test('isolates a range via at after blur', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello World')
+    const cursor = requireCursor(editor.getContext())
+    const at = createRange(
+      { blockId: cursor.blockId, nodeId: cursor.nodeId, offset: 3 },
+      { blockId: cursor.blockId, nodeId: cursor.nodeId, offset: 8 },
+    )
+    editor.selection.commands.blur()
+
+    const ids = editor.nodes.commands.isolateText({ at })
+
+    const [prefix, middle, suffix] = firstInlineBlock(
+      editor.getContext(),
+    ).content
+    if (!prefix || !middle || !suffix || !isTextNode(middle)) {
+      throw new Error('Expected a three-way text split')
+    }
+    expect(ids).toEqual([middle.id])
+    expect(middle.text).toBe('lo Wo')
+  })
+
+  test('undo/redo round-trip', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello World')
+    const { blockId, nodeId } = requireCursor(editor.getContext())
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.isolateText({
+        blockId,
+        from: 3,
+        nodeId,
+        to: 8,
+      }).length,
+    ).toBe(1)
+
+    const after = snapshot(editor.getContext())
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(snapshot(editor.getContext())).toEqual(after)
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello World')
+    const { blockId, nodeId } = requireCursor(editor.getContext())
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(
+      editor.nodes.commands.isolateText(
+        { blockId, from: 3, nodeId, to: 8 },
+        'ai-agent',
+      ).length,
+    ).toBe(1)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+})
+
 describe('Dactylo read-only mode', () => {
   test('setEditable(false) clears selection and emits editable events', () => {
     const editor = makeTypingEditor()
@@ -4175,6 +4307,11 @@ describe('Dactylo read-only mode', () => {
       }),
     ).toBe(false)
     expect(editor.nodes.commands.insertTextAt({ text: 'x' })).toBe(false)
+    expect(
+      editor.nodes.commands.isolateText({
+        metadata: { value: { fontSize: 24 } },
+      }),
+    ).toEqual([])
 
     expect(snapshot(editor.getContext())).toEqual(before)
     expect(editor.history.tools.canUndo()).toBe(false)

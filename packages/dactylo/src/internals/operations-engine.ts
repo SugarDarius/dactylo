@@ -52,6 +52,8 @@ import {
   buildCursorInsertTextOps,
   InsertTextOpsBuilder,
 } from './insert-text-ops-builder'
+import { IsolateTextOpsBuilder } from './isolate-text-ops-builder'
+import type { IsolateTextOpsInput } from './isolate-text-ops-builder'
 import { MarkdownShortcutOpsBuilder } from './markdown-shortcut-ops-builder'
 import type { MarkKey } from './marks'
 import { MarksOpsBuilder } from './marks-ops-builder'
@@ -179,6 +181,9 @@ export class OperationsEngine {
   /** Marks ops builder. */
   readonly #marksOpsBuilder: MarksOpsBuilder
 
+  /** Isolate ops builder. */
+  readonly #isolateTextOpsBuilder: IsolateTextOpsBuilder
+
   /** Markdown shortcut ops builder. */
   readonly #markdownShortcutOpsBuilder: MarkdownShortcutOpsBuilder
 
@@ -212,6 +217,7 @@ export class OperationsEngine {
     this.#opsRuntime = makeOperationsRuntime()
 
     this.#marksOpsBuilder = new MarksOpsBuilder()
+    this.#isolateTextOpsBuilder = new IsolateTextOpsBuilder()
     this.#markdownShortcutOpsBuilder = new MarkdownShortcutOpsBuilder({
       autolink: options.autolink,
       initialMetadata: this.#initialMetadata,
@@ -333,6 +339,31 @@ export class OperationsEngine {
     mark: MarkKey,
   ): BuilderOpsIntent | null {
     return this.#marksOpsBuilder.build(context, { mark })
+  }
+
+  /**
+   * Builds operations to isolate a text run.
+   *
+   */
+  buildIsolateTextOps(
+    context: EditorContext,
+    input: IsolateTextOpsInput,
+  ): [BuilderOpsIntent, NodeId[]] | null {
+    const intent = this.#isolateTextOpsBuilder.build(context, input)
+    if (intent === null) {
+      return null
+    }
+
+    const ids: NodeId[] = []
+    for (const op of intent.ops) {
+      if (op.__type === 'split_text_node') {
+        ids.push(op.middle.id)
+      } else if (op.__type === 'set_text_metadata') {
+        ids.push(op.nodeId)
+      }
+    }
+
+    return [intent, ids]
   }
 
   // --- Markdown operations ──────────────────────────────────────----

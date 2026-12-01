@@ -48,10 +48,11 @@ import type {
   MutateBlockSpec,
   OperationsBuilderInitialMetadata,
   PatchBlockSpec,
+  PatchMetadataPolicy,
 } from './operations-builder'
 import { OperationsEngine } from './operations-engine'
 import type { OperationsEngineOptions } from './operations-engine'
-import type { Selection } from './selection'
+import type { RangeSelection, Selection } from './selection'
 import type { Awaitable } from './types'
 import { isJsonObject, isPromise } from './utils'
 
@@ -2750,5 +2751,47 @@ export class TransactionPipeline {
     })
 
     return true
+  }
+
+  /**
+   * Isolates a text run: carves `[from, to)` out of a {@link TextNode}, and optionally
+   * writes metadata on the middle. Cursor / no text spans is a no-op.
+   *
+   * Returns the isolated node ids, or en empty array when nothing was applied.
+   */
+  isolateText(
+    opts:
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          from: number
+          to: number
+          metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+        }
+      | {
+          at?: RangeSelection | null
+          metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+        },
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): NodeId[] {
+    const tuple = this.#operationsEngine.buildIsolateTextOps(
+      this.#context,
+      opts,
+    )
+
+    if (tuple === null) {
+      return []
+    }
+
+    const [intent, ids] = tuple
+    const { ops, label } = intent
+
+    this.#commit(ops, {
+      label: transactionPolicyLabel('nodes', 'isolate-text', label),
+      pushToHistory: true,
+      source,
+    })
+
+    return ids
   }
 }

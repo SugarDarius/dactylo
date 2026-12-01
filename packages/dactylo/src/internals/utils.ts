@@ -28,6 +28,11 @@ export function nullish(): null {
   return null
 }
 
+/** A function that returns an empty array. */
+export function emptyArray<T>(): T[] {
+  return []
+}
+
 /** Clamps `value` to the range `[min, max]` (inclusive). */
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max))

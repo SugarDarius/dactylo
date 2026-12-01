@@ -2,9 +2,10 @@
 
 import type {
   BlockId,
+  CursorSelection,
   DocumentJsonInput,
   MarkKey,
-  Selection,
+  RangeSelection,
 } from '@sugardarius/dactylo'
 import type {
   ComposerBulletListItemBlockMarkerDotProps,
@@ -72,6 +73,7 @@ import {
   Lock,
   LockOpen,
   Minus,
+  Palette,
   PencilOff,
   Pilcrow,
   Plus,
@@ -372,10 +374,10 @@ function EditorEmojiPicker({
 
 export function EmojiPickerButton() {
   const canEdit = useCanEdit()
-  const selection = useSelection()
+  const selection = useCursorSelection()
   const { insertTextAt } = useInlineNodes()
   const [open, setOpen] = useState(false)
-  const [insertAt, setInsertAt] = useState<Selection | null>(null)
+  const [insertAt, setInsertAt] = useState<CursorSelection | null>(null)
 
   return (
     <Popover
@@ -418,6 +420,86 @@ export function EmojiPickerButton() {
         />
       </PopoverContent>
     </Popover>
+  )
+}
+
+const FONT_COLORS = [
+  { label: 'Red', swatch: 'bg-red-600', value: 'red' },
+  { label: 'Orange', swatch: 'bg-orange-500', value: 'orange' },
+  { label: 'Green', swatch: 'bg-green-600', value: 'green' },
+  { label: 'Blue', swatch: 'bg-blue-600', value: 'blue' },
+  { label: 'Purple', swatch: 'bg-violet-600', value: 'purple' },
+  { label: 'Pink', swatch: 'bg-pink-500', value: 'pink' },
+] as const
+
+const FONT_COLOR_CLASS_NAME = {
+  blue: 'text-blue-600',
+  green: 'text-green-600',
+  orange: 'text-orange-500',
+  pink: 'text-pink-500',
+  purple: 'text-violet-600',
+  red: 'text-red-600',
+} as const satisfies Record<(typeof FONT_COLORS)[number]['value'], string>
+
+export function FontColorMenu() {
+  const canEdit = useCanEdit()
+  const selection = useSelection()
+  const { isolateText } = useInlineNodes()
+  const [open, setOpen] = useState(false)
+  const [rangeAt, setRangeAt] = useState<RangeSelection | null>(null)
+
+  return (
+    <DropdownMenu
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          setRangeAt(selection?.__type === 'range' ? selection : null)
+        }
+        setOpen(nextOpen)
+      }}
+      open={open}
+    >
+      <Tooltip>
+        <DropdownMenuTrigger
+          disabled={!canEdit}
+          render={
+            <TooltipTrigger
+              render={
+                <Button
+                  disabled={!canEdit}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
+                  size='icon'
+                  variant='ghost'
+                >
+                  <Palette className='size-3.5' />
+                </Button>
+              }
+            />
+          }
+        />
+        <TooltipContent>Font color</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align='start' className='w-36'>
+        {FONT_COLORS.map((color) => (
+          <DropdownMenuItem
+            key={color.value}
+            onClick={() => {
+              isolateText({
+                at: rangeAt,
+                metadata: { value: { fontColor: color.value } },
+              })
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+          >
+            <span className={cn('size-3.5 rounded-sm', color.swatch)} />
+            {color.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -858,6 +940,7 @@ export function Toolbar() {
           >
             <CodeXml className='size-3.5' />
           </MarkToggleButton>
+          <FontColorMenu />
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
@@ -877,7 +960,7 @@ export function Toolbar() {
               />
               <TooltipContent>Insert</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent className='w-96' align='start'>
+            <DropdownMenuContent className='w-48' align='start'>
               <CommandMenuItems
                 commands={commands}
                 onSelect={(command) => command.run?.()}
@@ -1179,11 +1262,15 @@ export function DividerBlock(props: ComposerDividerBlockProps) {
 }
 
 export function TextNode(props: ComposerTextNodeProps) {
+  const { node } = props
+  const { fontColor } = node.metadata
+
   return (
     <Composer.TextNode
       {...props}
       className={cn(
         markClassName,
+        fontColor ? FONT_COLOR_CLASS_NAME[fontColor] : undefined,
         '**:[[dactylo-inline-query-node]]:bg-muted/90',
         '**:[[dactylo-inline-query-node]]:rounded-sm',
         '**:[[dactylo-inline-query-node]]:p-1',

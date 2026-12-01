@@ -16,7 +16,7 @@
  * | Small        | Prefer minimal fields for memory and efficiency      |
  */
 
-import type { BBM, CBM, HBM, NBM, PBM, QBM } from './augmentation'
+import type { BBM, CBM, HBM, NBM, PBM, QBM, TNM } from './augmentation'
 import type {
   Block,
   BlockId,
@@ -25,7 +25,7 @@ import type {
   NumberedListItemBlock,
 } from './blocks'
 import type { Marks } from './marks'
-import type { InlineNode, NodeId } from './nodes'
+import type { InlineNode, NodeId, TextNode } from './nodes'
 import type { PosKey } from './position'
 import type { Selection } from './selection'
 
@@ -322,6 +322,76 @@ export interface SetMarksOp {
   readonly nextMarks: Marks
 }
 
+/**
+ * Carves `[from, to)` out of a {@link TextNode} so that run is its own {@link TextNode}.
+ *
+ * Marks are copied onto every piece.
+ * Metadata on `middle` is the isolated run's bag; prefix and suffix keep the original.
+ *
+ * ID policy matches partial mark splits:
+ *  - `from === 0`: `middle` keeps `nodeId`
+ *  - otherwise: `middle` is a new node
+ *
+ * Only a proper sub-range. Whole-node metadata goes through {@link SetTextNodeMetadataOp}.
+ */
+export interface SplitTextNodeOp {
+  readonly __type: 'split_text_node'
+
+  /** Block containing the {@link TextNode} to split. */
+  readonly blockId: BlockId
+
+  /** {@link TextNode} to carve. */
+  readonly nodeId: NodeId
+
+  /** Start offset (inclusive) of the isolated run. */
+  readonly from: number
+
+  /** End offset (exclusive) of the isolated run. */
+  readonly to: number
+
+  /**
+   * Isolated {@link TextNode}. Same marks as the original.
+   * When `from === 0`, `middle.id === nodeId`.
+   */
+  readonly middle: TextNode
+
+  /** Suffix after `to`, or `null` when `to` is the {@link TextNode} end. */
+  readonly after: TextNode | null
+
+  /**
+   * Original {@link TextNode} before the cut.
+   * Marks are stored even though isolate does not change them —
+   * undo and logs should not assume that.
+   */
+  readonly snapshot: {
+    readonly text: string
+    readonly marks: Marks
+    readonly metadata: TNM
+  }
+}
+
+/**
+ * Replaces metadata on a whole {@link TextNode}.
+ *
+ * Same job as {@link SetMarksOp}, but for the metadata bag.
+ * Isolate uses this when the range already covers the entire node.
+ */
+export interface SetTextNodeMetadataOp {
+  readonly __type: 'set_text_metadata'
+
+  /** Block containing the text node. */
+  readonly blockId: BlockId
+
+  /** Text node whose metadata is updated. */
+  readonly nodeId: NodeId
+
+  /** Metadata before the change (for undo). */
+  readonly prevMetadata: TNM
+
+  /** Metadata after the change. */
+  readonly nextMetadata: TNM
+}
+
 /** Updates editor selection without mutating document content, */
 export interface SetSelectionOp {
   readonly __type: 'set_selection'
@@ -347,4 +417,6 @@ export type Operation =
   | InsertInlineNodeOp
   | RemoveInlineNodeOp
   | SetMarksOp
+  | SplitTextNodeOp
+  | SetTextNodeMetadataOp
   | SetSelectionOp

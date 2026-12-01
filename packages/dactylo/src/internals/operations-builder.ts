@@ -59,7 +59,7 @@ import {
   getMarkerNumbering,
   parseMarkerNumbering,
 } from './numbered-list-marker'
-import type { Operation, UpdateBlockOp } from './operations'
+import type { Operation, SplitTextNodeOp, UpdateBlockOp } from './operations'
 import type { RangeSelection, Selection, TextCursor } from './selection'
 import type { Metadata, Relax } from './types'
 import { assertNever } from './utils'
@@ -1642,6 +1642,67 @@ export function isPartialMarkRange(
   to: number,
 ): boolean {
   return from !== to && !(from === 0 && to === textLen)
+}
+
+/**
+ * Builds a {@link SplitTextNodeOp} for a proper sub-range of a {@link TextNode}.
+ *
+ * Marks are copied onto every piece. `middleMetadata` is the isolated run's bag;
+ * prefix and suffix keep the original.
+ *
+ * Returns `null` when `[from, to)` is empty or covers the whole node.
+ */
+export function buildSplitTextNodeOp(
+  block: BlockWithInlineContent,
+  node: TextNode,
+  from: number,
+  to: number,
+  middleMetadata: TNM,
+): SplitTextNodeOp | null {
+  if (!isPartialMarkRange(node.text.length, from, to)) {
+    return null
+  }
+
+  const middleText = node.text.slice(from, to)
+  const afterText = node.text.slice(to)
+
+  const middle =
+    from === 0
+      ? {
+          ...node,
+          metadata: middleMetadata,
+          text: middleText,
+          updatedAt: new Date(),
+        }
+      : createTextNode({
+          marks: node.marks,
+          metadata: middleMetadata,
+          text: middleText,
+        })
+
+  const after =
+    afterText.length > 0
+      ? createTextNode({
+          marks: node.marks,
+          metadata: node.metadata,
+          text: afterText,
+        })
+      : null
+
+  return {
+    __type: 'split_text_node',
+    after,
+    blockId: block.id,
+    from,
+    middle,
+    nodeId: node.id,
+    snapshot: {
+      marks: { ...node.marks },
+      metadata: node.metadata,
+      text: node.text,
+    },
+    to,
+  }
 }
 
 /**
