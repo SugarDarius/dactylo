@@ -181,37 +181,37 @@ export function Editor() {
 
 ### Core (🚧 **In Progress**)
 
-| Feature                                          | Status             | Description                                                                             |
-| ------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------------- |
-| Transaction pipeline (validate · apply · invert) | ✅ **Done**        | Single path for keyboard, commands, and agents                                          |
-| Operations Runtime, Builder, and Engine          | ✅ **Done**        | Builds operations for each blocks/inline nodes                                          |
-| Blocks and inline nodes split & merge            | ✅ **Done**        | Built-in merge / and or split logic                                                     |
-| History (undo / redo, typing coalescing)         | ✅ **Done**        | Build-in history                                                                        |
-| Native keys for composing                        | 🚧 **In Progress** | Handling native composing keys like `Enter`, `shift+enter`, `backspace`, `ArrowLeft`, … |
-| Context subscriptions                            | ✅ **Done**        | Subscribe and listen to context changes natively                                        |
-| Command & tool events                            | ✅ **Done**        | Subscribe and listen to dactylo aspect changes natively                                 |
-| Marks                                            | ✅ **Done**        | Apply marks in the editor (bold, code, italic, strikethrough,… )                        |
-| Comment decorator                                | 🚧 **In Progress** | Apply decorator on InlineNode for adding comments                                       |
-| Markdown inline shortcuts                        | 🚧 **In Progress** | Use Build-in markdown inline shortcuts for headings, divider, links, lists and marks    |
-| Autolink detection                               | ✅ **Done**        | Automatically transform links from pastes into inline nodes (configurable)              |
-| Mentions (`@…`)                                  | ✅ **Done**        | Enables build-in inline composition for inserting mentions (configurable)               |
-| Command trigger (`/…`)                           | ✅ **Done**        | Enables build-in inline composition for triggering external commands (configurable)     |
-| IME composition                                  | 🚧 **In Progress** | Build-in IME composition management                                                     |
-| Clipboard (paste / cut / copy)                   | 🚧 **In Progress** | Clipboard events management                                                             |
-| Browser native shortcuts                         | 🚧 **In Progress** | Shortcuts management like `mod+z`, `mod+a`                                              |
-| Fractional index for blocks ordering             | ✅ **Done**        | Fast blocks ordering using a factional index                                            |
-| Block / inline node metadata                     | ✅ **Done**        | Defines metadata on blocks and inline nodes for rendering and / or external operations  |
-| Placeholders                                     | ✅ **Done**        | config for blocks' placeholders                                                         |
-| Read-only mode                                   | ✅ **Done**        | Editor cannot be edited                                                                 |
-| Locales                                          | 📆 **Planned**     | Set the locales in the current language                                                 |
-| Spellcheck config                                | 📆 **Planned**     | Enable or disable spellcheck                                                            |
-| Nested blocks (parent / child)                   | 📆 **Planned**     | Manage nested blocks at level -1                                                        |
-| Strings security                                 | ✅ **Done**        | Prevents scripting and injections when inserting text                                   |
-| DOM sync                                         | ✅ **Done**        | Sync DOM selection with Dactylo Selection                                               |
-| Dactylo owned errors                             | ✅ **Done**        | Exposes errors defined by Dactylo                                                       |
-| Emojis inline trigger (`:…`)                     | ✅ **Done**        | Enables inline composition for inserting emojis (configurable)                          |
-| Hashtags (`#…`)                                  | 📆 **Planned**     | Enables built-in support for hashtags                                                   |
-| Collaboration                                    | 📆 **Planned**     | Enables collaboration through external providers as adapters                            |
+| Feature                                          | Status             | Description                                                                                      |
+| ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------ |
+| Transaction pipeline (validate · apply · invert) | ✅ **Done**        | Single path for keyboard, commands, and agents                                                   |
+| Operations Runtime, Builder, and Engine          | ✅ **Done**        | Builds operations for each blocks/inline nodes                                                   |
+| Blocks and inline nodes split & merge            | ✅ **Done**        | Built-in merge / and or split logic                                                              |
+| History (undo / redo, typing coalescing)         | ✅ **Done**        | Build-in history                                                                                 |
+| Native keys for composing                        | 🚧 **In Progress** | Handling native composing keys like `Enter`, `shift+enter`, `backspace`, `ArrowLeft`, …          |
+| Context subscriptions                            | ✅ **Done**        | Subscribe and listen to context changes natively                                                 |
+| Command & tool events                            | ✅ **Done**        | Subscribe and listen to dactylo aspect changes natively                                          |
+| Marks                                            | ✅ **Done**        | Apply marks in the editor (bold, code, italic, strikethrough,… )                                 |
+| Comment decorator                                | 🚧 **In Progress** | Apply decorator on InlineNode for adding comments                                                |
+| Markdown inline shortcuts                        | 🚧 **In Progress** | Use Build-in markdown inline shortcuts for headings, divider, links, lists and marks             |
+| Autolink detection                               | ✅ **Done**        | Automatically transform links from pastes into inline nodes (configurable)                       |
+| Mentions (`@…`)                                  | ✅ **Done**        | Enables build-in inline composition for inserting mentions (configurable)                        |
+| Command trigger (`/…`)                           | ✅ **Done**        | Enables build-in inline composition for triggering external commands (configurable)              |
+| IME composition                                  | 🚧 **In Progress** | Build-in IME composition management                                                              |
+| Clipboard (paste / cut / copy)                   | 🚧 **In Progress** | Clipboard events management                                                                      |
+| Browser native shortcuts                         | 🚧 **In Progress** | Shortcuts management like `mod+z`, `mod+a`                                                       |
+| Fractional index for blocks ordering             | ✅ **Done**        | Fast blocks ordering using a factional index                                                     |
+| Block / inline node metadata                     | ✅ **Done**        | Defines metadata on blocks and inline nodes for rendering and / or external operations           |
+| Placeholders                                     | ✅ **Done**        | config for blocks' placeholders                                                                  |
+| Read-only mode                                   | ✅ **Done**        | Editor cannot be edited                                                                          |
+| Locales                                          | 📆 **Planned**     | Set the locales in the current language                                                          |
+| Spellcheck config                                | 📆 **Planned**     | Enable or disable spellcheck                                                                     |
+| Nested blocks (parent / child)                   | 📆 **Planned**     | Manage nested blocks at level -1                                                                 |
+| Strings security                                 | ✅ **Done**        | Prevents scripting and injections when inserting text                                            |
+| DOM sync                                         | ✅ **Done**        | Sync DOM selection with Dactylo Selection                                                        |
+| Dactylo owned errors                             | ✅ **Done**        | Exposes errors defined by Dactylo                                                                |
+| Emojis inline trigger (`:…`)                     | ✅ **Done**        | Enables built-in inline composition for inserting emojis (configurable)                          |
+| Reference inline trigger (`#…`)                  | 📆 **Planned**     | Enables built-in support for inserting references with a custom character trigger (configurable) |
+| Collaboration                                    | 📆 **Planned**     | Enables collaboration through external providers as adapters                                     |
 
 ### Blocks (🚧 **In Progress**)
 
@@ -237,14 +237,14 @@ export function Editor() {
 
 ### Inline Nodes (🚧 **In Progress**)
 
-| Feature       | Status             | Notes                                                                                                         |
-| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| TextNode      | ✅ **Done**        | Inline text with marks                                                                                        |
-| LineBreakNode | ✅ **Done**        | Soft break using `shift+enter` keys                                                                           |
-| LinkNode      | ✅ **Done**        | Inline links with marks                                                                                       |
-| MentionNode   | ✅ **Done**        | Inline mention containing artefact data                                                                       |
-| HashtagNode   | 📆 **Planned**     | Inline hashtag containing artefact data                                                                       |
-| Isolation Op  | 🚧 **In Progress** | Apply isolation op on `TextNode` for specific use case like UI rendering (background colors, front colors, …) |
+| Feature       | Status         | Notes                                                                                                          |
+| ------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
+| TextNode      | ✅ **Done**    | Inline text with marks                                                                                         |
+| LineBreakNode | ✅ **Done**    | Soft break using `shift+enter` keys                                                                            |
+| LinkNode      | ✅ **Done**    | Inline links with marks                                                                                        |
+| MentionNode   | ✅ **Done**    | Inline mention containing artefact data                                                                        |
+| ReferenceNode | 📆 **Planned** | Inline reference like `MentionNode` containing also some artefact data                                         |
+| Isolation Op  | ✅ **Done**    | Apply isolation op on `TextNode` for specific use cases like UI rendering (background colors, front colors, …) |
 
 ### API (🚧 **In Progress**)
 
