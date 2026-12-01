@@ -46,7 +46,7 @@ import {
   useNumberedLists,
   useParagraphs,
   useQuotes,
-  useSelection,
+  useRangeSelection,
   useSetEditable,
 } from '@sugardarius/dactylo/react'
 import type {
@@ -57,6 +57,7 @@ import type {
 import { EmojiPicker } from 'frimousse'
 import {
   BadgeCheck,
+  Baseline,
   Bold,
   ChevronDown,
   Code,
@@ -73,7 +74,6 @@ import {
   Lock,
   LockOpen,
   Minus,
-  Palette,
   PencilOff,
   Pilcrow,
   Plus,
@@ -443,7 +443,7 @@ const FONT_COLOR_CLASS_NAME = {
 
 export function FontColorMenu() {
   const canEdit = useCanEdit()
-  const selection = useSelection()
+  const selection = useRangeSelection()
   const { isolateText } = useInlineNodes()
   const [open, setOpen] = useState(false)
   const [rangeAt, setRangeAt] = useState<RangeSelection | null>(null)
@@ -452,7 +452,7 @@ export function FontColorMenu() {
     <DropdownMenu
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
-          setRangeAt(selection?.__type === 'range' ? selection : null)
+          setRangeAt(selection)
         }
         setOpen(nextOpen)
       }}
@@ -465,20 +465,20 @@ export function FontColorMenu() {
             <TooltipTrigger
               render={
                 <Button
-                  disabled={!canEdit}
+                  disabled={!canEdit || selection === null}
                   onMouseDown={(event) => {
                     event.preventDefault()
                   }}
                   size='icon'
                   variant='ghost'
                 >
-                  <Palette className='size-3.5' />
+                  <Baseline className='size-3.5' />
                 </Button>
               }
             />
           }
         />
-        <TooltipContent>Font color</TooltipContent>
+        <TooltipContent>Text color</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align='start' className='w-36'>
         {FONT_COLORS.map((color) => (
@@ -940,7 +940,6 @@ export function Toolbar() {
           >
             <CodeXml className='size-3.5' />
           </MarkToggleButton>
-          <FontColorMenu />
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
@@ -968,6 +967,7 @@ export function Toolbar() {
             </DropdownMenuContent>
           </DropdownMenu>
           <EmojiPickerButton />
+          <FontColorMenu />
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>

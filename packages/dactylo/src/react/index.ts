@@ -47,6 +47,7 @@ export {
   useNumberedLists,
   useParagraphs,
   useQuotes,
+  useRangeSelection,
   useSelection,
   useSetEditable,
   useToolsListener,
