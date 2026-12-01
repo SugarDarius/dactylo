@@ -1776,6 +1776,10 @@ export function useEditable() {
     editor.composer.commands.setIMEComposing(true)
   })
 
+  const onCompositionUpdate = useStableCallback(() => {
+    editor.composer.commands.setIMEComposing(true)
+  })
+
   const onCompositionEnd = useStableCallback(() => {
     editor.composer.commands.setIMEComposing(false)
     editor.dom.commands.syncSelection()
@@ -1826,6 +1830,7 @@ export function useEditable() {
 
     /** Listen to `compositionstart` and `compositionend` events on the editable element. */
     editable.addEventListener('compositionstart', onCompositionStart)
+    editable.addEventListener('compositionupdate', onCompositionUpdate)
     editable.addEventListener('compositionend', onCompositionEnd)
 
     /** Listen to link clicks on the editable element. */
@@ -1844,6 +1849,7 @@ export function useEditable() {
       editable.removeEventListener('focus', onFocus)
 
       editable.removeEventListener('compositionstart', onCompositionStart)
+      editable.removeEventListener('compositionupdate', onCompositionUpdate)
       editable.removeEventListener('compositionend', onCompositionEnd)
 
       editable.removeEventListener('click', onLinkClick)
@@ -1857,6 +1863,7 @@ export function useEditable() {
     onPointerUp,
     onSelectionChange,
     onCompositionStart,
+    onCompositionUpdate,
     onCompositionEnd,
     onLinkClick,
   ])
