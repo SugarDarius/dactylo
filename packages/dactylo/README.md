@@ -237,14 +237,14 @@ export function Editor() {
 
 ### Inline Nodes (🚧 **In Progress**)
 
-| Feature        | Status             | Notes                                                                                             |
-| -------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
-| Isolation mode | 🚧 **In Progress** | Apply isolation mode for specific use case like UI rendering (background colors, front colors, …) |
-| TextNode       | ✅ **Done**        | Inline text with marks                                                                            |
-| LineBreakNode  | ✅ **Done**        | Soft break using `shift+enter` keys                                                               |
-| LinkNode       | ✅ **Done**        | Inline links with marks                                                                           |
-| MentionNode    | ✅ **Done**        | Inline mention containing artefact data                                                           |
-| HashtagNode    | 📆 **Planned**     | Inline hashtag containing artefact data                                                           |
+| Feature       | Status             | Notes                                                                                                         |
+| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| TextNode      | ✅ **Done**        | Inline text with marks                                                                                        |
+| LineBreakNode | ✅ **Done**        | Soft break using `shift+enter` keys                                                                           |
+| LinkNode      | ✅ **Done**        | Inline links with marks                                                                                       |
+| MentionNode   | ✅ **Done**        | Inline mention containing artefact data                                                                       |
+| HashtagNode   | 📆 **Planned**     | Inline hashtag containing artefact data                                                                       |
+| Isolation Op  | 🚧 **In Progress** | Apply isolation op on `TextNode` for specific use case like UI rendering (background colors, front colors, …) |
 
 ### API (🚧 **In Progress**)
 
