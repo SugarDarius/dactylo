@@ -58,20 +58,21 @@ export interface IBlock<M extends Metadata = Metadata> {
   readonly metadata: M
 }
 
-/** Base interface for blocks with inline content. */
-export interface IBlockWithInlineContext<
+/** Blocks that can own inline content. */
+export interface ContentableBlock<
   M extends Metadata = Metadata,
 > extends IBlock<M> {
   /**
-   * Inline content tree for the block.
+   * Inline content tree.
+   *
    * By design, this array is kept lightweight as an inline sequence
    * to give better mutation performances while staying memory-conscious.
-   * */
+   */
   readonly content: readonly InlineNode[]
 }
 
 /** Block representing a heading with markdown level (1-6). */
-export interface HeadingBlock extends IBlockWithInlineContext<HBM> {
+export interface HeadingBlock extends ContentableBlock<HBM> {
   readonly __type: 'heading'
 
   /** Level of the heading. */
@@ -79,22 +80,22 @@ export interface HeadingBlock extends IBlockWithInlineContext<HBM> {
 }
 
 /** Block representing a paragraph → default block type. */
-export interface ParagraphBlock extends IBlockWithInlineContext<PBM> {
+export interface ParagraphBlock extends ContentableBlock<PBM> {
   readonly __type: 'paragraph'
 }
 
 /** Block representing a quote. */
-export interface QuoteBlock extends IBlockWithInlineContext<QBM> {
+export interface QuoteBlock extends ContentableBlock<QBM> {
   readonly __type: 'quote'
 }
 
 /** Block representing a bullet list item. */
-export interface BulletListItemBlock extends IBlockWithInlineContext<BBM> {
+export interface BulletListItemBlock extends ContentableBlock<BBM> {
   readonly __type: 'bullet_list_item'
 }
 
 /** Blocks representing a numbered list item. */
-export interface NumberedListItemBlock extends IBlockWithInlineContext<NBM> {
+export interface NumberedListItemBlock extends ContentableBlock<NBM> {
   readonly __type: 'numbered_list_item'
 
   /**
@@ -119,7 +120,7 @@ export interface NumberedListItemBlock extends IBlockWithInlineContext<NBM> {
 }
 
 /** Block representing a checkbox list item. */
-export interface CheckboxListItemBlock extends IBlockWithInlineContext<CBM> {
+export interface CheckboxListItemBlock extends ContentableBlock<CBM> {
   readonly __type: 'checkbox_list_item'
 
   /** Whether the item is checked. */

@@ -6,7 +6,7 @@
  * Declaration merging is the zero-generic DX: `new Dactylo()` picks up
  * `DactyloTypes` through the `*Metadata` aliases. Concrete blocks, nodes,
  * factories, and commands close on those aliases (`ParagraphBlock extends
- * IBlockWithInlineContext<PBM>`, `metadata?: PBM`).
+ * ContentableBlock<PBM>`, `metadata?: PBM`).
  *
  * How a missing key falls back:
  * `DactyloTypes` is empty, so `keyof DactyloTypes` is `never`. Each extendable
