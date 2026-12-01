@@ -13,6 +13,7 @@ import type {
   TNM,
 } from './internals/augmentation'
 import type {
+  Block,
   BlockId,
   BlockWithInlineContentEmptiness,
 } from './internals/blocks'
@@ -38,6 +39,7 @@ import {
 } from './internals/constants'
 import {
   findInlineNodeInBlock,
+  getBlockOrNull,
   getBlockSelectionCoverageTopology,
   getInlineNodeSelectionCoverageTopology,
   isBlockWithInlineContentEmpty,
@@ -348,6 +350,7 @@ export type DactyloTool =
 
   /** Blocks tools. */
   | 'blocks/is-with-empty-inline-content'
+  | 'blocks/read'
 
   /** Inline nodes tools. */
   | 'nodes/read'
@@ -1039,6 +1042,19 @@ export interface DactyloBlocksTools {
   readonly isWithEmptyInlineContent: (
     blockId: BlockId,
   ) => BlockWithInlineContentEmptiness
+
+  /**
+   * Reads a {@link Block} from the {@link DocumentState} by its ID.
+   * Returns `null` if the block is not in the document.
+   *
+   * Always executable: you can read a block no matter if the editor is editable or not.
+   *
+   * @example
+   * ```ts
+   * const block = editor.blocks.tools.read(blockId)
+   * ```
+   */
+  readonly read: (blockId: BlockId) => Block | null
 }
 
 /** Commands to mutate the {@link DocumentState} blocks of the editor. */
@@ -2908,6 +2924,20 @@ export class Dactylo {
             },
             () => 'never',
             { alwaysExecute: true },
+          ),
+
+        /**
+         * Reads a {@link Block} from the {@link DocumentState} by its ID.
+         * Returns `null` if the block is not in the document.
+         *
+         * Always executes even in read-only mode.
+         */
+        read: (blockId: BlockId) =>
+          this.#safeExecuteTool(
+            'blocks/read',
+            () => getBlockOrNull(this.#pipeline.context.state, blockId),
+            nullish,
+            { alwaysExecute: true, payload: { blockId } },
           ),
       },
     }

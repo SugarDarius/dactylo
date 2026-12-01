@@ -4305,6 +4305,74 @@ describe('Dactylo nodes.tools.read', () => {
   })
 })
 
+describe('Dactylo blocks.tools.read', () => {
+  test('returns the block by id', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+
+    expect(editor.blocks.tools.read(block.id)).toEqual(block)
+  })
+
+  test('returns null when the block is missing without emitting errors', () => {
+    const editor = makeTypingEditor()
+
+    const errors: DactyloErrorEvent[] = []
+    editor.events.errors.subscribe((event) => {
+      errors.push(event)
+    })
+
+    expect(editor.blocks.tools.read('bl_missing' as BlockId)).toBeNull()
+    expect(errors).toEqual([])
+  })
+
+  test('returns a divider when the block exists', () => {
+    const editor = makeTypingEditor()
+    const dividerId = editor.blocks.commands.insert({
+      pos: { type: 'end' },
+      spec: { type: 'divider' },
+    })
+    if (!dividerId) {
+      throw new Error('Expected an inserted divider')
+    }
+
+    const divider = editor.getContext().state.blocks.get(dividerId)
+    expect(divider).toBeDefined()
+    expect(editor.blocks.tools.read(dividerId)).toEqual(divider)
+  })
+
+  test('always executes while read-only', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+
+    editor.setEditable(false)
+    expect(editor.blocks.tools.read(block.id)).toEqual(block)
+  })
+
+  test('emits a tools event with the read payload', () => {
+    const editor = makeTypingEditor()
+    const block = firstInlineBlock(editor.getContext())
+
+    const tools: DactyloToolEvent[] = []
+    editor.events.tools.subscribe((event) => {
+      tools.push(event)
+    })
+
+    expect(editor.blocks.tools.read(block.id)).toEqual(block)
+    expect(tools.at(-1)).toEqual(
+      expect.objectContaining({
+        payload: { blockId: block.id },
+        result: block,
+        status: 'success',
+        tool: 'blocks/read',
+      }),
+    )
+  })
+})
+
 describe('Dactylo read-only mode', () => {
   test('setEditable(false) clears selection and emits editable events', () => {
     const editor = makeTypingEditor()

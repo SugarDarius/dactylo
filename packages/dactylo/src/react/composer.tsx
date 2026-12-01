@@ -637,6 +637,7 @@ export function useDomActiveRange(): Range | null {
  *   move,
  *   mutate,
  *   remove,
+ *   read,
  * } = useBlocks()
  *
  * duplicate(blockId)
@@ -650,6 +651,10 @@ export function useDomActiveRange(): Range | null {
  *
  * remove(blockId)
  * remove(blockId, 'ai-agent')
+ *
+ * // tools
+ * const block = read(blockId)
+ * console.log(block)
  * ```
  */
 export function useBlocks() {
@@ -685,11 +690,16 @@ export function useBlocks() {
     ) => editor.blocks.commands.delete(blockId, source),
   )
 
+  const read = useStableCallback((blockId: BlockId) =>
+    editor.blocks.tools.read(blockId),
+  )
+
   return {
     duplicate,
     move,
     mutate,
     remove,
+    read,
   } as const
 }
 

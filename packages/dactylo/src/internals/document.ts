@@ -214,6 +214,14 @@ export function getBlockNeighbors(
   }
 }
 
+/** Returns a block by ID or `null` if it does not exist. */
+export function getBlockOrNull(
+  state: DocumentState,
+  blockId: BlockId,
+): Block | null {
+  return state.blocks.get(blockId) ?? null
+}
+
 /* Returns a block by ID or throws if it does not exist. */
 export function getBlock(state: DocumentState, blockId: BlockId): Block {
   const block = state.blocks.get(blockId)

@@ -1,6 +1,7 @@
 'use client'
 
 import type {
+  Block,
   BlockId,
   DocumentJsonInput,
   MarkKey,
@@ -831,12 +832,39 @@ export function CommandMenuItems({
   })
 }
 
+function blockTypeLabel(block: Block): string {
+  if (block.__type === 'heading') {
+    return `Heading ${block.level}`
+  }
+
+  const labels: Record<Exclude<Block['__type'], 'heading'>, string> = {
+    bullet_list_item: 'Bulleted List',
+    checkbox_list_item: 'Checkbox List',
+    divider: 'Divider',
+    numbered_list_item: 'Numbered List',
+    paragraph: 'Paragraph',
+    quote: 'Quote',
+  }
+
+  return labels[block.__type]
+}
+
 export function Toolbar() {
   const canEdit = useCanEdit()
   const setEditable = useSetEditable()
 
   const { canUndo, canRedo, undo, redo } = useHistory()
   const commands = useInsertCommands()
+  const cursor = useCursorSelection()
+  const range = useRangeSelection()
+  const { read } = useBlocks()
+
+  const blockId =
+    cursor?.anchor.blockId ??
+    (range && range.anchor.blockId === range.focus.blockId
+      ? range.anchor.blockId
+      : null)
+  const block = blockId ? read(blockId) : null
 
   const { toggle } = useMarks()
 
@@ -1045,6 +1073,12 @@ export function Toolbar() {
               </span>
             )}
           </Badge>
+        </div>
+        <Separator orientation='vertical' />
+        <div className='flex items-center'>
+          {block ? (
+            <Badge variant='secondary'>{blockTypeLabel(block)}</Badge>
+          ) : null}
         </div>
       </div>
       <ThemeSwitcher />
