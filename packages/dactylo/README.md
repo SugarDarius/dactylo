@@ -203,7 +203,7 @@ export function Editor() {
 | Block / inline node metadata                     | ✅ **Done**        | Defines metadata on blocks and inline nodes for rendering and / or external operations  |
 | Placeholders                                     | ✅ **Done**        | config for blocks' placeholders                                                         |
 | Read-only mode                                   | ✅ **Done**        | Editor cannot be edited                                                                 |
-| Locales                                          | 🚧 **In Progress** | Set the locales in the current language                                                 |
+| Locales                                          | 📆 **Planned**     | Set the locales in the current language                                                 |
 | Spellcheck config                                | 📆 **Planned**     | Enable or disable spellcheck                                                            |
 | Nested blocks (parent / child)                   | 📆 **Planned**     | Manage nested blocks at level -1                                                        |
 | Strings security                                 | ✅ **Done**        | Prevents scripting and injections when inserting text                                   |
@@ -237,14 +237,14 @@ export function Editor() {
 
 ### Inline Nodes (🚧 **In Progress**)
 
-| Feature        | Status         | Notes                                                                                             |
-| -------------- | -------------- | ------------------------------------------------------------------------------------------------- |
-| TextNode       | ✅ **Done**    | Inline text with marks                                                                            |
-| LineBreakNode  | ✅ **Done**    | Soft break using `shift+enter` keys                                                               |
-| LinkNode       | ✅ **Done**    | Inline links with marks                                                                           |
-| MentionNode    | ✅ **Done**    | Inline mention containing artefact data                                                           |
-| HashtagNode    | 📆 **Planned** | Inline hashtag containing artefact data                                                           |
-| Isolation mode | 📆 **Planned** | Apply isolation mode for specific use case like UI rendering (background colors, front colors, …) |
+| Feature        | Status             | Notes                                                                                             |
+| -------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
+| Isolation mode | 🚧 **In Progress** | Apply isolation mode for specific use case like UI rendering (background colors, front colors, …) |
+| TextNode       | ✅ **Done**        | Inline text with marks                                                                            |
+| LineBreakNode  | ✅ **Done**        | Soft break using `shift+enter` keys                                                               |
+| LinkNode       | ✅ **Done**        | Inline links with marks                                                                           |
+| MentionNode    | ✅ **Done**        | Inline mention containing artefact data                                                           |
+| HashtagNode    | 📆 **Planned**     | Inline hashtag containing artefact data                                                           |
 
 ### API (🚧 **In Progress**)
 
@@ -296,8 +296,6 @@ Allowing inspect, visualize, and troubleshot.
 | Inspect   | 📆 **Planned** | Inspect blocks and inline nodes                              |
 | Highlight | 📆 **Planned** | Highlight transactions, context changes, and history changes |
 | Search    | 📆 **Planned** | Search blocks and inline nodes                               |
-
-| Potentially incoming with release of slot blocks
 
 ## License
 
