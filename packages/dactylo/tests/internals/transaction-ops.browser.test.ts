@@ -852,16 +852,14 @@ describe('TransactionPipeline block commands', () => {
       { spec: { type: 'divider' } },
       'user',
     )
-    if (
-      !(
-        quoteId &&
-        headingId &&
-        bulletId &&
-        numberedId &&
-        checkboxId &&
-        dividerId
-      )
-    ) {
+    if (!(
+      quoteId &&
+      headingId &&
+      bulletId &&
+      numberedId &&
+      checkboxId &&
+      dividerId
+    )) {
       throw new Error('Expected inserted blocks to patch')
     }
 
