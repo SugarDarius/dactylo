@@ -2956,13 +2956,17 @@ export class Dactylo {
          * Returns a boolean indicating whether the insert command was successful.
          */
         insertText: (
-          opts: {
-            blockId?: BlockId
-            nodeId?: NodeId
-            offset?: number
-            text: string
-            at?: Selection | null
-          },
+          opts:
+            | {
+                blockId: BlockId
+                nodeId: NodeId
+                offset: number
+                text: string
+              }
+            | {
+                text: string
+                at?: Selection | null
+              },
           source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
         ) =>
           this.#safeExecuteCommand(
@@ -2987,14 +2991,18 @@ export class Dactylo {
          * Returns the isolated node ids, or an empty array when nothing was applied.
          */
         isolateText: (
-          opts: {
-            blockId?: BlockId
-            nodeId?: NodeId
-            from?: number
-            to?: number
-            at?: RangeSelection | null
-            metadata?: { value: TNM; policy?: PatchMetadataPolicy }
-          } = {},
+          opts:
+            | {
+                blockId: BlockId
+                nodeId: NodeId
+                from: number
+                to: number
+                metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+              }
+            | {
+                at?: RangeSelection | null
+                metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+              } = {},
           source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
         ) =>
           this.#safeExecuteCommand(
