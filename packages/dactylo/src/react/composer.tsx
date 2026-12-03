@@ -1290,14 +1290,13 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insertText, insertTextAt, isolateText, read } = useInlineNodes()
+ * const { insertText, isolateText, read } = useInlineNodes()
  *
  * // commands
+ * insertText({ text: 'Hello' })
+ * insertText({ text: '🎉', at: selection })
  * insertText({ blockId, nodeId, offset: 0, text: 'Hello' })
  * insertText({ blockId, nodeId, offset: 5, text: ' world' }, 'ai-agent')
- *
- * insertTextAt({ text: 'Hello' })
- * insertTextAt({ text: '🎉', at: selection })
  *
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
@@ -1313,16 +1312,19 @@ export function useInlineNodes() {
 
   const insertText = useStableCallback(
     (
-      opts: { blockId: BlockId; nodeId: NodeId; offset: number; text: string },
+      opts:
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+            text: string
+          }
+        | {
+            text: string
+            at?: Selection | null
+          },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.insertText(opts, source),
-  )
-
-  const insertTextAt = useStableCallback(
-    (
-      opts: { text: string; at?: Selection | null },
-      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-    ) => editor.nodes.commands.insertTextAt(opts, source),
   )
 
   const isolateText = useStableCallback(
@@ -1347,7 +1349,7 @@ export function useInlineNodes() {
     editor.nodes.tools.read(opts),
   )
 
-  return { insertText, insertTextAt, isolateText, read } as const
+  return { insertText, isolateText, read } as const
 }
 /**
  * Returns whether a mention is currently being buffered.

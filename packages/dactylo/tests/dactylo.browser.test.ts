@@ -3918,14 +3918,12 @@ describe('Dactylo insertText', () => {
     expect(snapshot(editor.getContext())).toEqual(before)
     expect(editor.history.tools.canRedo()).toBe(true)
   })
-})
 
-describe('Dactylo insertTextAt', () => {
   test('inserts at the live caret', () => {
     const editor = makeTypingEditor()
     editor.selection.commands.focus()
 
-    expect(editor.nodes.commands.insertTextAt({ text: 'Hi' })).toBe(true)
+    expect(editor.nodes.commands.insertText({ text: 'Hi' })).toBe(true)
 
     expect(blockTexts(editor.getContext())).toEqual(['Hi'])
     expect(requireCursor(editor.getContext()).offset).toBe(2)
@@ -3942,7 +3940,7 @@ describe('Dactylo insertTextAt', () => {
     )
     editor.selection.commands.blur()
 
-    expect(editor.nodes.commands.insertTextAt({ at, text: 'y' })).toBe(true)
+    expect(editor.nodes.commands.insertText({ at, text: 'y' })).toBe(true)
 
     expect(blockTexts(editor.getContext())).toEqual(['Hyo'])
     expect(requireCursor(editor.getContext()).offset).toBe(2)
@@ -3967,7 +3965,7 @@ describe('Dactylo insertTextAt', () => {
       throw new Error('Expected an inserted link paragraph')
     }
 
-    expect(editor.nodes.commands.insertTextAt({ text: '!' })).toBe(true)
+    expect(editor.nodes.commands.insertText({ text: '!' })).toBe(true)
 
     const after = nthInlineBlock(editor.getContext(), 1).content
     const link = after.find(isLinkNode)
@@ -3984,19 +3982,19 @@ describe('Dactylo insertTextAt', () => {
     const editor = makeTypingEditor()
     const unfocused = snapshot(editor.getContext())
 
-    expect(editor.nodes.commands.insertTextAt({ text: 'x' })).toBe(false)
-    expect(editor.nodes.commands.insertTextAt({ at: null, text: 'x' })).toBe(
+    expect(editor.nodes.commands.insertText({ text: 'x' })).toBe(false)
+    expect(editor.nodes.commands.insertText({ at: null, text: 'x' })).toBe(
       false,
     )
     expect(snapshot(editor.getContext())).toEqual(unfocused)
 
     editor.selection.commands.focus()
     const focused = snapshot(editor.getContext())
-    expect(editor.nodes.commands.insertTextAt({ text: '' })).toBe(false)
+    expect(editor.nodes.commands.insertText({ text: '' })).toBe(false)
     expect(snapshot(editor.getContext())).toEqual(focused)
   })
 
-  test('leaves markdown and URLs as plain text', () => {
+  test('leaves markdown and URLs as plain text at the caret', () => {
     const editor = makeEditor({
       autolink: { enabled: true },
       markdown: { enabled: true },
@@ -4004,7 +4002,7 @@ describe('Dactylo insertTextAt', () => {
     editor.selection.commands.focus()
 
     expect(
-      editor.nodes.commands.insertTextAt({
+      editor.nodes.commands.insertText({
         text: '**hi** https://example.com ',
       }),
     ).toBe(true)
@@ -4023,12 +4021,12 @@ describe('Dactylo insertTextAt', () => {
     ])
   })
 
-  test('undo/redo round-trip', () => {
+  test('undo/redo round-trip at the caret', () => {
     const editor = makeTypingEditor()
     editor.selection.commands.focus()
     const before = snapshot(editor.getContext())
 
-    expect(editor.nodes.commands.insertTextAt({ text: 'Hello' })).toBe(true)
+    expect(editor.nodes.commands.insertText({ text: 'Hello' })).toBe(true)
 
     const after = snapshot(editor.getContext())
     editor.history.commands.undo()
@@ -4037,7 +4035,7 @@ describe('Dactylo insertTextAt', () => {
     expect(snapshot(editor.getContext())).toEqual(after)
   })
 
-  test('applies with an ai-agent source', () => {
+  test('applies with an ai-agent source at the caret', () => {
     const editor = makeTypingEditor()
     editor.selection.commands.focus()
     const applied: Transaction[] = []
@@ -4045,7 +4043,7 @@ describe('Dactylo insertTextAt', () => {
       applied.push(transaction)
     })
 
-    expect(editor.nodes.commands.insertTextAt({ text: 'Hi' }, 'ai-agent')).toBe(
+    expect(editor.nodes.commands.insertText({ text: 'Hi' }, 'ai-agent')).toBe(
       true,
     )
     expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
@@ -4494,7 +4492,7 @@ describe('Dactylo read-only mode', () => {
         text: 'x',
       }),
     ).toBe(false)
-    expect(editor.nodes.commands.insertTextAt({ text: 'x' })).toBe(false)
+    expect(editor.nodes.commands.insertText({ text: 'x' })).toBe(false)
     expect(
       editor.nodes.commands.isolateText({
         metadata: { value: { fontSize: 24 } },

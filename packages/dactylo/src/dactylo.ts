@@ -412,7 +412,6 @@ export type DactyloCommand =
 
   /** Inline nodes commands. */
   | 'nodes/insert-text'
-  | 'nodes/insert-text-at-selection'
   | 'nodes/isolate-text'
 
   /** Mentions commands. */
@@ -1200,39 +1199,16 @@ export interface DactyloInlineNodesTools {
 /** Commands to mutate the {@link DocumentState} inline nodes of the editor. */
 export interface DactyloInlineNodesCommands {
   /**
-   * Inserts text into an existing {@link InlineNodeWithEditableText} at the given offset.
-   * ⚠️ Does not run markdown shortcuts or autolink detection. ⚠️
+   * Inserts text into the document.
    *
-   * Returns a boolean indicating whether the insert command was successful.
+   * Pass `blockId`, `nodeId`, and `offset` to write into one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
    *
-   * @example
-   * ```ts
-   * const inserted = editor.nodes.commands.insertText({
-   *   blockId,
-   *   nodeId,
-   *   offset: 0,
-   *   text: 'Hello',
-   * })
+   * The selection path uses the same typing rules as the `insertText` input
+   * type when composing from keystrokes. The explicit-offset path writes in
+   * place and does not (it will not exit a link, for example).
    *
-   * const inserted = editor.nodes.commands.insertText(
-   *   { blockId, nodeId, offset: 5, text: ' world' },
-   *   'ai-agent',
-   * )
-   * ```
-   */
-  readonly insertText: (
-    opts: {
-      blockId: BlockId
-      nodeId: NodeId
-      offset: number
-      text: string
-    },
-    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ) => boolean
-
-  /**
-   * Inserts text at the current selection, or at the given {@link Selection} when provided..
-   * Uses the same typing rules as `insertText` input type when composing from keystrokes.
    * Pass `at` when the live selection is gone (popovers, dialogs, …).
    *
    * ⚠️ Does not run markdown shortcuts or autolink detection. ⚠️
@@ -1241,21 +1217,38 @@ export interface DactyloInlineNodesCommands {
    *
    * @example
    * ```ts
-   * const inserted = editor.nodes.commands.insertTextAt({
+   * // Inserts at the current caret.
+   * const inserted = editor.nodes.commands.insertText({
    *   text: 'Hello',
    * })
    *
-   * const inserted = editor.nodes.commands.insertTextAt(
+   * // Inserts at a snapshot selection (popovers, dialogs, …).
+   * const inserted = editor.nodes.commands.insertText(
    *   { text: '🎉', at: selection },
    *   'user',
    * )
+   *
+   * // Inserts into a specific node.
+   * const inserted = editor.nodes.commands.insertText({
+   *   blockId,
+   *   nodeId,
+   *   offset: 0,
+   *   text: 'Hello',
+   * })
    * ```
    */
-  readonly insertTextAt: (
-    opts: {
-      text: string
-      at?: Selection | null
-    },
+  readonly insertText: (
+    opts:
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+          text: string
+        }
+      | {
+          text: string
+          at?: Selection | null
+        },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
 
@@ -2948,46 +2941,33 @@ export class Dactylo {
     return {
       commands: {
         /**
-         * Inserts text into an existing {@link InlineNodeWithEditableText} at the given offset.
+         * Inserts text into the document.
+         *
+         * Pass `blockId`, `nodeId`, and `offset` to write into one
+         * {@link InlineNodeWithEditableText} and ignore the live selection.
+         * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+         *
+         * The selection path uses the same typing rules as the `insertText` input
+         * type when composing from keystrokes. The explicit-offset path writes in
+         * place and does not.
+         *
          * ⚠️ Does not run markdown shortcuts or autolink detection. ⚠️
          *
          * Returns a boolean indicating whether the insert command was successful.
          */
         insertText: (
           opts: {
-            blockId: BlockId
-            nodeId: NodeId
-            offset: number
-            text: string
-          },
-          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
-        ) =>
-          this.#safeExecuteCommand(
-            'nodes/insert-text',
-            () => this.#pipeline.insertText(opts, source),
-            negate,
-            { payload: { opts, source } },
-          ),
-
-        /**
-         * Inserts text at the current selection, or at the given {@link Selection} when provided..
-         * Uses the same typing rules as `insertText` input type when composing from keystrokes.
-         * Pass `at` when the live selection is gone (popovers, dialogs, …).
-         *
-         * ⚠️ Does not run markdown shortcuts or autolink detection. ⚠️
-         *
-         * Returns a boolean indicating whether the insert command was successful.
-         */
-        insertTextAt: (
-          opts: {
+            blockId?: BlockId
+            nodeId?: NodeId
+            offset?: number
             text: string
             at?: Selection | null
           },
           source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
         ) =>
           this.#safeExecuteCommand(
-            'nodes/insert-text-at-selection',
-            () => this.#pipeline.insertTextAt(opts, source),
+            'nodes/insert-text',
+            () => this.#pipeline.insertText(opts, source),
             negate,
             { payload: { opts, source } },
           ),

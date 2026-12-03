@@ -377,7 +377,7 @@ function EditorEmojiPicker({
 export function EmojiPickerButton() {
   const canEdit = useCanEdit()
   const selection = useSelection()
-  const { insertTextAt } = useInlineNodes()
+  const { insertText } = useInlineNodes()
   const [open, setOpen] = useState(false)
   const [selectionAt, setSelectionAt] = useState<Selection | null>(null)
 
@@ -416,7 +416,7 @@ export function EmojiPickerButton() {
       <PopoverContent align='start' className='w-fit overflow-hidden p-0'>
         <EditorEmojiPicker
           onEmojiSelect={(emoji) => {
-            insertTextAt({ at: selectionAt, text: emoji })
+            insertText({ at: selectionAt, text: emoji })
             setOpen(false)
           }}
         />

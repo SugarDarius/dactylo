@@ -53,7 +53,7 @@ import type {
 import { OperationsEngine } from './operations-engine'
 import type { OperationsEngineOptions } from './operations-engine'
 import type { RangeSelection, Selection } from './selection'
-import type { Awaitable } from './types'
+import type { Awaitable, Relax } from './types'
 import { isJsonObject, isPromise } from './utils'
 
 /** The source of a transaction. */
@@ -120,24 +120,6 @@ export interface TransactionPolicy {
 /** Joins the parts with a `:` for a human-readable label. */
 export function transactionPolicyLabel(...parts: string[]): string {
   return parts.join(':')
-}
-
-/** Whether to skip pushing the transaction to the history stack. */
-export function skipHistoryPush(policy?: TransactionPolicy): boolean {
-  return (
-    policy?.pushToHistory === false ||
-    policy?.source === 'undo' ||
-    policy?.source === 'redo'
-  )
-}
-
-/** Throws a {@link DactyloError} when history is not allowed. */
-export function historyError(message: string, hint: string): never {
-  throw DactyloError.from({
-    code: 'HISTORY_NOT_ALLOWED',
-    hint,
-    message,
-  })
 }
 
 /** Throws a {@link DactyloError} when {@link TransactionBatch} is already in use. */
@@ -500,6 +482,52 @@ export class TransactionBatch {
       return Promise.reject(err)
     }
   }
+}
+
+/** Whether to skip pushing the transaction to the history stack. */
+export function skipHistoryPush(policy?: TransactionPolicy): boolean {
+  return (
+    policy?.pushToHistory === false ||
+    policy?.source === 'undo' ||
+    policy?.source === 'redo'
+  )
+}
+
+/** Throws a {@link DactyloError} when history is not allowed. */
+export function historyError(message: string, hint: string): never {
+  throw DactyloError.from({
+    code: 'HISTORY_NOT_ALLOWED',
+    hint,
+    message,
+  })
+}
+
+/** Whether the input is an explicit insert text target. */
+export function isExplicitInsertTextTarget(
+  input: Relax<
+    | {
+        blockId: BlockId
+        nodeId: NodeId
+        offset: number
+        text: string
+      }
+    | {
+        text: string
+        at?: Selection | null
+      }
+  >,
+): input is {
+  blockId: BlockId
+  nodeId: NodeId
+  offset: number
+  text: string
+} {
+  return (
+    input.blockId !== undefined &&
+    input.nodeId !== undefined &&
+    input.offset !== undefined &&
+    input.text !== undefined
+  )
 }
 
 /** Event emitted when {@link DocumentStatus} is set to `ready`. */
@@ -2689,54 +2717,57 @@ export class TransactionPipeline {
 
   // ─── Inline nodes operations ────────────────────────────────------
 
-  /** Inserts text at a given {@link InlineNodeWithEditableText} offset. */
+  /**
+   * Inserts text into the document.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to write into one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   */
   insertText(
-    opts: {
-      blockId: BlockId
-      nodeId: NodeId
-      offset: number
-      text: string
-    },
+    opts:
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+          text: string
+        }
+      | {
+          text: string
+          at?: Selection | null
+        },
     source: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ): boolean {
-    const intent = this.#operationsEngine.buildInsertTextAtOps(
-      this.#context,
-      opts,
-    )
+    if (isExplicitInsertTextTarget(opts)) {
+      const intent = this.#operationsEngine.buildInsertTextAtOps(
+        this.#context,
+        opts,
+      )
 
-    if (intent === null) {
-      return false
+      if (intent === null) {
+        return false
+      }
+
+      const { ops, label } = intent
+      this.#commit(ops, {
+        label: transactionPolicyLabel('nodes', label),
+        pushToHistory: true,
+        source,
+      })
+
+      return true
     }
 
-    const { ops, label } = intent
-    this.#commit(ops, {
-      label: transactionPolicyLabel('nodes', label),
-      pushToHistory: true,
-      source,
-    })
-
-    return true
-  }
-
-  /**
-   * Inserts text at the current selection, or at the given {@link Selection} when provided.
-   * Uses the same typing rules as `insertText` input type when composing from keystrokes.
-   */
-  insertTextAt(
-    opts: {
-      text: string
-      at?: Selection | null
-    },
-    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ): boolean {
-    const { text, at } = opts
+    const { text } = opts
 
     if (text.length === 0) {
       return false
     }
 
     const context =
-      at === undefined ? this.#context : withSelection(this.#context, at)
+      opts.at === undefined
+        ? this.#context
+        : withSelection(this.#context, opts.at)
     const intent = this.#operationsEngine.buildInsertTextOps(context, text)
 
     if (intent === null) {
