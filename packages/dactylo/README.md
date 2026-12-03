@@ -196,7 +196,7 @@ export function Editor() {
 | Autolink detection                               | ✅ **Done**        | Automatically transform links from pastes into inline nodes (configurable)                       |
 | Mentions (`@…`)                                  | ✅ **Done**        | Enables build-in inline composition for inserting mentions (configurable)                        |
 | Command trigger (`/…`)                           | ✅ **Done**        | Enables build-in inline composition for triggering external commands (configurable)              |
-| IME composition                                  | 🚧 **In Progress** | Build-in IME composition management                                                              |
+| IME composition                                  | ✅ **Done**        | Build-in IME composition management                                                              |
 | Clipboard (paste / cut / copy)                   | 🚧 **In Progress** | Clipboard events management                                                                      |
 | Browser native shortcuts                         | 🚧 **In Progress** | Shortcuts management like `mod+z`, `mod+a`                                                       |
 | Fractional index for blocks ordering             | ✅ **Done**        | Fast blocks ordering using a factional index                                                     |

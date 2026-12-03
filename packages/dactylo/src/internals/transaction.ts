@@ -34,6 +34,8 @@ import type { Observable } from './event-source'
 import { EventSource } from './event-source'
 import { HistoryStack } from './history'
 import type { HistoryEvent, HistoryStackOptions } from './history'
+import { IMECompositionManager } from './ime-composition-manager'
+import type { IMECompositionEvent } from './ime-composition-manager'
 import { InlineBuffer } from './inline-buffer'
 import type { InlineBufferEvent } from './inline-buffer'
 import { detectPlatformShortcut } from './keyboard'
@@ -621,6 +623,12 @@ export interface TransactionPipelineEvents {
   readonly history: Observable<HistoryEvent>
 
   /**
+   * Subscribes to IME composition session changes.
+   * 👉🏻 Fires when the session opens or closes, not on each candidate.
+   */
+  readonly imeComposition: Observable<IMECompositionEvent>
+
+  /**
    * Subscribes to the mention buffer changes.
    * 👉🏻 Fires anytime the inline buffer is updated.
    */
@@ -874,17 +882,14 @@ export class TransactionPipeline {
   /** Document status. */
   #documentStatus: DocumentStatus
 
-  /**
-   * Whether the IME composition is currently active.
-   * Covers gaps between events, where `isComposing` is missing or already `false`.
-   */
-  #isIMEComposing = false
-
   /** Groups already-validated commands into one undo step. */
   readonly #batch: TransactionBatch
 
   /** Operations engine instance. */
   readonly #operationsEngine: OperationsEngine
+
+  /** IME composition manager instance. */
+  readonly #imeCompositionManager: IMECompositionManager<BuilderOpsIntent>
 
   /** History stack instance. */
   readonly #history: HistoryStack
@@ -976,6 +981,35 @@ export class TransactionPipeline {
       initialMetadata,
     })
 
+    this.#imeCompositionManager = new IMECompositionManager({
+      debug: this.#debug,
+      shouldCommit: (text: string) => {
+        const intent = this.#operationsEngine.buildInsertTextOps(
+          this.#context,
+          text,
+        )
+        if (intent === null) {
+          return [false, null]
+        }
+
+        return [true, intent]
+      },
+      afterCommit: (intent) => {
+        const { ops, label } = intent
+
+        this.#commit(ops, {
+          label: transactionPolicyLabel(
+            'input',
+            'commit-ime-composition',
+            'insert-composed-text',
+            label,
+          ),
+          pushToHistory: true,
+          source: 'user',
+        })
+      },
+    })
+
     this.#history = new HistoryStack(options.history)
 
     this.#eventSources = {
@@ -1004,12 +1038,7 @@ export class TransactionPipeline {
 
   /** Whether the IME composition is currently active. */
   get isIMEComposing(): boolean {
-    return this.#isIMEComposing
-  }
-
-  /** Sets the IME composing state. */
-  setIMEComposing(isComposing: boolean): void {
-    this.#isIMEComposing = isComposing
+    return this.#imeCompositionManager.isComposing
   }
 
   /** Returns the inline buffer for mentions. */
@@ -1360,6 +1389,13 @@ export class TransactionPipeline {
     }
   }
 
+  // ─── IME composition ────────────────────────────────────────────--
+
+  /** Sets the IME composing state. */
+  setIMEComposing(isComposing: boolean): void {
+    this.#imeCompositionManager.setComposing(isComposing)
+  }
+
   // ─── Events ───────────────────────────────────────────────────----
 
   /** Returns the events emitted by the transaction pipeline. */
@@ -1372,6 +1408,7 @@ export class TransactionPipeline {
       documentStatus: this.#eventSources.documentStatus.observable,
       emojisTriggerBuffer: this.#emojisTriggerBuffer.observable,
       history: this.#eventSources.history.observable,
+      imeComposition: this.#imeCompositionManager.observable,
       mentionBuffer: this.#mentionBuffer.observable,
       mentionDidCreated: this.#eventSources.mentionDidCreated.observable,
       transactionDidApply: this.#eventSources.transactionDidApply.observable,
@@ -1940,7 +1977,18 @@ export class TransactionPipeline {
       event.stopPropagation()
     }
 
-    // @todo: handle composition input types
+    /**
+     * When the IME is composing, we only handle `insertCompositionText` and `insertFromComposition` input types.
+     * Other input types are ignored.
+     */
+    if (
+      this.#imeCompositionManager.isComposing &&
+      inputType !== 'insertCompositionText' &&
+      inputType !== 'insertFromComposition'
+    ) {
+      return false
+    }
+
     switch (inputType) {
       /**
        * Not handled input types bucket as we're consuming explicitly
@@ -2115,6 +2163,20 @@ export class TransactionPipeline {
         prevent()
 
         const { data } = event
+
+        /**
+         * If the last flushed composition text is not null, we check if the current data is a duplicate.
+         * If it is, we return `true` to avoid committing the same text again.
+         */
+        if (this.#imeCompositionManager.lastFlushedText !== null) {
+          const duplicate = data === this.#imeCompositionManager.lastFlushedText
+          this.#imeCompositionManager.setLastFlushedText(null)
+
+          if (duplicate) {
+            return true
+          }
+        }
+
         /**
          * We only process text input if we have a non-empty data.
          * Allowing surrogate pairs and ZWJ sequences (aka. emoji pickers).
@@ -2278,6 +2340,40 @@ export class TransactionPipeline {
 
         return false
       }
+
+      /**
+       * IME / mobile-keyboard composition.
+       *
+       * `insertCompositionText` is not cancelable: the browser replaces the
+       * composition string in the live DOM. We stash `event.data` (full candidate,  not a delta)
+       * and commit once when the session ends.
+       *
+       * `insertFromComposition` is the cancelable confirm some engines fire just before `compositionend`.
+       */
+      case 'insertFromComposition': {
+        prevent()
+
+        this.#imeCompositionManager.setPendingText(
+          event.data ?? this.#imeCompositionManager.pendingText,
+        )
+        return this.#imeCompositionManager.flush()
+      }
+
+      /** Insert composition text. */
+      case 'insertCompositionText': {
+        this.#imeCompositionManager.setPendingText(event.data ?? '')
+        /**
+         * Some engines fire a final `insertCompositionText` with
+         * `isComposing === false` around `compositionend`.
+         * If the session is already closed, flush here.
+         * Otherwise we wait for `this.#imeCompositionManager.setComposing(false)`.
+         */
+        if (!event.isComposing && !this.#imeCompositionManager.isComposing) {
+          return this.#imeCompositionManager.flush()
+        }
+
+        return true
+      }
       default: {
         return false
       }
@@ -2415,7 +2511,7 @@ export class TransactionPipeline {
           return false
         }
         case 'exit-right': {
-          if (this.#isIMEComposing) {
+          if (this.#imeCompositionManager.isComposing) {
             return false
           }
 

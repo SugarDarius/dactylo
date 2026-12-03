@@ -65,6 +65,7 @@ import type {
 } from './internals/event-source'
 import { EventSource } from './internals/event-source'
 import type { HistoryEvent, HistoryStackOptions } from './internals/history'
+import type { IMECompositionEvent } from './internals/ime-composition-manager'
 import type { InlineBufferPointer } from './internals/inline-buffer'
 import type { MarkKey } from './internals/marks'
 import { extractMention } from './internals/mention'
@@ -337,6 +338,9 @@ export type DactyloTool =
   /** Marks tools. */
   | 'marks/is-active'
 
+  /** Composer tools. */
+  | 'composer/is-ime-composing'
+
   /** Selection tools */
   | 'selection/get-block-selection-coverage'
   | 'selection/get-node-selection-coverage'
@@ -586,6 +590,17 @@ export interface DactyloEventsApi {
   readonly history: Observable<HistoryEvent>
 
   /**
+   * Subscribes to the IME composition session changes.
+   *
+   * @example
+   * ```ts
+   * const unsub = editor.events.imeComposition.subscribe((event) => {
+   *  console.log(event.isComposing)
+   * })
+   */
+  readonly imeComposition: Observable<IMECompositionEvent>
+
+  /**
    * Subscribes to the mention buffer changes.
    *
    * @example
@@ -740,6 +755,20 @@ export type DactyloMarksApi = DactyloAspectApi<
   DactyloMarksCommands
 >
 
+/** Tools to query the composer of the editor. */
+export interface DactyloComposerTools {
+  /**
+   * Whether an IME (or mobile-keyboard) composition session is active.
+   * Client only.
+   *
+   * @example
+   * ```ts
+   * const composing = editor.composer.tools.isIMEComposing()
+   * ```
+   */
+  readonly isIMEComposing: () => boolean
+}
+
 /** Commands to mutate the {@link DocumentState} of the editor from UI events. */
 export interface DactyloComposerCommands {
   /**
@@ -807,10 +836,10 @@ export interface DactyloComposerCommands {
 }
 
 /** Api to interact with the composer of the editor. */
-export interface DactyloComposerApi {
-  /** Commands to mutate the {@link DocumentState} of the editor from UI events. */
-  readonly commands: DactyloComposerCommands
-}
+export type DactyloComposerApi = DactyloAspectApi<
+  DactyloComposerTools,
+  DactyloComposerCommands
+>
 
 /** Tools to query the selection of the editor. */
 export interface DactyloSelectionTools {
@@ -2358,6 +2387,9 @@ export class Dactylo {
       /** Subscribes to the history stack changes. */
       history: this.#pipeline.events.history,
 
+      /** Subscribes to the IME composition session changes. */
+      imeComposition: this.#pipeline.events.imeComposition,
+
       /** Subscribes to the mention buffer changes. */
       mentionBuffer: this.#pipeline.events.mentionBuffer,
 
@@ -2557,6 +2589,19 @@ export class Dactylo {
             () => this.#pipeline.setIMEComposing(isComposing),
             noop,
             { payload: { isComposing } },
+          ),
+      },
+      tools: {
+        /**
+         * Whether an IME composition session is active.
+         * Client only.
+         */
+        isIMEComposing: () =>
+          this.#safeExecuteTool(
+            'composer/is-ime-composing',
+            () => this.#pipeline.isIMEComposing,
+            negate,
+            { clientOnly: true },
           ),
       },
     }

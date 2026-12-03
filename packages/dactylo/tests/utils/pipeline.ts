@@ -322,11 +322,13 @@ function inputEvent(
   inputType: string,
   data?: string,
   dataTransfer: DataTransfer | null = null,
+  isComposing = false,
 ): InputEvent {
   return {
     data: data ?? null,
     dataTransfer,
     inputType,
+    isComposing,
     preventDefault: () => {
       /* InputEvent stub */
     },
@@ -334,6 +336,40 @@ function inputEvent(
       /* InputEvent stub */
     },
   } as InputEvent
+}
+
+/** Sends a raw `beforeinput` intent through the pipeline. */
+export function sendInput(
+  pipeline: TransactionPipeline,
+  inputType: string,
+  data?: string,
+  isComposing = false,
+): boolean {
+  return pipeline.digestInputEvent(
+    inputEvent(inputType, data, null, isComposing),
+  )
+}
+
+/** One IME session: growing candidates, then compositionend. */
+export function composeText(
+  pipeline: TransactionPipeline,
+  candidates: readonly string[],
+): void {
+  pipeline.setIMEComposing(true)
+
+  for (const candidate of candidates) {
+    const handled = sendInput(
+      pipeline,
+      'insertCompositionText',
+      candidate,
+      true,
+    )
+    if (!handled) {
+      throw new Error(`insertCompositionText was not handled: ${candidate}`)
+    }
+  }
+
+  pipeline.setIMEComposing(false)
 }
 
 /** Dispatches a keydown with no modifiers. Returns whether it was handled. */

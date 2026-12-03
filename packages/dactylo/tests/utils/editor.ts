@@ -19,12 +19,14 @@ function inputEvent(
   data?: string,
   dataTransfer: DataTransfer | null = null,
   defaultPrevented = false,
+  isComposing = false,
 ): InputEvent {
   return {
     data: data ?? null,
     dataTransfer,
     defaultPrevented,
     inputType,
+    isComposing,
     preventDefault: () => {
       /* InputEvent stub */
     },
@@ -41,10 +43,35 @@ export function sendInput(
   data?: string,
   dataTransfer: DataTransfer | null = null,
   defaultPrevented = false,
+  isComposing = false,
 ): boolean {
   return editor.composer.commands.sendInput(
-    inputEvent(inputType, data, dataTransfer, defaultPrevented),
+    inputEvent(inputType, data, dataTransfer, defaultPrevented, isComposing),
   )
+}
+
+/** One IME session: growing candidates, then compositionend. */
+export function composeText(
+  editor: Dactylo,
+  candidates: readonly string[],
+): void {
+  editor.composer.commands.setIMEComposing(true)
+
+  for (const candidate of candidates) {
+    const handled = sendInput(
+      editor,
+      'insertCompositionText',
+      candidate,
+      null,
+      false,
+      true,
+    )
+    if (!handled) {
+      throw new Error(`insertCompositionText was not handled: ${candidate}`)
+    }
+  }
+
+  editor.composer.commands.setIMEComposing(false)
 }
 
 /** Types `text` as a single `insertText` transaction. */

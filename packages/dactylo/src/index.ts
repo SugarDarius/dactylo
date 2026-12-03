@@ -10,6 +10,7 @@ export type {
   DactyloCommandTriggerTools,
   DactyloComposerApi,
   DactyloComposerCommands,
+  DactyloComposerTools,
   DactyloDomApi,
   DactyloDomCommands,
   DactyloEditableEvent,
@@ -113,6 +114,7 @@ export type {
 } from './internals/document-json-output'
 export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
+export type { IMECompositionEvent } from './internals/ime-composition-manager'
 export type { InlineBufferPointer } from './internals/inline-buffer'
 export type { MarkKey, Marks } from './internals/marks'
 export type {

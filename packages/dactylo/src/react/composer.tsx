@@ -38,6 +38,7 @@ import type { DocumentState, DocumentStatus } from '../internals/document'
 import type { InlineNodeJsonInput } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
 import type { EditorContext } from '../internals/editor-context'
+import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
 import type { InlineNodeWithEditableText, NodeId } from '../internals/nodes'
@@ -1263,7 +1264,29 @@ export function useCheckboxLists() {
 }
 
 /**
+ * Returns whether an IME (or mobile-keyboard) composition session is active.
+ *
+ * @example
+ * ```tsx
+ * const isIMEComposing = useIsIMEComposing()
+ * ```
+ */
+export function useIsIMEComposing(): boolean {
+  const { editor } = useComposer()
+  const subscribe = useStableCallback(
+    editor.events.imeComposition.subscribe.bind(editor),
+  )
+  const getSnapshot = useStableCallback(() =>
+    editor.composer.tools.isIMEComposing(),
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+/**
  * Returns whether the block with allowed inline content is empty.
+ *
+ * During an IME composition session, the block is not considered empty
+ * base the live DOM already has a candidate text, so this hook will return `false`.
  *
  * @example
  * ```tsx
@@ -1274,13 +1297,18 @@ export function useCheckboxLists() {
 export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
   const { editor } = useComposer()
 
+  const isIMEComposing = useIsIMEComposing()
+  const isSelected = useIsSelectedBlock(blockId)
+
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
   const getSnapshot = useStableCallback(() => {
     const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
     return emptiness === 'empty'
   })
 
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const isEmpty = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+
+  return isEmpty && !(isIMEComposing && isSelected)
 }
 
 // --- Inline nodes ─────────────────────────────────────────--------
@@ -2235,6 +2263,28 @@ export function useEmojisTriggerBufferListener(
 
   useEffect(
     () => editor.events.emojisTriggerBuffer.subscribe(stableListener),
+    [editor, stableListener],
+  )
+}
+
+/**
+ * Get informed when the IME composition session changes.
+ *
+ * @example
+ * ```tsx
+ * useIMECompositionListener((event) => {
+ *   console.log(event)
+ * })
+ * ```
+ */
+export function useIMECompositionListener(
+  listener: (event: IMECompositionEvent) => void,
+): void {
+  const { editor } = useComposer()
+  const stableListener = useStableCallback(listener)
+
+  useEffect(
+    () => editor.events.imeComposition.subscribe(stableListener),
     [editor, stableListener],
   )
 }

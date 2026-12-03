@@ -54,6 +54,7 @@ import type {
   Transaction,
 } from '../src/internals/transaction'
 import {
+  composeText,
   deleteBackward,
   hardBreak,
   makeEditor,
@@ -628,6 +629,48 @@ describe('Dactylo composer', () => {
     expect(sendInput(editor, 'historyRedo')).toBe(false)
     expect(snapshot(editor.getContext())).toEqual(before)
     expect(editor.history.tools.canUndo()).toBe(true)
+  })
+})
+
+describe('Dactylo IME composition', () => {
+  test('setIMEComposing toggles the composing tool and event', () => {
+    const editor = makeTypingEditor()
+    const events: boolean[] = []
+    editor.events.imeComposition.subscribe((event) => {
+      events.push(event.isComposing)
+    })
+
+    expect(editor.composer.tools.isIMEComposing()).toBe(false)
+
+    editor.composer.commands.setIMEComposing(true)
+    expect(editor.composer.tools.isIMEComposing()).toBe(true)
+
+    editor.composer.commands.setIMEComposing(false)
+    expect(editor.composer.tools.isIMEComposing()).toBe(false)
+    expect(events).toEqual([true, false])
+  })
+
+  test('commits composed text through sendInput', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    composeText(editor, ['n', 'に', '日本語'])
+
+    expect(blockTexts(editor.getContext())).toEqual(['日本語'])
+    expect(requireCursor(editor.getContext()).offset).toBe(3)
+    expect(editor.history.tools.canUndo()).toBe(true)
+  })
+
+  test('isWithEmptyInlineContent stays empty while composing', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    const block = firstInlineBlock(editor.getContext())
+
+    editor.composer.commands.setIMEComposing(true)
+    sendInput(editor, 'insertCompositionText', 'に', null, false, true)
+
+    expect(editor.blocks.tools.isWithEmptyInlineContent(block.id)).toBe('empty')
+    expect(blockTexts(editor.getContext())).toEqual([''])
   })
 })
 
