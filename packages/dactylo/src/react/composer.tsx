@@ -2048,13 +2048,34 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
  * console.log(toJSON())
  *
  * // JSON output:
- * {
- *   blocks:
- *    [
- *      { type: 'paragraph', content: [{ type: 'text', text: 'Hello', … }] },
- *      { type: 'heading', content: [{ type: 'text', text: 'World', … }] },
- *    ]
- * }
+ *    {
+ *      blocks: [
+ *        {
+ *          content: [
+ *            {
+ *              createdAt: "2026-12-04T09:53:58.353Z",
+ *              marks: {
+ *                bold: false,
+ *                code: false,
+ *                italic: false,
+ *                strikethrough: false,
+ *                underline: false,
+ *              },
+ *              metadata: {},
+ *              text: 'Hello, world!,
+ *              type: 'text',
+ *              updatedAt: null,
+ *            },
+ *            …
+ *          ],
+ *          createdAt: "2026-12-04T09:53:58.353Z",
+ *          metadata: {},
+ *          type: 'paragraph',
+ *          updatedAt: null,
+ *        },
+ *        …
+ *      ],
+ *    }
  * ```
  */
 export function useExport() {
