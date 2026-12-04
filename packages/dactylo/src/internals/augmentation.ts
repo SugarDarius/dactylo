@@ -67,6 +67,7 @@ export type DactyloExtendableTypes =
   | 'LineBreakNodeMetadata'
   | 'MentionNodeMetadata'
   | 'MentionNodeEntityData'
+  | 'InlineThreadData'
 
 /** Hover message shown when a {@link DactyloTypes} override for `K` is invalid. */
 export type MakeErrorString<
@@ -99,86 +100,93 @@ export type GetOverride<
   Reason extends string = 'does not match its requirements',
 > = GetOverrideOrErrorValue<K, DefaultType, MakeErrorString<K, Reason>>
 
-/** Extended type for {@link ParagraphBlock}'s `metadata` */
+/** Extended type for {@link ParagraphBlock}'s `metadata`. */
 export type PBM = GetOverride<
   'ParagraphBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link HeadingBlock}'s `metadata` */
+/** Extended type for {@link HeadingBlock}'s `metadata`. */
 export type HBM = GetOverride<
   'HeadingBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link QuoteBlock}'s `metadata` */
+/** Extended type for {@link QuoteBlock}'s `metadata`. */
 export type QBM = GetOverride<
   'QuoteBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link BulletListItemBlock}'s `metadata` */
+/** Extended type for {@link BulletListItemBlock}'s `metadata`. */
 export type BBM = GetOverride<
   'BulletListItemBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link NumberedListItemBlock}'s `metadata` */
+/** Extended type for {@link NumberedListItemBlock}'s `metadata`. */
 export type NBM = GetOverride<
   'NumberedListItemBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link CheckboxListItemBlock}'s `metadata` */
+/** Extended type for {@link CheckboxListItemBlock}'s `metadata`. */
 export type CBM = GetOverride<
   'CheckboxListItemBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link DividerBlock}'s `metadata` */
+/** Extended type for {@link DividerBlock}'s `metadata`. */
 export type DBM = GetOverride<
   'DividerBlockMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link TextNode}'s `metadata` */
+/** Extended type for {@link TextNode}'s `metadata`. */
 export type TNM = GetOverride<
   'TextNodeMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link LinkNode}'s `metadata` */
+/** Extended type for {@link LinkNode}'s `metadata`. */
 export type LNM = GetOverride<
   'LinkNodeMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link LineBreakNode}'s `metadata` */
+/** Extended type for {@link LineBreakNode}'s `metadata`. */
 export type LBNM = GetOverride<
   'LineBreakNodeMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link MentionNode}'s `metadata` */
+/** Extended type for {@link MentionNode}'s `metadata`. */
 export type MNM = GetOverride<
   'MentionNodeMetadata',
   Metadata,
   'is not a valid `Metadata` value'
 >
 
-/** Extended type for {@link MentionNode}'s `entity.data` */
+/** Extended type for {@link MentionNode}'s `entity.data`. */
 export type MNED = GetOverride<
   'MentionNodeEntityData',
+  JsonValue,
+  'is not a valid `JsonValue` value'
+>
+
+/** Extended type for {@link InlineThread}'s `data`. */
+export type ITD = GetOverride<
+  'InlineThreadData',
   JsonValue,
   'is not a valid `JsonValue` value'
 >
