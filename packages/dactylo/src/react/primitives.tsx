@@ -1125,7 +1125,7 @@ const ComposerSlotBlock = memo<ComposerSlotBlockProps>(
     /**
      * Skipping rendering for blocks that are not in the document state.
      * It should never happens because `blockOrderById` from {@link DocumentState}
-     * is always n sync `blocks` after each inserts.
+     * is always in sync with `blocks` after each updates.
      *
      * 👉🏻 We don't throw an error because we don't want to break users' UI
      * to keep a seamless experience.
