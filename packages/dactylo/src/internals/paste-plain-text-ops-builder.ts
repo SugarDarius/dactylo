@@ -7,6 +7,7 @@ import {
   normalizeRange,
 } from './document'
 import type { EditorContext } from './editor-context'
+import { areThreadsEqual } from './inline-threads'
 import { isMarksEqual } from './marks'
 import {
   createTextNode,
@@ -197,7 +198,8 @@ export function buildPastePlainTextSingleLineAtCaretOps(
     firstSlice !== undefined &&
     isTextNode(firstSlice) &&
     isTextNode(node) &&
-    isMarksEqual(firstSlice.marks, node.marks)
+    isMarksEqual(firstSlice.marks, node.marks) &&
+    areThreadsEqual(firstSlice.threads, node.threads)
 
   const ops: Operation[] = []
 

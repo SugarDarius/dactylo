@@ -31,6 +31,8 @@ import {
 import type { InlineNodeJsonInput } from './document-json-input'
 import type { EditorContext } from './editor-context'
 import { DactyloError } from './errors'
+import { areThreadsEqual } from './inline-threads'
+import type { InlineThread } from './inline-threads'
 import { createBaseMarks, isMarksEqual } from './marks'
 import type { Marks } from './marks'
 import {
@@ -39,6 +41,7 @@ import {
   createFromInlineWithEditableText,
   createLinkNode,
   createTextNode,
+  getInlineNodeTextLength,
   isCanonicalEmptyInlineContent,
   isInlineContentTextEmpty,
   isInlineNodeWithEditableText,
@@ -48,6 +51,7 @@ import {
   touchInlineNode,
 } from './nodes'
 import type {
+  CommentableInlineNode,
   InlineNode,
   InlineNodeWithEditableText,
   MentionNode,
@@ -793,7 +797,8 @@ export function resolvesRemainingInlineNodesAfterInBlockRange(
     keptFocus &&
     isInlineNodeWithEditableText(keptAnchor) &&
     isInlineNodeWithEditableText(keptFocus) &&
-    isMarksEqual(keptAnchor.marks, keptFocus.marks)
+    isMarksEqual(keptAnchor.marks, keptFocus.marks) &&
+    areThreadsEqual(keptAnchor.threads, keptFocus.threads)
   ) {
     keptAnchor = touchInlineNode({
       ...keptAnchor,
@@ -924,6 +929,7 @@ export function computeSplitTailSnapshot(
           marks: node.marks,
           metadata: node.metadata,
           text: tailText,
+          threads: [...node.threads],
         }),
         ...block.content.slice(index + 1),
       ]
@@ -936,6 +942,7 @@ export function computeSplitTailSnapshot(
           metadata: node.metadata,
           text: tailText,
           url: node.url,
+          threads: [...node.threads],
         }),
         ...block.content.slice(index + 1),
       ]
@@ -1425,6 +1432,7 @@ export function buildDeleteRangeWithinBlockIntent(
     isInlineNodeWithEditableText(fNode) &&
     aNi !== fNi &&
     isMarksEqual(aNode.marks, fNode.marks) &&
+    areThreadsEqual(aNode.threads, fNode.threads) &&
     focus.offset < fNode.text.length
 
   if (
@@ -1660,6 +1668,7 @@ export function buildSplitTextOp(
   to: number,
   middle: {
     metadata: Metadata
+    threads: InlineThread[]
   },
 ): SplitTextOp | null {
   if (!isPartialMarkRange(node.text.length, from, to)) {
@@ -1675,12 +1684,14 @@ export function buildSplitTextOp(
           ...node,
           metadata: middle.metadata,
           text: middleText,
+          threads: middle.threads,
           updatedAt: new Date(),
         }
       : createFromInlineWithEditableText(node, {
           marks: node.marks,
           metadata: middle.metadata,
           text: middleText,
+          threads: middle.threads,
         })
 
   const after =
@@ -1689,6 +1700,7 @@ export function buildSplitTextOp(
           marks: node.marks,
           metadata: node.metadata,
           text: afterText,
+          threads: [...node.threads],
         })
       : null
 
@@ -2075,4 +2087,66 @@ export function buildReindexNumberedListRunsOps(
   }
 
   return ops
+}
+
+/** Builds `update_node` op to update a commentable inline node. */
+export function buildUpdateCommentableNodeOp(
+  blockId: BlockId,
+  node: CommentableInlineNode,
+  next: InlineThread[],
+): Operation | null {
+  if (areThreadsEqual(node.threads, next)) {
+    return null
+  }
+
+  return {
+    __type: 'update_inline_node',
+    blockId,
+    patch: {
+      ...node,
+      threads: next,
+    },
+    snapshot: node,
+  }
+}
+
+/**
+ * Carve `[from, to)` if needed.
+ * The new thread list lands on the middle in the split itself.
+ * Prefix/suffix keep the old list.
+ */
+export function buildStampThreadsSpanOps(
+  block: BlockWithInlineContent,
+  node: CommentableInlineNode,
+  from: number,
+  to: number,
+  threads: InlineThread[],
+): { ops: Operation[]; nodeId: NodeId; to: number } {
+  let splitOp: SplitTextOp | null = null
+
+  if (isInlineNodeWithEditableText(node)) {
+    splitOp = buildSplitTextOp(block, node, from, to, {
+      metadata: node.metadata,
+      threads: [...threads],
+    })
+  }
+
+  if (splitOp !== null) {
+    return {
+      ops: [splitOp],
+      nodeId: splitOp.middle.id,
+      to: splitOp.middle.text.length,
+    }
+  }
+
+  if (isInlineNodeWithEditableText(node) && from === to) {
+    return { nodeId: node.id, ops: [], to }
+  }
+
+  const updateOp = buildUpdateCommentableNodeOp(block.id, node, threads)
+  return {
+    nodeId: node.id,
+    ops: updateOp ? [updateOp] : [],
+    to: getInlineNodeTextLength(node),
+  }
 }

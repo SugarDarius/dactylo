@@ -2,6 +2,7 @@ import { findFirstInlineNodeInBlock, findLastInlineNodeInBlock } from './blocks'
 import type { BlockId, BlockWithInlineContent } from './blocks'
 import {
   getInlineNodeTextLength,
+  isCommentableInlineNode,
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isMentionNode,
@@ -235,6 +236,50 @@ export function appendTextSpansInRangeFromBlock(
   for (let ni = fromNi; ni <= toNi; ni += 1) {
     const node = content[ni]
     if (!node || !isInlineNodeWithEditableText(node)) {
+      continue
+    }
+
+    const from = ni === fromNi ? fromBound : 0
+    const to = ni === toNi ? (toBound ?? node.text.length) : node.text.length
+
+    if (from < to) {
+      outgoingSpans.push({ blockId, from, nodeId: node.id, to })
+    }
+  }
+
+  return outgoingSpans
+}
+
+/**
+ * Same walk as {@link appendTextSpansInRangeFromBlock}, but includes
+ * mentions. Mentions have length 0, so they never satisfy `from < to` in
+ * the editable-text collector — here they are pushed as `{ from: 0, to: 0 }`
+ * whenever the range covers them.
+ */
+export function appendCommentableSpansInRangeFromBlock(
+  incomingSpans: TextSpanInRange[],
+  blockId: BlockId,
+  content: readonly InlineNode[],
+  fromNi: number,
+  toNi: number,
+  fromBound: number,
+  toBound?: number,
+): TextSpanInRange[] {
+  const outgoingSpans = [...incomingSpans]
+
+  for (let ni = fromNi; ni <= toNi; ni += 1) {
+    const node = content[ni]
+    if (!node || !isCommentableInlineNode(node)) {
+      continue
+    }
+
+    if (isMentionNode(node)) {
+      outgoingSpans.push({
+        blockId,
+        from: 0,
+        nodeId: node.id,
+        to: 0,
+      })
       continue
     }
 

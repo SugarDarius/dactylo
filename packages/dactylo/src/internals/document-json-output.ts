@@ -222,6 +222,7 @@ export function serializeInlineNodeToJson(
         metadata: { ...node.metadata },
         text: node.text,
         marks: { ...node.marks },
+        threads: [...node.threads],
       }
 
       cache.nodes.set(node, json)
@@ -239,6 +240,7 @@ export function serializeInlineNodeToJson(
         },
         text: node.text,
         marks: { ...node.marks },
+        threads: [...node.threads],
       }
 
       cache.nodes.set(node, json)
@@ -265,6 +267,7 @@ export function serializeInlineNodeToJson(
           id: node.entity.id,
           data: node.entity.data,
         },
+        threads: [...node.threads],
       }
 
       cache.nodes.set(node, json)

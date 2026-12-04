@@ -23,6 +23,7 @@ import type {
   ToMarksJsonInput,
 } from './document-json-schema'
 import { DactyloError } from './errors'
+import { createInlineThread } from './inline-threads'
 import { createBaseMarks } from './marks'
 import type { Marks } from './marks'
 import {
@@ -303,29 +304,62 @@ export function validateMarks(
   if (value.bold !== undefined) {
     expectBoolean(value.bold, 'marks.bold', payload)
   }
+
   if (value.code !== undefined) {
     expectBoolean(value.code, 'marks.code', payload)
   }
+
   if (value.italic !== undefined) {
     expectBoolean(value.italic, 'marks.italic', payload)
   }
+
   if (value.strikethrough !== undefined) {
     expectBoolean(value.strikethrough, 'marks.strikethrough', payload)
   }
+
   if (value.underline !== undefined) {
     expectBoolean(value.underline, 'marks.underline', payload)
   }
+
   if (value.subscript !== undefined) {
     expectBoolean(value.subscript, 'marks.subscript', payload)
   }
+
   if (value.superscript !== undefined) {
     expectBoolean(value.superscript, 'marks.superscript', payload)
   }
+
   if (value.subscript === true && value.superscript === true) {
     documentJsonInputError(
       'marks.subscript and marks.superscript cannot both be true.',
       payload,
     )
+  }
+}
+
+/** Throws if `value` is not a valid {@link InlineThread}. */
+export function validateThreads(
+  value: unknown,
+  payload: Record<string, unknown>,
+): void {
+  if (!Array.isArray(value)) {
+    documentJsonInputError('threads must be an array.', payload)
+  }
+
+  for (const thread of value) {
+    if (!isPlainObject(thread)) {
+      documentJsonInputError('Each thread must be a plain object.', payload)
+    }
+
+    expectString(thread.id, 'threads.id', payload)
+
+    if (thread.resolved !== undefined) {
+      expectBoolean(thread.resolved, 'threads.resolved', payload)
+    }
+
+    if (thread.data !== undefined && !isJsonValue(thread.data)) {
+      documentJsonInputError('threads.data must be a JSON value.', payload)
+    }
   }
 }
 
@@ -337,11 +371,17 @@ export function validateINodeFields(
   if (value.createdAt !== undefined) {
     expectString(value.createdAt, 'createdAt', payload)
   }
+
   if (value.updatedAt !== undefined) {
     expectStringOrNull(value.updatedAt, 'updatedAt', payload)
   }
+
   if (value.metadata !== undefined) {
     expectJsonObject(value.metadata, 'metadata', payload)
+  }
+
+  if (value.threads !== undefined) {
+    validateThreads(value.threads, payload)
   }
 }
 
@@ -534,6 +574,9 @@ export function createInlineNodeFromJsonInput(
         updatedAt: jsonNode.updatedAt
           ? new Date(jsonNode.updatedAt)
           : undefined,
+        threads: jsonNode.threads
+          ? jsonNode.threads.map((t) => createInlineThread(t))
+          : [],
       })
     }
     case 'link': {
@@ -548,6 +591,9 @@ export function createInlineNodeFromJsonInput(
           ? new Date(jsonNode.updatedAt)
           : undefined,
         url: jsonNode.url,
+        threads: jsonNode.threads
+          ? jsonNode.threads.map((t) => createInlineThread(t))
+          : [],
       })
     }
     case 'mention': {
@@ -563,6 +609,9 @@ export function createInlineNodeFromJsonInput(
         updatedAt: jsonNode.updatedAt
           ? new Date(jsonNode.updatedAt)
           : undefined,
+        threads: jsonNode.threads
+          ? jsonNode.threads.map((t) => createInlineThread(t))
+          : [],
       })
     }
     case 'line_break': {

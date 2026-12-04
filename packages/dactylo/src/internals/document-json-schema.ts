@@ -20,6 +20,7 @@ export type InputSeededModelProperties =
   | 'updatedAt'
   | 'metadata'
   | 'marks'
+  | 'threads'
 
 /**
  * Renames the `__type` property to `type` in the JSON input schema.

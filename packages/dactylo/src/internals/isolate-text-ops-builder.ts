@@ -129,6 +129,7 @@ export function isolateSpan(
   const nextMetadata = resolveIsolatedMetadata(node.metadata, metadata)
   const split = buildSplitTextOp(block, node, from, to, {
     metadata: nextMetadata,
+    threads: [...node.threads],
   })
 
   if (split) {

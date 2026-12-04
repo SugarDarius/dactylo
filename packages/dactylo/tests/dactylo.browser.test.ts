@@ -42,6 +42,7 @@ import type { HistoryEvent } from '../src/internals/history'
 import { isMarkEnabled } from '../src/internals/marks'
 import {
   generateNodeId,
+  isCommentableInlineNode,
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isLinkNode,
@@ -4243,6 +4244,184 @@ describe('Dactylo isolateText', () => {
       ).length,
     ).toBe(1)
     expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+})
+
+describe('Dactylo addThread', () => {
+  const thread = { data: { pending: true }, id: 'thread-1' }
+  const stamped = { data: { pending: true }, id: 'thread-1', resolved: false }
+
+  test('a caret is a no-op', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const before = snapshot(editor.getContext())
+
+    expect(editor.nodes.commands.addThread({ thread })).toEqual([])
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('stamps an explicit mention and returns its id', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          {
+            entity: { data: { name: 'jane' }, id: 'jane' },
+            type: 'mention',
+          },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [jane] = nthInlineBlock(editor.getContext(), 1).content
+    if (!jane || !isMentionNode(jane)) {
+      throw new Error('Expected a mention')
+    }
+
+    const ids = editor.nodes.commands.addThread({
+      blockId,
+      from: 0,
+      nodeId: jane.id,
+      thread,
+      to: 0,
+    })
+
+    const [after] = nthInlineBlock(editor.getContext(), 1).content
+    if (!after || !isMentionNode(after)) {
+      throw new Error('Expected the mention to remain')
+    }
+
+    expect(ids).toEqual([jane.id])
+    expect(after.threads).toEqual([stamped])
+  })
+
+  test('stamps a range over text, a mention, and a link', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          { text: 'hello', type: 'text' },
+          {
+            entity: { data: { name: 'jane' }, id: 'jane' },
+            type: 'mention',
+          },
+          {
+            text: 'docs',
+            type: 'link',
+            url: { href: 'https://example.com', title: 'Example' },
+          },
+          { text: 'world', type: 'text' },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const block = nthInlineBlock(editor.getContext(), 1)
+    const [hello, jane, docs, world] = block.content
+    if (!hello || !jane || !docs || !world) {
+      throw new Error('Expected hello / mention / link / world')
+    }
+
+    const ids = editor.nodes.commands.addThread({
+      at: createRange(
+        { blockId, nodeId: hello.id, offset: 0 },
+        {
+          blockId,
+          nodeId: world.id,
+          offset: world.__type === 'text' ? world.text.length : 0,
+        },
+      ),
+      thread,
+    })
+
+    const after = nthInlineBlock(editor.getContext(), 1)
+    expect(after.content).toHaveLength(4)
+
+    for (const node of after.content) {
+      if (!isCommentableInlineNode(node)) {
+        throw new Error('Expected commentable nodes')
+      }
+      expect(node.threads).toEqual([stamped])
+    }
+
+    const [, mentionAfter, linkAfter] = after.content
+    if (
+      !mentionAfter ||
+      !linkAfter ||
+      !isMentionNode(mentionAfter) ||
+      !isLinkNode(linkAfter)
+    ) {
+      throw new Error('Expected mention and link in the range')
+    }
+
+    expect(ids).toEqual(after.content.map((node) => node.id))
+    expect(mentionAfter.id).toBe(jane.id)
+    expect(linkAfter.id).toBe(docs.id)
+  })
+
+  test('a partial link slice returns the middle id', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          {
+            text: 'Hello World',
+            type: 'link',
+            url: { href: 'https://example.com', title: 'Example' },
+          },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [docs] = nthInlineBlock(editor.getContext(), 1).content
+    if (!docs || !isLinkNode(docs)) {
+      throw new Error('Expected a link')
+    }
+
+    const ids = editor.nodes.commands.addThread({
+      blockId,
+      from: 3,
+      nodeId: docs.id,
+      thread,
+      to: 8,
+    })
+
+    const { content } = nthInlineBlock(editor.getContext(), 1)
+    const [prefix, middle, suffix] = content
+    if (
+      !prefix ||
+      !middle ||
+      !suffix ||
+      !isLinkNode(prefix) ||
+      !isLinkNode(middle) ||
+      !isLinkNode(suffix)
+    ) {
+      throw new Error('Expected a three-way link split')
+    }
+
+    expect(ids).toEqual([middle.id])
+    expect(middle.threads).toEqual([stamped])
+    expect(prefix.threads).toEqual([])
+    expect(suffix.threads).toEqual([])
+    expect(middle.url).toEqual(docs.url)
   })
 })
 

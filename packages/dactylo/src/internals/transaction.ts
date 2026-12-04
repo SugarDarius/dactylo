@@ -3,6 +3,7 @@ import type {
   CBM,
   DBM,
   HBM,
+  ITD,
   LBNM,
   LNM,
   MNED,
@@ -2967,6 +2968,52 @@ export class TransactionPipeline {
     this.#commit(ops, {
       label: transactionPolicyLabel('nodes', 'isolate-text', label),
       pushToHistory: true,
+      source,
+    })
+
+    return ids
+  }
+
+  /**
+   * Adds a thread to a text run: carves `[from, to)` out of a {@link CommentableInlineNode}
+   * and writes threads in the middle. Cursor / no text spans is a no-op.
+   *
+   * Returns the {@link InlineNode} ids, or en empty array when nothing was applied.
+   */
+  addThread(
+    opts: (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          from: number
+          to: number
+        }
+      | {
+          at?: RangeSelection | null
+        }
+    ) & {
+      thread: {
+        id: string
+        resolved?: boolean
+        data: ITD
+      }
+
+      pushToHistory?: boolean
+    },
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): NodeId[] {
+    const tuple = this.#operationsEngine.buildAddThreadOps(this.#context, opts)
+
+    if (tuple === null) {
+      return []
+    }
+
+    const [intent, ids] = tuple
+    const { ops, label, skipHistory } = intent
+
+    this.#commit(ops, {
+      label: transactionPolicyLabel('nodes', 'add-thread', label),
+      pushToHistory: !skipHistory,
       source,
     })
 

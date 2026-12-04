@@ -30,6 +30,7 @@ import type {
   TextSpanInRange,
 } from './selection'
 import {
+  appendCommentableSpansInRangeFromBlock,
   appendTextSpansInRangeFromBlock,
   createRange,
   cursorAtBlockEnd,
@@ -511,34 +512,11 @@ export function compareTextCursors(
   return a.offset - b.offset
 }
 
-/**
- * Decomposes a range into per-text `[from, to)` slices in document order.
- *
- * Skips non-text inline nodes (`line_break`, `mention`, …). Used by mark toggling,
- * future cross-block delete, and copy extraction.
- *
- * Efficiency:
- *
- * A naive block loop × content loop revisits every inline node between two endpoints
- * and repeats `findIndex` on each block iteration - `O(B x N)` in the worst case
- * (range spans `B` blocks with `N` inline nodes each).
- *
- * Selection ranges are usually short, so that cost is often negligible.
- * For a clearer bound we use a three-phase walk instead:
- *
- * 1. Tail of the start block (anchor → end of block)
- * 2. Each middle block in full (one linear scan per block, no nested block index math)
- * 3. Head oif the end block (start → focus)
- *
- * Endpoint node indices are resolved only once. Total work is `O(K)` when `K` is
- * the number of inline nodes the range actually crosses (typically it's equals to
- * the number of output spans), not the product of block count times max nodes per block.
- *
- * Returns non-empty text spans; empty when the range is collapsed.
- */
-export function collectTextSpansInRange(
+/** Collects text spans in a range. */
+export function collectSpansInRange(
   state: DocumentState,
   range: RangeSelection,
+  append: typeof appendTextSpansInRangeFromBlock,
 ): TextSpanInRange[] {
   const { anchor, focus } = range
 
@@ -586,7 +564,7 @@ export function collectTextSpansInRange(
   }
 
   if (startBi === endBi) {
-    return appendTextSpansInRangeFromBlock(
+    return append(
       [],
       anchor.blockId,
       startBlock.content,
@@ -597,7 +575,7 @@ export function collectTextSpansInRange(
     )
   }
 
-  let spans: TextSpanInRange[] = appendTextSpansInRangeFromBlock(
+  let spans: TextSpanInRange[] = append(
     [],
     anchor.blockId,
     startBlock.content,
@@ -617,7 +595,7 @@ export function collectTextSpansInRange(
       continue
     }
 
-    spans = appendTextSpansInRangeFromBlock(
+    spans = append(
       spans,
       blockId,
       block.content,
@@ -627,7 +605,7 @@ export function collectTextSpansInRange(
     )
   }
 
-  return appendTextSpansInRangeFromBlock(
+  return append(
     spans,
     focus.blockId,
     endBlock.content,
@@ -635,6 +613,53 @@ export function collectTextSpansInRange(
     focusNi,
     0,
     focus.offset,
+  )
+}
+
+/**
+ * Decomposes a range into per-text `[from, to)` slices in document order.
+ *
+ * Skips non-text inline nodes (`line_break`, `mention`, …). Used by mark toggling,
+ * future cross-block delete, and copy extraction.
+ *
+ * Efficiency:
+ *
+ * A naive block loop × content loop revisits every inline node between two endpoints
+ * and repeats `findIndex` on each block iteration - `O(B x N)` in the worst case
+ * (range spans `B` blocks with `N` inline nodes each).
+ *
+ * Selection ranges are usually short, so that cost is often negligible.
+ * For a clearer bound we use a three-phase walk instead:
+ *
+ * 1. Tail of the start block (anchor → end of block)
+ * 2. Each middle block in full (one linear scan per block, no nested block index math)
+ * 3. Head oif the end block (start → focus)
+ *
+ * Endpoint node indices are resolved only once. Total work is `O(K)` when `K` is
+ * the number of inline nodes the range actually crosses (typically it's equals to
+ * the number of output spans), not the product of block count times max nodes per block.
+ *
+ * Returns non-empty text spans; empty when the range is collapsed.
+ */
+export function collectTextSpansInRange(
+  state: DocumentState,
+  range: RangeSelection,
+): TextSpanInRange[] {
+  return collectSpansInRange(state, range, appendTextSpansInRangeFromBlock)
+}
+
+/**
+ * Same walk as {@link collectTextSpansInRange}, but includes mentions.
+ * Mentions are commentable and atomic (`from: 0, to: 0`).
+ */
+export function collectCommentableSpansInRange(
+  state: DocumentState,
+  range: RangeSelection,
+): TextSpanInRange[] {
+  return collectSpansInRange(
+    state,
+    range,
+    appendCommentableSpansInRangeFromBlock,
   )
 }
 

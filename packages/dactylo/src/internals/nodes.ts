@@ -9,6 +9,8 @@
  */
 
 import type { LBNM, LNM, MNED, MNM, TNM } from './augmentation'
+import { areThreadsEqual } from './inline-threads'
+import type { InlineThread } from './inline-threads'
 import { createBaseMarks, isMarksEqual } from './marks'
 import type { Marks } from './marks'
 import { generateRandomId } from './random-id'
@@ -45,8 +47,16 @@ export interface INode<M extends Metadata = Metadata> {
   readonly metadata: M
 }
 
+/** Inline nodes that can own inline threads. */
+export interface CommentableNode<
+  M extends Metadata = Metadata,
+> extends INode<M> {
+  /** Inline threads sitting on the node. */
+  readonly threads: readonly InlineThread[]
+}
+
 /** Node representing a text -- default node type. */
-export interface TextNode extends INode<TNM> {
+export interface TextNode extends CommentableNode<TNM> {
   readonly __type: 'text'
 
   /** Text content of the node. */
@@ -57,7 +67,7 @@ export interface TextNode extends INode<TNM> {
 }
 
 /** Node representing a link. */
-export interface LinkNode extends INode<LNM> {
+export interface LinkNode extends CommentableNode<LNM> {
   readonly __type: 'link'
 
   /** URL of the link. */
@@ -77,7 +87,7 @@ export interface LinkNode extends INode<LNM> {
 }
 
 /** Node representing a mention. */
-export interface MentionNode extends INode<MNM> {
+export interface MentionNode extends CommentableNode<MNM> {
   readonly __type: 'mention'
 
   /** Entity related to the mention. */
@@ -107,6 +117,9 @@ export type InlineNode = TextNode | LinkNode | LineBreakNode | MentionNode
 /** Allowed nodes with editable text.*/
 export type InlineNodeWithEditableText = TextNode | LinkNode
 
+/** Allowed nodes with editable text and commentable nodes. */
+export type CommentableInlineNode = TextNode | LinkNode | MentionNode
+
 /** Generates a 24 characters long unique node ID. */
 export function generateNodeId(): NodeId {
   return `nd_${generateRandomId(21)}` as NodeId
@@ -120,6 +133,7 @@ export function createTextNode(opts: {
   text: string
   metadata?: TNM
   marks?: Marks
+  threads?: InlineThread[]
   createdAt?: Date
   updatedAt?: Date | null
 }): TextNode {
@@ -130,6 +144,7 @@ export function createTextNode(opts: {
     marks: opts.marks ?? createBaseMarks(),
     metadata: (opts.metadata ?? {}) as TNM,
     text: sanitizeText(opts.text),
+    threads: opts.threads ?? [],
     updatedAt: opts.updatedAt ?? null,
   }
 }
@@ -172,6 +187,7 @@ export function createLinkNode(opts: {
   metadata?: LNM
   text: string
   marks?: Marks
+  threads?: InlineThread[]
   createdAt?: Date
   updatedAt?: Date | null
 }): LinkNode {
@@ -182,11 +198,12 @@ export function createLinkNode(opts: {
     marks: opts.marks ?? createBaseMarks(),
     metadata: (opts.metadata ?? {}) as LNM,
     text: sanitizeText(opts.text),
-    updatedAt: opts.updatedAt ?? null,
     url: {
       href: sanitizeLinkHref(opts.url.href),
       title: sanitizeText(opts.url.title),
     },
+    threads: opts.threads ?? [],
+    updatedAt: opts.updatedAt ?? null,
   }
 }
 
@@ -202,6 +219,7 @@ export function createMentionNode(opts: {
     data: MNED
   }
   metadata?: MNM
+  threads?: InlineThread[]
   createdAt?: Date
   updatedAt?: Date | null
 }): MentionNode {
@@ -212,6 +230,7 @@ export function createMentionNode(opts: {
       data: opts.entity.data,
       id: opts.entity.id,
     },
+    threads: opts.threads ?? [],
     id: generateNodeId(),
     metadata: (opts.metadata ?? {}) as MNM,
     updatedAt: opts.updatedAt ?? null,
@@ -228,6 +247,13 @@ export function isInlineNodeWithEditableText(
   node: InlineNode,
 ): node is InlineNodeWithEditableText {
   return isTextNode(node) || isLinkNode(node)
+}
+
+/** Whether the node is a commentable node. */
+export function isCommentableInlineNode(
+  node: InlineNode,
+): node is CommentableInlineNode {
+  return isTextNode(node) || isLinkNode(node) || isMentionNode(node)
 }
 
 /** Clones an inline node by copying properties and creating a new identity. */
@@ -292,6 +318,7 @@ export function createFromInlineWithEditableText(
     marks?: Marks
     metadata?: Metadata
     text?: string
+    threads?: InlineThread[]
   },
 ): InlineNodeWithEditableText {
   const type = node.__type
@@ -301,6 +328,7 @@ export function createFromInlineWithEditableText(
         marks: opts.marks ?? node.marks,
         metadata: opts.metadata ?? node.metadata,
         text: opts.text ?? node.text,
+        threads: opts.threads ?? [...node.threads],
       })
     }
     case 'link': {
@@ -308,6 +336,7 @@ export function createFromInlineWithEditableText(
         marks: opts.marks ?? node.marks,
         metadata: opts.metadata ?? node.metadata,
         text: opts.text ?? node.text,
+        threads: opts.threads ?? [...node.threads],
         url: node.url,
       })
     }
@@ -480,6 +509,10 @@ export function canJoinAtMergeSeam(
     return false
   }
 
+  if (!areThreadsEqual(left.threads, right.threads)) {
+    return false
+  }
+
   if (isLinkNode(left) && isLinkNode(right)) {
     return (
       left.url.href === right.url.href && left.url.title === right.url.title
@@ -547,7 +580,11 @@ export function coalesceInlineNodes(
       continue
     }
 
-    if (pending && isMarksEqual(pending.marks, node.marks)) {
+    if (
+      pending &&
+      isMarksEqual(pending.marks, node.marks) &&
+      areThreadsEqual(pending.threads, node.threads)
+    ) {
       pending = {
         __type: pending.__type,
         createdAt: pending.createdAt,
@@ -556,6 +593,7 @@ export function coalesceInlineNodes(
         metadata: pending.metadata,
         text: pending.text + node.text,
         updatedAt: pending.updatedAt,
+        threads: pending.threads,
       }
     } else {
       if (pending) {

@@ -1,3 +1,5 @@
+import { AddThreadOpsBuilder } from './add-thread-ops-builder'
+import type { AddThreadInput } from './add-thread-ops-builder'
 import type { MNED, MNM } from './augmentation'
 import { AutolinkOpsBuilder } from './autolink-ops-builder'
 import {
@@ -211,6 +213,9 @@ export class OperationsEngine {
   /** Exit-code-mark ops builder. */
   readonly #exitCodeMarkOpsBuilder: ExitCodeMarkOpsBuilder
 
+  /** Add thread ops builder. */
+  readonly #addThreadOpsBuilder: AddThreadOpsBuilder
+
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
     this.#initialMetadata = options.initialMetadata
@@ -253,6 +258,7 @@ export class OperationsEngine {
     this.#exitCodeMarkOpsBuilder = new ExitCodeMarkOpsBuilder({
       initialMetadata: this.#initialMetadata,
     })
+    this.#addThreadOpsBuilder = new AddThreadOpsBuilder()
   }
 
   // --- Runtime ----─────────────────────────────────────────---------
@@ -339,31 +345,6 @@ export class OperationsEngine {
     mark: MarkKey,
   ): BuilderOpsIntent | null {
     return this.#marksOpsBuilder.build(context, { mark })
-  }
-
-  /**
-   * Builds operations to isolate a text run.
-   *
-   */
-  buildIsolateTextOps(
-    context: EditorContext,
-    input: IsolateTextOpsInput,
-  ): [BuilderOpsIntent, NodeId[]] | null {
-    const intent = this.#isolateTextOpsBuilder.build(context, input)
-    if (intent === null) {
-      return null
-    }
-
-    const ids: NodeId[] = []
-    for (const op of intent.ops) {
-      if (op.__type === 'split_text') {
-        ids.push(op.middle.id)
-      } else if (op.__type === 'update_inline_node') {
-        ids.push(op.patch.id)
-      }
-    }
-
-    return [intent, ids]
   }
 
   // --- Markdown operations ──────────────────────────────────────----
@@ -746,6 +727,31 @@ export class OperationsEngine {
     }
   }
 
+  /**
+   * Builds operations to isolate a text run.
+   *
+   */
+  buildIsolateTextOps(
+    context: EditorContext,
+    input: IsolateTextOpsInput,
+  ): [BuilderOpsIntent, NodeId[]] | null {
+    const intent = this.#isolateTextOpsBuilder.build(context, input)
+    if (intent === null) {
+      return null
+    }
+
+    const ids: NodeId[] = []
+    for (const op of intent.ops) {
+      if (op.__type === 'split_text') {
+        ids.push(op.middle.id)
+      } else if (op.__type === 'update_inline_node') {
+        ids.push(op.patch.id)
+      }
+    }
+
+    return [intent, ids]
+  }
+
   /** Builds operations to delete content. */
   buildDeleteContentOps(context: EditorContext): BuilderOpsIntent | null {
     return this.#deleteContentOpsBuilder.build(context)
@@ -780,6 +786,30 @@ export class OperationsEngine {
   /** Builds ops to exit an inline code run by inserting a trailing space. */
   buildExitCodeMarkOps(context: EditorContext): BuilderOpsIntent | null {
     return this.#exitCodeMarkOpsBuilder.build(context)
+  }
+
+  // --- Threads operations ─────────────────────────────────────────
+
+  /** Builds operations to add a thread to a node. */
+  buildAddThreadOps(
+    context: EditorContext,
+    input: AddThreadInput,
+  ): [BuilderOpsIntent, NodeId[]] | null {
+    const intent = this.#addThreadOpsBuilder.build(context, input)
+    if (intent === null) {
+      return null
+    }
+
+    const ids: NodeId[] = []
+    for (const op of intent.ops) {
+      if (op.__type === 'split_text') {
+        ids.push(op.middle.id)
+      } else if (op.__type === 'update_inline_node') {
+        ids.push(op.patch.id)
+      }
+    }
+
+    return [intent, ids]
   }
 
   // --- Selection operations ─────────────────────────────────────────
