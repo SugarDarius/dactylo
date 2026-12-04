@@ -512,9 +512,9 @@ export function compareTextCursors(
 }
 
 /**
- * Decomposes a range into per-text-node `[from, to)` slices in document order.
+ * Decomposes a range into per-text `[from, to)` slices in document order.
  *
- * Skips non-text inline nodes (`line_break`, `link`, …). Used by mark toggling,
+ * Skips non-text inline nodes (`line_break`, `mention`, …). Used by mark toggling,
  * future cross-block delete, and copy extraction.
  *
  * Efficiency:

@@ -211,7 +211,7 @@ export interface TextSpanInRange {
 }
 
 /**
- * Appends partial or full text-node slices from one block's inline content.
+ * Appends partial or full text slices from one block's inline content.
  * Returns an accumulator for output slices.
  */
 export function appendTextSpansInRangeFromBlock(
@@ -234,7 +234,7 @@ export function appendTextSpansInRangeFromBlock(
 
   for (let ni = fromNi; ni <= toNi; ni += 1) {
     const node = content[ni]
-    if (!node || node.__type !== 'text') {
+    if (!node || !isInlineNodeWithEditableText(node)) {
       continue
     }
 
