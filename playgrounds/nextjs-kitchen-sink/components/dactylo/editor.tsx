@@ -84,6 +84,8 @@ import {
   Smile,
   SquareCheck,
   Strikethrough,
+  Subscript,
+  Superscript,
   TextAlignCenter,
   TextAlignEnd,
   TextAlignJustify,
@@ -913,6 +915,24 @@ export function Toolbar() {
     { enableOnContentEditable: true, enabled: canEdit },
   )
 
+  useHotkeys(
+    'mod+,',
+    (event) => {
+      event.preventDefault()
+      toggle('subscript')
+    },
+    { enableOnContentEditable: true, enabled: canEdit },
+  )
+
+  useHotkeys(
+    'mod+.',
+    (event) => {
+      event.preventDefault()
+      toggle('superscript')
+    },
+    { enableOnContentEditable: true, enabled: canEdit },
+  )
+
   return (
     <div className='border-border flex w-full items-center justify-between gap-2 border-b px-1.5 py-2'>
       <div className='flex w-full items-center gap-1.5'>
@@ -991,6 +1011,26 @@ export function Toolbar() {
             }
           >
             <CodeXml className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='subscript'
+            tooltipContent={
+              <span>
+                Subscript <Kbd>⌘+,</Kbd>
+              </span>
+            }
+          >
+            <Subscript className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='superscript'
+            tooltipContent={
+              <span>
+                Superscript <Kbd>⌘+.</Kbd>
+              </span>
+            }
+          >
+            <Superscript className='size-3.5' />
           </MarkToggleButton>
         </div>
         <Separator orientation='vertical' />
@@ -1108,6 +1148,8 @@ const markClassName = cn(
   'data-[dactylo-code-mark=true]:text-sm',
   'data-[dactylo-code-mark=true]:text-red-600',
   'data-[dactylo-strikethrough-mark=true]:line-through',
+  'data-[dactylo-subscript-mark=true]:align-sub',
+  'data-[dactylo-superscript-mark=true]:align-super',
   'data-[dactylo-underline-mark=true]:underline',
 )
 

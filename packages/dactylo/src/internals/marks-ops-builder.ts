@@ -9,7 +9,7 @@ import {
 } from './document'
 import type { EditorContext } from './editor-context'
 import { DactyloError } from './errors'
-import { isMarkEnabled, toggleMarkFlag } from './marks'
+import { isMarkEnabled, setMarkFlag, toggleMarkFlag } from './marks'
 import type { MarkKey, Marks } from './marks'
 import {
   createFromInlineWithEditableText,
@@ -240,7 +240,7 @@ export const rangeRules: MarksOpsRule[] = [
         const { node } = found
 
         const prevMarks: Marks = { ...node.marks }
-        const nextMarks: Marks = { ...prevMarks, [input.mark]: enabling }
+        const nextMarks: Marks = setMarkFlag(prevMarks, input.mark, enabling)
 
         const partial = buildPartialMarkRangeOps(
           span.blockId,

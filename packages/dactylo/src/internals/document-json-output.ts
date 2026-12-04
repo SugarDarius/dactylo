@@ -10,7 +10,6 @@ import type {
 } from './blocks'
 import type { DocumentState } from './document'
 import type { ToContentJson, ToJsonOutput } from './document-json-schema'
-import type { Marks } from './marks'
 import type {
   InlineNode,
   LineBreakNode,
@@ -140,6 +139,8 @@ export type BlockJsonOutput =
  *                code: false,
  *                italic: false,
  *                strikethrough: false,
+ *                subscript: false,
+ *                superscript: false,
  *                underline: false,
  *              },
  *              metadata: {},
@@ -197,17 +198,6 @@ export function createDocumentJsonExportCache(): DocumentJsonExportCache {
   }
 }
 
-/** Shallow copy of {@link Marks} so export does not alias the live object. */
-export function cloneMarksForJsonOutput(marks: Readonly<Marks>): Marks {
-  return {
-    bold: marks.bold,
-    code: marks.code,
-    italic: marks.italic,
-    strikethrough: marks.strikethrough,
-    underline: marks.underline,
-  }
-}
-
 /**
  * Serializes an {@link InlineNode} to a {@link InlineNodeJsonOutput}.
  * Drops `id`, renames `__type` to `type` and converts dates to ISO strings.
@@ -231,7 +221,7 @@ export function serializeInlineNodeToJson(
         updatedAt: dateToIsoStringOrNull(node.updatedAt),
         metadata: { ...node.metadata },
         text: node.text,
-        marks: cloneMarksForJsonOutput(node.marks),
+        marks: { ...node.marks },
       }
 
       cache.nodes.set(node, json)
@@ -248,7 +238,7 @@ export function serializeInlineNodeToJson(
           title: node.url.title,
         },
         text: node.text,
-        marks: cloneMarksForJsonOutput(node.marks),
+        marks: { ...node.marks },
       }
 
       cache.nodes.set(node, json)

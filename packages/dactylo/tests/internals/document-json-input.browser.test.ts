@@ -113,6 +113,30 @@ describe('createInlineNodeFromJsonInput', () => {
     expect(node.updatedAt).toBeNull()
   })
 
+  test('mints a text node with subscript and superscript marks', () => {
+    const sub = createInlineNodeFromJsonInput(
+      textJson('2', { subscript: true }),
+      JSON_OPTS,
+    )
+    expect(isTextNode(sub)).toBe(true)
+    if (!isTextNode(sub)) {
+      return
+    }
+    expect(sub.marks.subscript).toBe(true)
+    expect(sub.marks.superscript).toBe(false)
+
+    const sup = createInlineNodeFromJsonInput(
+      textJson('n', { superscript: true }),
+      JSON_OPTS,
+    )
+    expect(isTextNode(sup)).toBe(true)
+    if (!isTextNode(sup)) {
+      return
+    }
+    expect(sup.marks.superscript).toBe(true)
+    expect(sup.marks.subscript).toBe(false)
+  })
+
   test('mints a link node and strips a javascript href', () => {
     const node = createInlineNodeFromJsonInput(
       {

@@ -28,6 +28,8 @@ const MARK_KEYS: MarkKey[] = [
   'underline',
   'strikethrough',
   'code',
+  'subscript',
+  'superscript',
 ]
 
 describe('TransactionPipeline marks', () => {
@@ -333,5 +335,46 @@ describe('TransactionPipeline marks', () => {
 
       assertNonEmptyInlinesPaintWithoutZwsp(pipeline.context)
     }
+  })
+
+  test('toggling superscript on a subscript caret clears subscript', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+
+    pipeline.toggleMark('subscript', 'user')
+
+    const [afterSub] = firstInlineBlock(pipeline.context).content
+    if (!afterSub || !isInlineNodeWithEditableText(afterSub)) {
+      throw new Error('Expected an editable text node')
+    }
+    expect(isMarkEnabled(afterSub.marks, 'subscript')).toBe(true)
+    expect(isMarkEnabled(afterSub.marks, 'superscript')).toBe(false)
+
+    pipeline.toggleMark('superscript', 'user')
+
+    const [afterSup] = firstInlineBlock(pipeline.context).content
+    if (!afterSup || !isInlineNodeWithEditableText(afterSup)) {
+      throw new Error('Expected an editable text node')
+    }
+    expect(isMarkEnabled(afterSup.marks, 'superscript')).toBe(true)
+    expect(isMarkEnabled(afterSup.marks, 'subscript')).toBe(false)
+  })
+
+  test('enabling subscript on a superscript range clears superscript', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'H2O')
+    selectOffsetsInCurrentNode(pipeline, 0, 3)
+
+    pipeline.toggleMark('superscript', 'user')
+    pipeline.toggleMark('subscript', 'user')
+
+    const [node] = firstInlineBlock(pipeline.context).content
+    if (!node || !isInlineNodeWithEditableText(node)) {
+      throw new Error('Expected an editable text node')
+    }
+    expect(node.text).toBe('H2O')
+    expect(isMarkEnabled(node.marks, 'subscript')).toBe(true)
+    expect(isMarkEnabled(node.marks, 'superscript')).toBe(false)
   })
 })

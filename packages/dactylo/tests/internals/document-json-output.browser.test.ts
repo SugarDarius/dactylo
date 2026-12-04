@@ -86,6 +86,42 @@ describe('serializeInlineNodeToJson', () => {
     expect(json.metadata).toEqual({ bag: 'node' })
   })
 
+  test('maps a text node with subscript and superscript marks', () => {
+    const subNode = createTextNode({
+      createdAt,
+      marks: marks({ subscript: true }),
+      metadata: { bag: 'node' },
+      text: '2',
+      updatedAt: null,
+    })
+    const subJson = serializeInlineNodeToJson(subNode, cache())
+    expect(subJson).toEqual({
+      createdAt: CREATED_AT,
+      marks: marks({ subscript: true }),
+      metadata: { bag: 'node' },
+      text: '2',
+      type: 'text',
+      updatedAt: null,
+    })
+
+    const supNode = createTextNode({
+      createdAt,
+      marks: marks({ superscript: true }),
+      metadata: { bag: 'node' },
+      text: 'n',
+      updatedAt: null,
+    })
+    const supJson = serializeInlineNodeToJson(supNode, cache())
+    expect(supJson).toEqual({
+      createdAt: CREATED_AT,
+      marks: marks({ superscript: true }),
+      metadata: { bag: 'node' },
+      text: 'n',
+      type: 'text',
+      updatedAt: null,
+    })
+  })
+
   test('maps a link node and copies url', () => {
     const node = createLinkNode({
       createdAt,

@@ -5215,6 +5215,8 @@ function exportMarks() {
     code: false,
     italic: false,
     strikethrough: false,
+    subscript: false,
+    superscript: false,
     underline: false,
   }
 }

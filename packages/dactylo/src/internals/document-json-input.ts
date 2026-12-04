@@ -315,6 +315,18 @@ export function validateMarks(
   if (value.underline !== undefined) {
     expectBoolean(value.underline, 'marks.underline', payload)
   }
+  if (value.subscript !== undefined) {
+    expectBoolean(value.subscript, 'marks.subscript', payload)
+  }
+  if (value.superscript !== undefined) {
+    expectBoolean(value.superscript, 'marks.superscript', payload)
+  }
+  if (value.subscript === true && value.superscript === true) {
+    documentJsonInputError(
+      'marks.subscript and marks.superscript cannot both be true.',
+      payload,
+    )
+  }
 }
 
 /** Checks the shared `createdAt`, `updatedAt`, and `metadata` fields on a node. */

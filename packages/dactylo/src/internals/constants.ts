@@ -206,6 +206,10 @@ export const EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME =
   'data-dactylo-underline-mark' as const
 export const EDITABLE_NODE_CODE_MARK_DATA_NAME =
   'data-dactylo-code-mark' as const
+export const EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME =
+  'data-dactylo-subscript-mark' as const
+export const EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME =
+  'data-dactylo-superscript-mark' as const
 
 /** Text node attribute name. */
 export const TEXT_NODE_ATTR_NAME = 'dactylo-text-node' as const

@@ -190,7 +190,7 @@ export function Editor() {
 | Native keys for composing                        | 🚧 **In Progress** | Handling native composing keys like `Enter`, `shift+enter`, `backspace`, `ArrowLeft`, …          |
 | Context subscriptions                            | ✅ **Done**        | Subscribe and listen to context changes natively                                                 |
 | Command & tool events                            | ✅ **Done**        | Subscribe and listen to dactylo aspect changes natively                                          |
-| Marks                                            | ✅ **Done**        | Apply marks in the editor (bold, code, italic, strikethrough,… )                                 |
+| Marks                                            | ✅ **Done**        | Apply marks in the editor (bold, code, italic, strikethrough, underline, subscript, superscript) |
 | Comment decorator                                | 🚧 **In Progress** | Apply decorator on InlineNode for adding comments                                                |
 | Markdown inline shortcuts                        | 🚧 **In Progress** | Use Build-in markdown inline shortcuts for headings, divider, links, lists and marks             |
 | Autolink detection                               | ✅ **Done**        | Automatically transform links from pastes into inline nodes (configurable)                       |

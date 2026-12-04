@@ -28,6 +28,8 @@ function marks() {
     code: false,
     italic: false,
     strikethrough: false,
+    subscript: false,
+    superscript: false,
     underline: false,
   }
 }
@@ -234,6 +236,17 @@ describe('validateDocumentJsonInput', () => {
         paragraph([{ ...textNode(), marks: { ...marks(), bold: 'yes' } }]),
       ),
       name: 'non-boolean mark flag',
+    },
+    {
+      json: documentOf(
+        paragraph([
+          {
+            ...textNode(),
+            marks: { ...marks(), subscript: true, superscript: true },
+          },
+        ]),
+      ),
+      name: 'subscript and superscript both true',
     },
     {
       json: documentOf({ ...paragraph(), updatedAt: 1 }),

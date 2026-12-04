@@ -32,6 +32,8 @@ import {
   EDITABLE_NODE_EMPTY_DATA_NAME,
   EDITABLE_NODE_ITALIC_MARK_DATA_NAME,
   EDITABLE_NODE_STRIKETHROUGH_MARK_DATA_NAME,
+  EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME,
+  EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME,
   EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME,
 } from '../internals/constants'
 import type { DocumentState, DocumentStatus } from '../internals/document'
@@ -2022,6 +2024,14 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
         node.marks,
         'strikethrough',
       ),
+      [EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME]: isMarkEnabled(
+        node.marks,
+        'subscript',
+      ),
+      [EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME]: isMarkEnabled(
+        node.marks,
+        'superscript',
+      ),
       [EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME]: isMarkEnabled(
         node.marks,
         'underline',
@@ -2059,6 +2069,8 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
  *                code: false,
  *                italic: false,
  *                strikethrough: false,
+ *                subscript: false,
+ *                superscript: false,
  *                underline: false,
  *              },
  *              metadata: {},

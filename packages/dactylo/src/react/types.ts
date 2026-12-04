@@ -98,6 +98,8 @@ export interface ComposerRootProps
    *                code: false,
    *                italic: false,
    *                strikethrough: false,
+   *                subscript: false,
+   *                superscript: false,
    *                underline: false,
    *              },
    *              metadata: {},

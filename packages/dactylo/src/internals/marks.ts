@@ -68,6 +68,12 @@ export interface Marks {
 
   /** Whether the text is code. */
   code: boolean
+
+  /** Whether the text is subscript. Mutually exclusive with `superscript` on toggle. */
+  subscript: boolean
+
+  /** Whether the text is superscript. Mutually exclusive with `subscript on toggle. */
+  superscript: boolean
 }
 
 /** Keys that can be toggled from {@link Dactylo}. */
@@ -80,6 +86,8 @@ export function createBaseMarks(): Marks {
     code: false,
     italic: false,
     strikethrough: false,
+    subscript: false,
+    superscript: false,
     underline: false,
   }
 }
@@ -91,7 +99,9 @@ export function isMarksEqual(a: Readonly<Marks>, b: Readonly<Marks>): boolean {
     a.italic === b.italic &&
     a.strikethrough === b.strikethrough &&
     a.underline === b.underline &&
-    a.code === b.code
+    a.code === b.code &&
+    a.subscript === b.subscript &&
+    a.superscript === b.superscript
   )
 }
 
@@ -100,10 +110,30 @@ export function isMarkEnabled(marks: Marks, mark: MarkKey): boolean {
   return marks[mark] === true
 }
 
+/**
+ * Sets one mark flag on a marks object (immutable copy).
+ *
+ * Enabling `subscript` clears `superscript`, and enabling `superscript` clears
+ * `subscript` as they are mutually exclusive.
+ *
+ * Disabling a flag leaves the counterpart unchanged.
+ */
+export function setMarkFlag(
+  marks: Marks,
+  mark: MarkKey,
+  enabled: boolean,
+): Marks {
+  const next: Marks = { ...marks, [mark]: enabled }
+  if (enabled && mark === 'subscript') {
+    next.superscript = false
+  }
+  if (enabled && mark === 'superscript') {
+    next.subscript = false
+  }
+  return next
+}
+
 /** Toggles one mark flag on a marks object (immutable copy). */
 export function toggleMarkFlag(marks: Marks, mark: MarkKey): Marks {
-  return {
-    ...marks,
-    [mark]: !isMarkEnabled(marks, mark),
-  }
+  return setMarkFlag(marks, mark, !isMarkEnabled(marks, mark))
 }
