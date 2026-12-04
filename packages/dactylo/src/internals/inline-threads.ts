@@ -15,9 +15,6 @@ export interface InlineThread {
   /** Whether the thread is resolved. */
   readonly resolved: boolean
 
-  /** Whether the thread is pending (e.g user is still typing the first message). */
-  readonly pending: boolean
-
   /**
    * Developer-provided additional JSON structured data to store with the thread.
    * Defaults to `{}`.
