@@ -59,7 +59,7 @@ import {
   getMarkerNumbering,
   parseMarkerNumbering,
 } from './numbered-list-marker'
-import type { Operation, SplitTextNodeOp, UpdateBlockOp } from './operations'
+import type { Operation, SplitTextOp, UpdateBlockOp } from './operations'
 import type { RangeSelection, Selection, TextCursor } from './selection'
 import type { Metadata, Relax } from './types'
 import { assertNever } from './utils'
@@ -1645,20 +1645,23 @@ export function isPartialMarkRange(
 }
 
 /**
- * Builds a {@link SplitTextNodeOp} for a proper sub-range of a {@link TextNode}.
+ * Builds a {@link SplitTextOp} for a proper sub-range of an
+ * {@link InlineNodeWithEditableText}.
  *
  * Marks are copied onto every piece. `middleMetadata` is the isolated run's bag;
  * prefix and suffix keep the original.
  *
  * Returns `null` when `[from, to)` is empty or covers the whole node.
  */
-export function buildSplitTextNodeOp(
+export function buildSplitTextOp(
   block: BlockWithInlineContent,
-  node: TextNode,
+  node: InlineNodeWithEditableText,
   from: number,
   to: number,
-  middleMetadata: TNM,
-): SplitTextNodeOp | null {
+  middle: {
+    metadata: Metadata
+  },
+): SplitTextOp | null {
   if (!isPartialMarkRange(node.text.length, from, to)) {
     return null
   }
@@ -1666,23 +1669,23 @@ export function buildSplitTextNodeOp(
   const middleText = node.text.slice(from, to)
   const afterText = node.text.slice(to)
 
-  const middle =
+  const middleNode =
     from === 0
       ? {
           ...node,
-          metadata: middleMetadata,
+          metadata: middle.metadata,
           text: middleText,
           updatedAt: new Date(),
         }
-      : createTextNode({
+      : createFromInlineWithEditableText(node, {
           marks: node.marks,
-          metadata: middleMetadata,
+          metadata: middle.metadata,
           text: middleText,
         })
 
   const after =
     afterText.length > 0
-      ? createTextNode({
+      ? createFromInlineWithEditableText(node, {
           marks: node.marks,
           metadata: node.metadata,
           text: afterText,
@@ -1690,17 +1693,13 @@ export function buildSplitTextNodeOp(
       : null
 
   return {
-    __type: 'split_text_node',
+    __type: 'split_text',
     after,
     blockId: block.id,
     from,
-    middle,
+    middle: middleNode,
     nodeId: node.id,
-    snapshot: {
-      marks: { ...node.marks },
-      metadata: node.metadata,
-      text: node.text,
-    },
+    snapshot: node,
     to,
   }
 }

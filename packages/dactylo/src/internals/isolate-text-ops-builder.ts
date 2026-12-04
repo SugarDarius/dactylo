@@ -13,7 +13,7 @@ import { isTextNode } from './nodes'
 import type { NodeId, TextNode } from './nodes'
 import type { Operation } from './operations'
 import {
-  buildSplitTextNodeOp,
+  buildSplitTextOp,
   OperationsBuilder,
   rangeCollapsedError,
   resolvePatchMetadata,
@@ -127,7 +127,9 @@ export function isolateSpan(
   metadata: IsolateTextOpsInput['metadata'],
 ): { ops: Operation[]; nodeId: TextNode['id']; to: number } {
   const nextMetadata = resolveIsolatedMetadata(node.metadata, metadata)
-  const split = buildSplitTextNodeOp(block, node, from, to, nextMetadata)
+  const split = buildSplitTextOp(block, node, from, to, {
+    metadata: nextMetadata,
+  })
 
   if (split) {
     return {

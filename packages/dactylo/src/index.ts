@@ -124,6 +124,7 @@ export type {
 } from './internals/mention'
 export type {
   InlineNode,
+  InlineNodeWithEditableText,
   LinkNode,
   MentionNode,
   NodeId,
@@ -149,7 +150,7 @@ export type {
   SetMarksOp,
   SetSelectionOp,
   SplitBlockOp,
-  SplitTextNodeOp,
+  SplitTextOp,
   UpdateBlockOp,
   UpdateInlineNodeOp,
 } from './internals/operations'

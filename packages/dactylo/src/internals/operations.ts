@@ -16,7 +16,7 @@
  * | Small        | Prefer minimal fields for memory and efficiency      |
  */
 
-import type { BBM, CBM, HBM, NBM, PBM, QBM, TNM } from './augmentation'
+import type { BBM, CBM, HBM, NBM, PBM, QBM } from './augmentation'
 import type {
   Block,
   BlockId,
@@ -25,7 +25,7 @@ import type {
   NumberedListItemBlock,
 } from './blocks'
 import type { Marks } from './marks'
-import type { InlineNode, NodeId, TextNode } from './nodes'
+import type { InlineNode, InlineNodeWithEditableText, NodeId } from './nodes'
 import type { PosKey } from './position'
 import type { Selection } from './selection'
 
@@ -337,7 +337,8 @@ export interface SetMarksOp {
 }
 
 /**
- * Carves `[from, to)` out of a {@link TextNode} so that run is its own {@link TextNode}.
+ * Carves `[from, to)` out of an {@link InlineNodeWithEditableText} so that
+ * run is its own node of the same kind.
  *
  * Marks are copied onto every piece.
  * Metadata on `middle` is the isolated run's bag; prefix and suffix keep the original.
@@ -346,15 +347,15 @@ export interface SetMarksOp {
  *  - `from === 0`: `middle` keeps `nodeId`
  *  - otherwise: `middle` is a new node
  *
- * Only a proper sub-range. Whole-node metadata goes through {@link SetTextNodeMetadataOp}.
+ * Only a proper sub-range. Whole-node metadata goes through {@link UpdateInlineNodeOp}.
  */
-export interface SplitTextNodeOp {
-  readonly __type: 'split_text_node'
+export interface SplitTextOp {
+  readonly __type: 'split_text'
 
-  /** Block containing the {@link TextNode} to split. */
+  /** Block containing the {@link InlineNodeWithEditableText} to split. */
   readonly blockId: BlockId
 
-  /** {@link TextNode} to carve. */
+  /** {@link InlineNodeWithEditableText} to carve. */
   readonly nodeId: NodeId
 
   /** Start offset (inclusive) of the isolated run. */
@@ -363,25 +364,17 @@ export interface SplitTextNodeOp {
   /** End offset (exclusive) of the isolated run. */
   readonly to: number
 
-  /**
-   * Isolated {@link TextNode}. Same marks as the original.
-   * When `from === 0`, `middle.id === nodeId`.
-   */
-  readonly middle: TextNode
-
-  /** Suffix after `to`, or `null` when `to` is the {@link TextNode} end. */
-  readonly after: TextNode | null
+  /** Splitted {@link InlineNodeWithEditableText}. */
+  readonly middle: InlineNodeWithEditableText
 
   /**
-   * Original {@link TextNode} before the cut.
-   * Marks are stored even though isolate does not change them —
-   * undo and logs should not assume that.
+   * Suffix after `to`, or `null` when `to` is the
+   * {@link InlineNodeWithEditableText} end.
    */
-  readonly snapshot: {
-    readonly text: string
-    readonly marks: Marks
-    readonly metadata: TNM
-  }
+  readonly after: InlineNodeWithEditableText | null
+
+  /** Original {@link InlineNodeWithEditableText} before the cut. */
+  readonly snapshot: InlineNodeWithEditableText
 }
 
 /** Updates editor selection without mutating document content, */
@@ -410,5 +403,5 @@ export type Operation =
   | UpdateInlineNodeOp
   | RemoveInlineNodeOp
   | SetMarksOp
-  | SplitTextNodeOp
+  | SplitTextOp
   | SetSelectionOp

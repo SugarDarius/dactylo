@@ -356,7 +356,7 @@ export class OperationsEngine {
 
     const ids: NodeId[] = []
     for (const op of intent.ops) {
-      if (op.__type === 'split_text_node') {
+      if (op.__type === 'split_text') {
         ids.push(op.middle.id)
       } else if (op.__type === 'update_inline_node') {
         ids.push(op.patch.id)

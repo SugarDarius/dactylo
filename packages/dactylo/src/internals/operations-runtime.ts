@@ -31,7 +31,6 @@ import {
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isMentionNode,
-  isTextNode,
   joinInlineContentAtMergeSeam,
 } from './nodes'
 import type { InlineNode, InlineNodeWithEditableText, NodeId } from './nodes'
@@ -49,7 +48,7 @@ import type {
   SetMarksOp,
   SetSelectionOp,
   SplitBlockOp,
-  SplitTextNodeOp,
+  SplitTextOp,
   UpdateBlockOp,
   UpdateInlineNodeOp,
 } from './operations'
@@ -456,22 +455,22 @@ function isProperSubRange(textLen: number, from: number, to: number): boolean {
   return from !== to && !(from === 0 && to === textLen)
 }
 
-/** Validates a {@link SplitTextNodeOp} operation. */
-export function validateSplitTextNodeOp(
+/** Validates a {@link SplitTextOp} operation. */
+export function validateSplitTextOp(
   context: EditorContext,
-  op: SplitTextNodeOp,
+  op: SplitTextOp,
 ): void | never {
   const block = requireBlockWithInlineContent(context.state, op.blockId, op)
-  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
-  if (!found || !isTextNode(found.node)) {
-    validationError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
-  }
+  const { node } = requireInlineNodeWithEditableText(block, op.nodeId, op)
 
-  const { node } = found
   assertRangeInText(op.from, op.to, node.text.length, op)
 
   if (!isProperSubRange(node.text.length, op.from, op.to)) {
-    validationError('split_text_node requires a proper sub-range', op)
+    validationError('split_text requires a proper sub-range', op)
+  }
+
+  if (op.middle.__type !== node.__type) {
+    validationError('middle must keep the original node kind', op)
   }
 
   if (op.middle.text !== node.text.slice(op.from, op.to)) {
@@ -496,6 +495,10 @@ export function validateSplitTextNodeOp(
 
   if (!op.after || op.after.text !== afterText) {
     validationError('after.text does not match suffix', op)
+  }
+
+  if (op.after.__type !== node.__type) {
+    validationError('after must keep the original node kind', op)
   }
 }
 
@@ -611,8 +614,8 @@ export function validateOp(context: EditorContext, op: Operation): void {
       validateSetMarksOp(context, op)
       break
     }
-    case 'split_text_node': {
-      validateSplitTextNodeOp(context, op)
+    case 'split_text': {
+      validateSplitTextOp(context, op)
       break
     }
 
@@ -1026,18 +1029,25 @@ export function applySetMarksOp(
   return updateBlockWithInlineContent(context, op.blockId, content)
 }
 
-/** Applies a {@link SplitTextNodeOp} operation to {@link EditorContext}. */
-export function applySplitTextNodeOp(
+/** Applies a {@link SplitTextOp} operation to {@link EditorContext}. */
+export function applySplitTextOp(
   context: EditorContext,
-  op: SplitTextNodeOp,
+  op: SplitTextOp,
 ): EditorContext {
   const block = getBlockWithInlineContent(context.state, op.blockId)
   const found = findNodeInBlockWithInlineContent(block, op.nodeId)
-  if (!found || !isTextNode(found.node)) {
-    applyError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  if (!found) {
+    applyError(`Node ${op.nodeId} not found in block ${block.id}`, op)
   }
 
   const { node, index } = found
+  if (!isInlineNodeWithEditableText(node)) {
+    applyError(
+      '`split_text` target must be an inline node with editable text',
+      op,
+    )
+  }
+
   const content = [...block.content]
 
   if (op.from === 0) {
@@ -1135,8 +1145,8 @@ export function applyOp(context: EditorContext, op: Operation): EditorContext {
     case 'set_marks': {
       return applySetMarksOp(context, op)
     }
-    case 'split_text_node': {
-      return applySplitTextNodeOp(context, op)
+    case 'split_text': {
+      return applySplitTextOp(context, op)
     }
     case 'set_selection': {
       return withSelection(context, op.next)
@@ -1358,9 +1368,9 @@ export function invertOp(context: EditorContext, op: Operation): Operation {
         to: op.to,
       }
     }
-    case 'split_text_node': {
+    case 'split_text': {
       const pre = getBlockWithInlineContent(context.state, op.blockId)
-      const post = applySplitTextNodeOp(context, op)
+      const post = applySplitTextOp(context, op)
 
       return {
         __type: 'update_block',
