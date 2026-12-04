@@ -24,18 +24,3 @@ export interface InlineThread {
    */
   readonly data: ITD
 }
-
-/** Creates a {@link InlineThread}. */
-export function createInlineThread(opts: {
-  id: string
-  resolved: boolean
-  pending: boolean
-  data: ITD
-}): InlineThread {
-  return {
-    id: opts.id,
-    resolved: opts.resolved,
-    pending: opts.pending,
-    data: opts.data,
-  }
-}
