@@ -1,6 +1,5 @@
 import { findNodeInBlockWithInlineContent } from './blocks'
 import type { BlockWithInlineContent } from './blocks'
-import type { TextPlainData } from './clipboard'
 import { warn } from './console'
 import {
   compareTextCursors,
@@ -46,6 +45,7 @@ import {
   isSelectionActive,
 } from './selection'
 import type { RangeSelection, Selection, TextCursor } from './selection'
+import type { TextPlainData } from './transferred-data'
 
 /** Situation with no selection. */
 export interface PastePlainTextOpsNoSelectionSituation {

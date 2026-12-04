@@ -248,8 +248,8 @@ export const DOM_SPACE_UNICODE_CODEPOINT = '\u00A0' as const
 /** DOM pain zero width space character. */
 export const DOM_ZERO_WIDTH_SPACE_UNICODE_CODEPOINT = '\u200B' as const
 
-/** Clipboard data type name. */
-export const CLIPBOARD_DATA_TYPE_NAME = 'application/x-dactylo-data' as const
+/** Dactylo transferred data type name. */
+export const TRANSFERRED_DATA_TYPE_NAME = 'application/x-dactylo-data' as const
 
 /** URL scheme prefix pattern. */
 export const URL_SCHEME_PREFIX_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/u

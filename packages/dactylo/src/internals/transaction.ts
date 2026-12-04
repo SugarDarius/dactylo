@@ -13,7 +13,6 @@ import type {
   TNM,
 } from './augmentation'
 import type { BlockId } from './blocks'
-import { readTransferredData } from './clipboard'
 import { error, logOnceIf, warn, warnIf, warnOnceIf } from './console'
 import {
   DEFAULT_MAX_TRANSACTION_BATCH_MAX_DEPTH,
@@ -26,6 +25,7 @@ import {
   createEditorContext,
   findInlineBufferPointerAtCursor,
   readInlineBufferQueryAtPointer,
+  setContextForInsertTextWithReplaceLength,
   withSelection,
 } from './editor-context'
 import type { EditorContext } from './editor-context'
@@ -55,6 +55,7 @@ import type {
 import { OperationsEngine } from './operations-engine'
 import type { OperationsEngineOptions } from './operations-engine'
 import type { RangeSelection, Selection } from './selection'
+import { readTransferredData } from './transferred-data'
 import type { Awaitable, Relax } from './types'
 import { isJsonObject, isPromise } from './utils'
 
@@ -530,6 +531,38 @@ export function isExplicitInsertTextTarget(
     input.offset !== undefined &&
     input.text !== undefined
   )
+}
+
+/**
+ * Computes the UTF-16 length of same-text-node target range to replace with a cursor selection
+ * as an insert text operation.
+ *
+ * It exists when:
+ *  - The user is typing with the OS inline picker (accent picker, …)
+ *  - The user accepted auto-correction from the browser/OS.
+ *  - `collapsed === false` from `getTargetRanges()`
+ *
+ * In theses cases, the event uses `getTargetRanges()` to covers the character(s) to replace.
+ *
+ * Returns `null` when this is a caret insert (normal typing).
+ */
+export function getInsertTargetRangeLength(event: InputEvent): number | null {
+  if (typeof event.getTargetRanges !== 'function') {
+    return null
+  }
+
+  const [range] = event.getTargetRanges()
+  if (
+    !range ||
+    range.collapsed ||
+    range.startContainer !== range.endContainer ||
+    range.startContainer.nodeType !== Node.TEXT_NODE
+  ) {
+    return null
+  }
+
+  const length = range.endOffset - range.startOffset
+  return length > 0 ? length : null
 }
 
 /** Event emitted when {@link DocumentStatus} is set to `ready`. */
@@ -2005,8 +2038,7 @@ export class TransactionPipeline {
         return false
       }
 
-      /** Using `mod+v` or paste command to paste content from clipboard. */
-      case 'insertReplacementText':
+      /** Using `mod+v` keyboard shortcut or paste command to paste content from clipboard. */
       case 'insertFromPaste': {
         /** In any case we prevent native browser behavior as we want full control over paste. */
         prevent()
@@ -2017,10 +2049,9 @@ export class TransactionPipeline {
          * when a mention or command trigger buffer is active.
          */
         if (
-          inputType === 'insertFromPaste' &&
-          (this.#mentionBuffer.isBuffering ||
-            this.#commandTriggerBuffer.isBuffering ||
-            this.#emojisTriggerBuffer.isBuffering)
+          this.#mentionBuffer.isBuffering ||
+          this.#commandTriggerBuffer.isBuffering ||
+          this.#emojisTriggerBuffer.isBuffering
         ) {
           return false
         }
@@ -2157,19 +2188,35 @@ export class TransactionPipeline {
         return true
       }
 
-      /** Inserting text. */
+      /**
+       * Inserting plain typed text. The macOS accent picker and Chrome autocorrect
+       * land here too: they replace the last character, they do not paste.
+       *
+       * `insertReplacementText` is the same insert as `insertText`.
+       * The string is `event.data` (or `dataTransfer`), a non-collapsed `getTargetRanges()` covers what to replace.
+       */
+      case 'insertReplacementText':
       case 'insertText': {
         /** In any case we prevent native browser behavior as we want full control over text input. */
         prevent()
 
-        const { data } = event
+        let text: string | null = null
+        if (inputType === 'insertReplacementText') {
+          const transferredData = readTransferredData(event.dataTransfer)
+          if (transferredData && transferredData.__type === 'text/plain') {
+            // oxlint-disable-next-line prefer-destructuring
+            text = transferredData.text
+          }
+        } else {
+          text = event.data
+        }
 
         /**
          * If the last flushed composition text is not null, we check if the current data is a duplicate.
          * If it is, we return `true` to avoid committing the same text again.
          */
         if (this.#imeCompositionManager.lastFlushedText !== null) {
-          const duplicate = data === this.#imeCompositionManager.lastFlushedText
+          const duplicate = text === this.#imeCompositionManager.lastFlushedText
           this.#imeCompositionManager.setLastFlushedText(null)
 
           if (duplicate) {
@@ -2181,10 +2228,14 @@ export class TransactionPipeline {
          * We only process text input if we have a non-empty data.
          * Allowing surrogate pairs and ZWJ sequences (aka. emoji pickers).
          */
-        if (data && data.length > 0) {
-          const text = data
-          const intent = this.#operationsEngine.buildInsertTextOps(
+        if (text && text.length > 0) {
+          const insertReplaceLength = getInsertTargetRangeLength(event)
+          const context = setContextForInsertTextWithReplaceLength(
             this.#context,
+            insertReplaceLength,
+          )
+          const intent = this.#operationsEngine.buildInsertTextOps(
+            context,
             text,
           )
 

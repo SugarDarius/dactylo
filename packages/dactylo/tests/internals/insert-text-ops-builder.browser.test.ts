@@ -1,11 +1,14 @@
+// @vitest-environment happy-dom
 import { describe, expect, test } from 'vitest'
 
+import { setContextForInsertTextWithReplaceLength } from '../../src/internals/editor-context'
 import {
   isInlineNodeWithEditableText,
   isLinkNode,
   isTextNode,
 } from '../../src/internals/nodes'
 import type { TextNode } from '../../src/internals/nodes'
+import { createRange } from '../../src/internals/selection'
 import {
   assertUndoRedo,
   blockTexts,
@@ -15,9 +18,11 @@ import {
   makePipeline,
   nthInlineBlock,
   pastePlainText,
+  replacingLast,
   requireCursor,
   selectOffsetsInCurrentNode,
   selectRange,
+  sendInput,
   setCursor,
   snapshot,
   startOfBlock,
@@ -553,5 +558,100 @@ describe('TransactionPipeline insertText', () => {
     expect(
       nodes.some((node) => isTextNode(node) && node.text.includes('x')),
     ).toBe(true)
+  })
+
+  test('OS inline picker (accent picker, autocorrect) replaces the last character via insertText target range', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'e')
+
+    expect(
+      sendInput(pipeline, 'insertText', 'é', false, replacingLast(1)),
+    ).toBe(true)
+
+    expect(blockTexts(pipeline.context)).toEqual(['é'])
+    expect(requireCursor(pipeline.context).offset).toBe(1)
+  })
+
+  test('`insertReplacementText` replaces the last character from dataTransfer', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'cafe')
+
+    const dataTransfer = {
+      getData: (type: string) => (type === 'text/plain' ? 'é' : ''),
+      types: ['text/plain'],
+    } as unknown as DataTransfer
+
+    const handled = pipeline.digestInputEvent({
+      data: null,
+      dataTransfer,
+      getTargetRanges: replacingLast(1),
+      inputType: 'insertReplacementText',
+      isComposing: false,
+      preventDefault: () => {
+        /* InputEvent stub */
+      },
+      stopPropagation: () => {
+        /* InputEvent stub */
+      },
+    } as InputEvent)
+
+    expect(handled).toBe(true)
+    expect(blockTexts(pipeline.context)).toEqual(['café'])
+    expect(requireCursor(pipeline.context).offset).toBe(4)
+  })
+
+  test('collapsed insertText still appends when there is no target range', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'e')
+    typeText(pipeline, 'é')
+
+    expect(blockTexts(pipeline.context)).toEqual(['eé'])
+  })
+})
+
+describe('set context for insert text with replace length', () => {
+  test('selects the last N units before a collapsed caret', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'e')
+
+    const cursor = requireCursor(pipeline.context)
+    const next = setContextForInsertTextWithReplaceLength(pipeline.context, 1)
+
+    expect(next.selection).toEqual(
+      createRange({ ...cursor, offset: 0 }, cursor),
+    )
+    expect(pipeline.context.selection).toEqual({
+      __type: 'cursor',
+      anchor: cursor,
+    })
+  })
+
+  test('leaves a user range selection unchanged', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello')
+    selectOffsetsInCurrentNode(pipeline, 1, 4)
+
+    const { selection } = pipeline.context
+    const next = setContextForInsertTextWithReplaceLength(pipeline.context, 1)
+
+    expect(next).toBe(pipeline.context)
+    expect(next.selection).toEqual(selection)
+  })
+
+  test('is a no-op when length is null or does not fit before the caret', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+
+    expect(
+      setContextForInsertTextWithReplaceLength(pipeline.context, null),
+    ).toBe(pipeline.context)
+    expect(setContextForInsertTextWithReplaceLength(pipeline.context, 1)).toBe(
+      pipeline.context,
+    )
   })
 })

@@ -22,7 +22,6 @@ import {
   touchBlock,
 } from './blocks'
 import type { BlockId, BlockType } from './blocks'
-import type { TextPlainData } from './clipboard'
 import { logOnceIf, warn, warnIf } from './console'
 import { DeleteContentForwardOpsBuilder } from './delete-content-forward-ops-builder'
 import { DeleteContentOpsBuilder } from './delete-content-ops-builder'
@@ -105,6 +104,7 @@ import {
 } from './selection'
 import type { Selection } from './selection'
 import { SoftBreakOpsBuilder } from './soft-break-ops-builder'
+import type { TextPlainData } from './transferred-data'
 import { assertNever } from './utils'
 
 /** Warns about a mutate operation being a no-op. */
@@ -678,12 +678,14 @@ export class OperationsEngine {
     return { label: 'confirm-emojis-trigger-inline-buffer', ops }
   }
 
-  /** Builds operations to insert a text (char or emoji). */
+  /** Builds operations to insert a text (char, replacement or emoji). */
   buildInsertTextOps(
     context: EditorContext,
     text: string,
   ): BuilderOpsIntent | null {
-    return this.#insertTextOpsBuilder.build(context, { text })
+    return this.#insertTextOpsBuilder.build(context, {
+      text,
+    })
   }
 
   /**

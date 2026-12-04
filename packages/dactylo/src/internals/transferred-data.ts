@@ -1,32 +1,32 @@
-import { CLIPBOARD_DATA_TYPE_NAME } from './constants'
+import { TRANSFERRED_DATA_TYPE_NAME } from './constants'
 import type { Relax } from './types'
 
-/** Data type for plain text from the clipboard. */
+/** Data type for plain text from transferred data. */
 export interface TextPlainData {
   readonly __type: 'text/plain'
 
-  /** The plain text from the clipboard. */
+  /** The plain text from transferred data. */
   readonly text: string
 }
 
-/** Data type for HTML content from the clipboard. */
+/** Data type for HTML content from transferred data. */
 export interface TextHtmlData {
   readonly __type: 'text/html'
 
-  /** The HTML content from the clipboard. */
+  /** The HTML content from transferred data. */
   readonly content: string
 }
 
-/** Data type for Dactylo data from the clipboard. */
+/** Data type for Dactylo data from transferred data. */
 export interface DactyloData {
   readonly __type: 'dactylo'
 
-  /** The data from the clipboard. */
+  /** The data extracted from transferred data. */
   // @todo: handle structured dactylo data
   readonly data: Record<string, unknown>
 }
 
-/** Discriminated union of all possible clipboard data types handled by {@link Dactylo}. */
+/** Discriminated union of all possible transferred data types handled by {@link Dactylo}. */
 export type TransferredData = Relax<TextPlainData | TextHtmlData | DactyloData>
 
 /**
@@ -55,11 +55,11 @@ export function readTransferredData(
     }
   }
 
-  if (types.includes(CLIPBOARD_DATA_TYPE_NAME)) {
+  if (types.includes(TRANSFERRED_DATA_TYPE_NAME)) {
     return {
       __type: 'dactylo',
       // @todo: handle structured dactylo data
-      data: JSON.parse(dataTransfer.getData(CLIPBOARD_DATA_TYPE_NAME)),
+      data: JSON.parse(dataTransfer.getData(TRANSFERRED_DATA_TYPE_NAME)),
     }
   }
 

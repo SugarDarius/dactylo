@@ -19,6 +19,7 @@ import type { MarkKey } from './marks'
 import { isInlineNodeWithEditableText, isTextNode } from './nodes'
 import type { InlineNode } from './nodes'
 import {
+  createRange,
   isCursorSelection,
   isRangeSelection,
   isSelectionActive,
@@ -297,4 +298,38 @@ export function readInlineBufferQueryAtPointer(
   }
 
   return found.node.text.slice(openerEnd, anchor.offset)
+}
+
+/**
+ * Returns a copy of the context whose selection covers the run to replace
+ * before a collapsed caret.
+ *
+ * The OS accent picker and autocorrect leave the model caret after the
+ * typed character. This selects that character so insert-text ops replace it.
+ * A user range selection is left unchanged.
+ */
+export function setContextForInsertTextWithReplaceLength(
+  context: EditorContext,
+  /**
+   * The UTF-16 length of the text to replace at a collapsed caret
+   * as an insert text operation.
+   *
+   * When the model already has a range (user selection), we don't take it into account.
+   * We only use the length of the text to replace at a collapsed caret.
+   */
+  replaceLength: number | null,
+): EditorContext {
+  if (replaceLength === null || !isCursorSelection(context.selection)) {
+    return context
+  }
+
+  const at = context.selection.anchor
+  if (at.offset < replaceLength) {
+    return context
+  }
+
+  return withSelection(
+    context,
+    createRange({ ...at, offset: at.offset - replaceLength }, at),
+  )
 }

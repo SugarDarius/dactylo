@@ -323,10 +323,12 @@ function inputEvent(
   data?: string,
   dataTransfer: DataTransfer | null = null,
   isComposing = false,
+  getTargetRanges?: () => AbstractRange[],
 ): InputEvent {
   return {
     data: data ?? null,
     dataTransfer,
+    getTargetRanges: getTargetRanges ?? (() => []),
     inputType,
     isComposing,
     preventDefault: () => {
@@ -338,15 +340,30 @@ function inputEvent(
   } as InputEvent
 }
 
+/** Same-text-node target range of `length` UTF-16 units (accent picker). */
+export function replacingLast(length: number): () => AbstractRange[] {
+  const text = { nodeType: Node.TEXT_NODE } as Node
+  return () => [
+    {
+      collapsed: false,
+      endContainer: text,
+      endOffset: length,
+      startContainer: text,
+      startOffset: 0,
+    } as AbstractRange,
+  ]
+}
+
 /** Sends a raw `beforeinput` intent through the pipeline. */
 export function sendInput(
   pipeline: TransactionPipeline,
   inputType: string,
   data?: string,
   isComposing = false,
+  getTargetRanges?: () => AbstractRange[],
 ): boolean {
   return pipeline.digestInputEvent(
-    inputEvent(inputType, data, null, isComposing),
+    inputEvent(inputType, data, null, isComposing, getTargetRanges),
   )
 }
 
