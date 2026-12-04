@@ -105,12 +105,14 @@ export interface ComposerRootProps
    *              type: 'text',
    *              updatedAt: null,
    *            },
+   *            …
    *          ],
    *          createdAt: "2026-12-04T09:53:58.353Z",
    *          metadata: {},
    *          type: 'paragraph',
    *          updatedAt: null,
    *        },
+   *        …
    *      ],
    *    }
    *  }}
