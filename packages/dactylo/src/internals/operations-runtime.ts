@@ -48,10 +48,10 @@ import type {
   RemoveInlineNodeOp,
   SetMarksOp,
   SetSelectionOp,
-  SetTextNodeMetadataOp,
   SplitBlockOp,
   SplitTextNodeOp,
   UpdateBlockOp,
+  UpdateInlineNodeOp,
 } from './operations'
 import { isPosKey } from './position'
 import { sanitizeText } from './sanitize-text'
@@ -499,15 +499,40 @@ export function validateSplitTextNodeOp(
   }
 }
 
-/** Validates a {@link SetTextNodeMetadataOp} operation. */
-export function validateSetTextNodeMetadataOp(
+/** Validates a {@link UpdateInlineNodeOp} operation. */
+export function validateUpdateInlineNodeMetadataOp(
   context: EditorContext,
-  op: SetTextNodeMetadataOp,
+  op: UpdateInlineNodeOp,
 ): void | never {
+  if (op.patch.id !== op.snapshot.id) {
+    validationError(
+      `Patch inline node ID ${op.patch.id} does not match snapshot inline node ID ${op.snapshot.id}`,
+      op,
+    )
+  }
+
+  if (op.patch.__type !== op.snapshot.__type) {
+    validationError(
+      `Cannot change inline node type from ${op.snapshot.__type} to ${op.patch.__type} while updating`,
+      op,
+    )
+  }
+
+  if (op.patch.createdAt !== op.snapshot.createdAt) {
+    validationError(
+      `Cannot change inline node identity fields of ${op.patch.id} while updating`,
+      op,
+    )
+  }
+
   const block = requireBlockWithInlineContent(context.state, op.blockId, op)
-  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
-  if (!found || !isTextNode(found.node)) {
-    validationError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  const found = findNodeInBlockWithInlineContent(block, op.patch.id)
+
+  if (!found) {
+    validationError(
+      `Inline node ${op.patch.id} not found in block ${block.id}`,
+      op,
+    )
   }
 }
 
@@ -574,6 +599,10 @@ export function validateOp(context: EditorContext, op: Operation): void {
       validateInsertInlineNodeOp(context, op)
       break
     }
+    case 'update_inline_node': {
+      validateUpdateInlineNodeMetadataOp(context, op)
+      break
+    }
     case 'remove_inline_node': {
       validateRemoveInlineNodeOp(context, op)
       break
@@ -586,10 +615,7 @@ export function validateOp(context: EditorContext, op: Operation): void {
       validateSplitTextNodeOp(context, op)
       break
     }
-    case 'set_text_metadata': {
-      validateSetTextNodeMetadataOp(context, op)
-      break
-    }
+
     case 'set_selection': {
       validateSetSelectionOp(context, op)
       break
@@ -1042,21 +1068,21 @@ export function applySplitTextNodeOp(
   return updateBlockWithInlineContent(context, op.blockId, content)
 }
 
-/** Applies a {@link SetTextNodeMetadataOp} operation to {@link EditorContext}. */
-export function applySetTextNodeMetadataOp(
+/** Applies a {@link UpdateInlineNodeOp} operation to {@link EditorContext}. */
+export function applyUpdateInlineNodeOp(
   context: EditorContext,
-  op: SetTextNodeMetadataOp,
+  op: UpdateInlineNodeOp,
 ): EditorContext {
   const block = getBlockWithInlineContent(context.state, op.blockId)
-  const found = findNodeInBlockWithInlineContent(block, op.nodeId)
-  if (!found || !isTextNode(found.node)) {
-    applyError(`Text node ${op.nodeId} not found in block ${block.id}`, op)
+  const found = findNodeInBlockWithInlineContent(block, op.patch.id)
+
+  if (!found) {
+    applyError(`Inline node ${op.patch.id} not found in block ${block.id}`, op)
   }
 
   const content = [...block.content]
   content[found.index] = {
-    ...found.node,
-    metadata: op.nextMetadata,
+    ...op.patch,
     updatedAt: new Date(),
   }
 
@@ -1100,6 +1126,9 @@ export function applyOp(context: EditorContext, op: Operation): EditorContext {
     case 'insert_inline_node': {
       return applyInsertInlineNodeOp(context, op)
     }
+    case 'update_inline_node': {
+      return applyUpdateInlineNodeOp(context, op)
+    }
     case 'remove_inline_node': {
       return applyRemoveInlineNodeOp(context, op)
     }
@@ -1108,9 +1137,6 @@ export function applyOp(context: EditorContext, op: Operation): EditorContext {
     }
     case 'split_text_node': {
       return applySplitTextNodeOp(context, op)
-    }
-    case 'set_text_metadata': {
-      return applySetTextNodeMetadataOp(context, op)
     }
     case 'set_selection': {
       return withSelection(context, op.next)
@@ -1296,6 +1322,14 @@ export function invertOp(context: EditorContext, op: Operation): Operation {
         snapshot: op.node,
       }
     }
+    case 'update_inline_node': {
+      return {
+        __type: 'update_inline_node',
+        blockId: op.blockId,
+        patch: op.snapshot,
+        snapshot: op.patch,
+      }
+    }
     case 'remove_inline_node': {
       const block = getBlockWithInlineContent(context.state, op.blockId)
       const found = findNodeInBlockWithInlineContent(block, op.nodeId)
@@ -1332,15 +1366,6 @@ export function invertOp(context: EditorContext, op: Operation): Operation {
         __type: 'update_block',
         patch: pre,
         snapshot: getBlockWithInlineContent(post.state, op.blockId),
-      }
-    }
-    case 'set_text_metadata': {
-      return {
-        __type: 'set_text_metadata',
-        blockId: op.blockId,
-        nextMetadata: op.prevMetadata,
-        nodeId: op.nodeId,
-        prevMetadata: op.nextMetadata,
       }
     }
     case 'set_selection': {

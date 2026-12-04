@@ -148,10 +148,10 @@ export type {
   RemoveInlineNodeOp,
   SetMarksOp,
   SetSelectionOp,
-  SetTextNodeMetadataOp,
   SplitBlockOp,
   SplitTextNodeOp,
   UpdateBlockOp,
+  UpdateInlineNodeOp,
 } from './internals/operations'
 export type {
   InsertBlockSpec,

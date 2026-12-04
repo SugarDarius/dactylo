@@ -115,8 +115,9 @@ export function resolveIsolatedMetadata(
 }
 
 /**
- * Ops to isolate `[from, to)` on one text node.
- * Partial range → split. Whole node with a changed bag → set_text_metadata.
+ * Ops to isolate `[from, to)` on one text node:
+ *  - Partial range → split text.
+ *  - Whole node with a changed bag → update inline node.
  */
 export function isolateSpan(
   block: BlockWithInlineContent,
@@ -141,11 +142,14 @@ export function isolateSpan(
       nodeId: node.id,
       ops: [
         {
-          __type: 'set_text_metadata',
+          __type: 'update_inline_node',
           blockId: block.id,
-          nextMetadata,
-          nodeId: node.id,
-          prevMetadata: node.metadata,
+          patch: {
+            ...node,
+            metadata: nextMetadata,
+            updatedAt: new Date(),
+          },
+          snapshot: node,
         },
       ],
       to: node.text.length,

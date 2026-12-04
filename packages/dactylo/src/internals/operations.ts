@@ -285,6 +285,20 @@ export interface InsertInlineNodeOp {
   readonly node: InlineNode
 }
 
+/** Replaces an existing inline node with a same-identity patched copy. */
+export interface UpdateInlineNodeOp {
+  readonly __type: 'update_inline_node'
+
+  /** Block containing the target inline node. */
+  readonly blockId: BlockId
+
+  /** Patched inline node. */
+  readonly patch: InlineNode
+
+  /** Snapshot before patch for undo. */
+  readonly snapshot: InlineNode
+}
+
 /** Removes an inline node at a content index. */
 export interface RemoveInlineNodeOp {
   readonly __type: 'remove_inline_node'
@@ -370,28 +384,6 @@ export interface SplitTextNodeOp {
   }
 }
 
-/**
- * Replaces metadata on a whole {@link TextNode}.
- *
- * Same job as {@link SetMarksOp}, but for the metadata bag.
- * Isolate uses this when the range already covers the entire node.
- */
-export interface SetTextNodeMetadataOp {
-  readonly __type: 'set_text_metadata'
-
-  /** Block containing the text node. */
-  readonly blockId: BlockId
-
-  /** Text node whose metadata is updated. */
-  readonly nodeId: NodeId
-
-  /** Metadata before the change (for undo). */
-  readonly prevMetadata: TNM
-
-  /** Metadata after the change. */
-  readonly nextMetadata: TNM
-}
-
 /** Updates editor selection without mutating document content, */
 export interface SetSelectionOp {
   readonly __type: 'set_selection'
@@ -415,8 +407,8 @@ export type Operation =
   | InsertTextOp
   | DeleteTextOp
   | InsertInlineNodeOp
+  | UpdateInlineNodeOp
   | RemoveInlineNodeOp
   | SetMarksOp
   | SplitTextNodeOp
-  | SetTextNodeMetadataOp
   | SetSelectionOp
