@@ -259,6 +259,37 @@ describe('AddThreadOpsBuilder', () => {
     expect(suffix.threads).toEqual([])
   })
 
+  test('a leading slice splits and stamps only the head', () => {
+    const hello = createTextNode({ text: 'hello world' })
+    const { block, context } = contextWithContent([hello])
+
+    const intent = builder.build(context, {
+      blockId: block.id,
+      from: 0,
+      nodeId: hello.id,
+      thread: THREAD,
+      to: 5,
+    })
+    if (!intent) {
+      throw new Error('Expected ops for a leading slice')
+    }
+
+    const applied = applyOps(context, intent.ops)
+    const { content } = getBlockWithInlineContent(applied.state, block.id)
+    expect(content).toHaveLength(2)
+
+    const [head, tail] = content
+    if (!head || !tail || !isTextNode(head) || !isTextNode(tail)) {
+      throw new Error('Expected a two-way text split')
+    }
+
+    expect(head.id).toBe(hello.id)
+    expect(head.text).toBe('hello')
+    expect(tail.text).toBe(' world')
+    expect(head.threads).toEqual([STAMPED])
+    expect(tail.threads).toEqual([])
+  })
+
   test('a range over text, a mention, and more text stamps the mention too', () => {
     const hello = createTextNode({ text: 'hello' })
     const jane = mention('jane')
