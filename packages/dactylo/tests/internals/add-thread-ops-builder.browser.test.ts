@@ -508,6 +508,48 @@ describe('TransactionPipeline addThread', () => {
     expect(after.threads).toEqual([STAMPED])
   })
 
+  test('keeps the selection for an explicit mention target', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+
+    const blockId = pipeline.insertBlock(
+      {
+        spec: {
+          content: [
+            {
+              entity: { data: { name: 'jane' }, id: 'jane' },
+              type: 'mention',
+            },
+          ],
+          type: 'paragraph',
+        },
+      },
+      'user',
+    )
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [jane] = nthInlineBlock(pipeline.context, 1).content
+    if (!jane || !isMentionNode(jane)) {
+      throw new Error('Expected a mention')
+    }
+
+    const before = pipeline.context.selection
+    pipeline.addThread(
+      {
+        blockId,
+        from: 0,
+        nodeId: jane.id,
+        thread: THREAD,
+        to: 0,
+      },
+      'user',
+    )
+
+    expect(pipeline.context.selection).toEqual(before)
+  })
+
   test('returns the link middle id for a partial link slice', () => {
     const pipeline = makePipeline({ markdown: false })
     focus(pipeline)
