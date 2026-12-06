@@ -1055,6 +1055,7 @@ export function applySplitTextOp(
       ...node,
       metadata: op.middle.metadata,
       text: op.middle.text,
+      threads: op.middle.threads,
       updatedAt: new Date(),
     }
 
