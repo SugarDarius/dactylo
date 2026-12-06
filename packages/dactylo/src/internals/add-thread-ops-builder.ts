@@ -137,6 +137,11 @@ export const explicitTargetRules: AddThreadOpsRule[] = [
         return null
       }
 
+      /** Zero-length nodes (mentions) cannot be range-selected: keep the selection. */
+      if (stamped.to <= 0) {
+        return stamped.ops
+      }
+
       return withTrailingSelectionOp(
         stamped.ops,
         createRange(
