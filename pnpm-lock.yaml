@@ -202,8 +202,8 @@ catalogs:
       specifier: ^0.3.25
       version: 0.3.25
     syncpack:
-      specifier: ^15.3.5
-      version: 15.3.5
+      specifier: ^15.4.0
+      version: 15.4.0
     tsdown:
       specifier: ^0.23.1
       version: 0.23.8
@@ -257,7 +257,7 @@ importers:
         version: 0.3.25
       syncpack:
         specifier: 'catalog:'
-        version: 15.3.5
+        version: 15.4.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.8(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.0.2)
@@ -313,8 +313,8 @@ importers:
         specifier: ^0.4.0
         version: 0.4.0(react@19.3.1)(typescript@7.0.2)
       lucide-react:
-        specifier: ^1.87.0
-        version: 1.87.0(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^1.88.0
+        version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
       next:
         specifier: ^16.5.0
         version: 16.5.0(@babel/core@7.29.7)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -331,8 +331,8 @@ importers:
         specifier: ^5.4.0
         version: 5.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       shadcn:
-        specifier: ^4.24.0
-        version: 4.24.0
+        specifier: ^4.24.1
+        version: 4.24.1
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
@@ -1515,8 +1515,8 @@ packages:
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
 
-  '@shadcn/registry@0.3.0':
-    resolution: {integrity: sha512-FijhshH+UK7XyKzxNxooJfpBFKfug9XO59z5oiyqu7b7MnguP7XJ0nVSR3uIC8LMjyMowANTUGuEcqpa424eEA==}
+  '@shadcn/registry@0.3.1':
+    resolution: {integrity: sha512-qxnhhXyx96qmxOmfyTThT26Cpk9HbHZPwpwKDPKG5NFVXXyTKmr07xNT42UYl2oRQa6eLNIo0978zyjAAY36rw==}
     engines: {node: '>=20.18.1'}
 
   '@sindresorhus/merge-streams@4.0.0':
@@ -2502,8 +2502,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.87.0:
-    resolution: {integrity: sha512-SknCZh7z3kMrElgPqccejETuS8GQwm69UoISu9XyeyXZIXdVUmrBukvbfAsy81JwrrojoiyZmnYRo/uzABIpFw==}
+  lucide-react@1.88.0:
+    resolution: {integrity: sha512-kXYtoW6WrOopqyMdqOogyUb1LgTQp2RkXtvq3OyQz2owX895fkxaVwQO/eS63ToBCqrUa/BXyd4XM47dzLVs5Q==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -2887,8 +2887,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  shadcn@4.24.0:
-    resolution: {integrity: sha512-NzN1jNzE3pWtUm4OouCihBIldmzNWKLmueObGXg19MNS5c/UoN9jlTFb7mP2D2OgtBrWrP87XDViaydqSjXMRA==}
+  shadcn@4.24.1:
+    resolution: {integrity: sha512-5IRU24q2tnvgbdSq8ETiubSkOUci+HmcnRSWrOa1e1pXeiFdSbYbHNMF6/6/lgJeX6EK5matRuWUSv2LwqIFcA==}
     engines: {node: '>=20.18.1'}
     hasBin: true
 
@@ -2991,48 +2991,48 @@ packages:
       babel-plugin-macros:
         optional: true
 
-  syncpack-darwin-arm64@15.3.5:
-    resolution: {integrity: sha512-DPF1covP/GBQqbTTCp9j6dfSlFAY7jeMkKY7OcAmPZpV4jVZ3Xw8RQ8NvXwcpTvps1knhjhHJSVz6kJ0UTZxfA==}
+  syncpack-darwin-arm64@15.4.0:
+    resolution: {integrity: sha512-44uMEaTDVF9VEzaKRUfg1XAbjqdJu75t6HuEQSCAbQOMhKTOt1RAL7ivFZriRtE0sVWhI8V2i9U/+WOMj3uv1A==}
     cpu: [arm64]
     os: [darwin]
 
-  syncpack-darwin-x64@15.3.5:
-    resolution: {integrity: sha512-E+maPN0f/LY53TYiWqHhc+66Ak2nI8o2+sl/GhgAZ/s2twnbnXWWt7Jl8jcRgEdtaES5YNmiYbQxDKGCXelaUg==}
+  syncpack-darwin-x64@15.4.0:
+    resolution: {integrity: sha512-XAZHbKWEZEJMwD/UEeN9+TOOz/79Ctwp2mZ277a2ZhZazPj18zHrPttMEFLexBx4g9IKvmbHogZ3YAAEFCYzzQ==}
     cpu: [x64]
     os: [darwin]
 
-  syncpack-linux-arm64-musl@15.3.5:
-    resolution: {integrity: sha512-9pWxQHM3+Ox1WK8qOvMIh8BQvUtBporblYVKYYCLtupPRixC8f6qWz/ik2knFxbEhy+pzOzQ6FSv2zRBOcQN1Q==}
+  syncpack-linux-arm64-musl@15.4.0:
+    resolution: {integrity: sha512-vvCMxXp8nDdjQgeH1amQ9PgR4Hr6AiOnIPdcbVPiKqJcdlqHNJBBYow0LTO4jKFoCIQivPgICWvKzK+QBT/Bcw==}
     cpu: [arm64]
     os: [linux]
 
-  syncpack-linux-arm64@15.3.5:
-    resolution: {integrity: sha512-gYvZDWqf+2vecoHsRjMeXnkb7NAHN73Hboe4tGeFZ/5TZYjuF8Y9bnJN9/kGMhESjIsd9hk9YvvujpJqxAKmjw==}
+  syncpack-linux-arm64@15.4.0:
+    resolution: {integrity: sha512-Trb1PhdlRWQgiQ0WBzh470u51eM0Ru4K5dwtd3GQmuZmSFrKkoaVhBuN+MVn98Wml8hUWdafkraoaRJBB1pTlA==}
     cpu: [arm64]
     os: [linux]
 
-  syncpack-linux-x64-musl@15.3.5:
-    resolution: {integrity: sha512-UoBluRFF+NJBoL2v4ZmYE+OtWqZ3OpQcxe7UcKW7ay6ukivKffl3vlxrsbZ7Je9OOf2fGzwlRw7C+YQh3DeYjQ==}
+  syncpack-linux-x64-musl@15.4.0:
+    resolution: {integrity: sha512-a7GT7af4E1RYsqhrHx1q+9rwfCZSzgadICfXIeShnCZnzx31ONKrkTWd0l5FGxmV8jZuBAjbPcKhm7oh6N03jw==}
     cpu: [x64]
     os: [linux]
 
-  syncpack-linux-x64@15.3.5:
-    resolution: {integrity: sha512-Jp4kvrC4s6Ed1pWcl88ao4EWOHHjfeBXdzIwUwt0r46Nfc+tm5E9AoQSoMQU4AmupfxqzBhOr9LFMIOdnOyhBA==}
+  syncpack-linux-x64@15.4.0:
+    resolution: {integrity: sha512-fNeGE5CEhEB3vW5JxjyEPH/t+7yfUWpplDXd3XSq1jGBqBw0VuScMtlCulBZ+Yj+3JtXn9vvMKbHOKo2S88l8A==}
     cpu: [x64]
     os: [linux]
 
-  syncpack-windows-arm64@15.3.5:
-    resolution: {integrity: sha512-DlKhisbvCIqF5SU9BHYN6t0/d9HJD1FxlETN5q0xwuiwofW5OEISQUcnIPTvjQZ5GIw9zLPDIVDKr4ayAKrz9A==}
+  syncpack-windows-arm64@15.4.0:
+    resolution: {integrity: sha512-arUdxZegEr1x2IPuNEHuikXSzpQen4wmqKovNHADhvykKYn5exvRiW83KATtq5zPrc/vjmTps+uiNBHHnWO2MA==}
     cpu: [arm64]
     os: [win32]
 
-  syncpack-windows-x64@15.3.5:
-    resolution: {integrity: sha512-QZwLi25Gw43a3Lr1Vz2cw668m5FJ6ypF0wls8eVLTO5enpe+FLu/u58TsPLl3PLyCD1agTFez3u+ivsY26FFlQ==}
+  syncpack-windows-x64@15.4.0:
+    resolution: {integrity: sha512-Svud7FQzy+3dm9Q/pGaioNZIqgFbpwLSbEvknRd9MNEM8UvImVhuhE7JbzcZfEf/J+I7y4RBJhR0UlG3em7OZQ==}
     cpu: [x64]
     os: [win32]
 
-  syncpack@15.3.5:
-    resolution: {integrity: sha512-QddHSxdzsryXGn+gy6uDatqlt7T0Hf+tvEayPFfj4bjm/LDt/r0vLibZYD5ooAGOaBMz1KvqwUmBVqqXdxwIFQ==}
+  syncpack@15.4.0:
+    resolution: {integrity: sha512-mEQMA4zyLe0Lkc/SgYx1XhtEaNt5Oi0ywGJZ9/5j4aGNJn7jlQWmMGhMEtpGNLezHaT5Rgz8UnYNit8G7NkXzw==}
     engines: {node: '>=14.17.0'}
     hasBin: true
 
@@ -4269,7 +4269,7 @@ snapshots:
 
   '@sec-ant/readable-stream@0.4.1': {}
 
-  '@shadcn/registry@0.3.0':
+  '@shadcn/registry@0.3.1':
     dependencies:
       '@babel/core': 7.29.7
       '@babel/parser': 7.29.11
@@ -5041,7 +5041,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.87.0(@types/react@19.3.3)(react@19.3.1):
+  lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -5445,7 +5445,7 @@ snapshots:
 
   semver@7.8.6: {}
 
-  shadcn@4.24.0:
+  shadcn@4.24.1:
     dependencies:
       '@babel/core': 7.29.7
       '@babel/parser': 7.29.11
@@ -5453,7 +5453,7 @@ snapshots:
       '@babel/preset-typescript': 7.29.7(@babel/core@7.29.7)
       '@dotenvx/dotenvx': 1.75.1
       '@modelcontextprotocol/server': 2.4.0
-      '@shadcn/registry': 0.3.0
+      '@shadcn/registry': 0.3.1
       '@types/validate-npm-package-name': 4.0.2
       browserslist: 4.29.4
       cn: 0.2.6
@@ -5587,40 +5587,40 @@ snapshots:
     optionalDependencies:
       '@babel/core': 7.29.7
 
-  syncpack-darwin-arm64@15.3.5:
+  syncpack-darwin-arm64@15.4.0:
     optional: true
 
-  syncpack-darwin-x64@15.3.5:
+  syncpack-darwin-x64@15.4.0:
     optional: true
 
-  syncpack-linux-arm64-musl@15.3.5:
+  syncpack-linux-arm64-musl@15.4.0:
     optional: true
 
-  syncpack-linux-arm64@15.3.5:
+  syncpack-linux-arm64@15.4.0:
     optional: true
 
-  syncpack-linux-x64-musl@15.3.5:
+  syncpack-linux-x64-musl@15.4.0:
     optional: true
 
-  syncpack-linux-x64@15.3.5:
+  syncpack-linux-x64@15.4.0:
     optional: true
 
-  syncpack-windows-arm64@15.3.5:
+  syncpack-windows-arm64@15.4.0:
     optional: true
 
-  syncpack-windows-x64@15.3.5:
+  syncpack-windows-x64@15.4.0:
     optional: true
 
-  syncpack@15.3.5:
+  syncpack@15.4.0:
     optionalDependencies:
-      syncpack-darwin-arm64: 15.3.5
-      syncpack-darwin-x64: 15.3.5
-      syncpack-linux-arm64: 15.3.5
-      syncpack-linux-arm64-musl: 15.3.5
-      syncpack-linux-x64: 15.3.5
-      syncpack-linux-x64-musl: 15.3.5
-      syncpack-windows-arm64: 15.3.5
-      syncpack-windows-x64: 15.3.5
+      syncpack-darwin-arm64: 15.4.0
+      syncpack-darwin-x64: 15.4.0
+      syncpack-linux-arm64: 15.4.0
+      syncpack-linux-arm64-musl: 15.4.0
+      syncpack-linux-x64: 15.4.0
+      syncpack-linux-x64-musl: 15.4.0
+      syncpack-windows-arm64: 15.4.0
+      syncpack-windows-x64: 15.4.0
 
   systeminformation@5.33.16: {}
 
