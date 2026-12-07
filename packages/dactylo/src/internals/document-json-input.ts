@@ -21,6 +21,7 @@ import type {
   ToContentJson,
   ToJsonInput,
   ToMarksJsonInput,
+  ToThreadsJsonInput,
 } from './document-json-schema'
 import { DactyloError } from './errors'
 import { createInlineThread } from './inline-threads'
@@ -45,13 +46,17 @@ import type { JsonObject } from './types'
 import { assertNever, isJsonObject, isJsonValue, isPlainObject } from './utils'
 
 /** JSON input schema for {@link TextNode}. */
-export type TextNodeJsonInput = ToMarksJsonInput<ToJsonInput<TextNode>>
+export type TextNodeJsonInput = ToThreadsJsonInput<
+  ToMarksJsonInput<ToJsonInput<TextNode>>
+>
 
 /** JSON input schema for {@link LinkNode}. */
-export type LinkNodeJsonInput = ToMarksJsonInput<ToJsonInput<LinkNode>>
+export type LinkNodeJsonInput = ToThreadsJsonInput<
+  ToMarksJsonInput<ToJsonInput<LinkNode>>
+>
 
 /** JSON input schema for {@link MentionNode}. */
-export type MentionNodeJsonInput = ToJsonInput<MentionNode>
+export type MentionNodeJsonInput = ToThreadsJsonInput<ToJsonInput<MentionNode>>
 
 /** JSON input schema for {@link LineBreakNode}. */
 export type LineBreakNodeJsonInput = ToJsonInput<LineBreakNode>

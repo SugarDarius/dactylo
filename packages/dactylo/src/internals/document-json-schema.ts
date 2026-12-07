@@ -1,5 +1,6 @@
+import type { ITD } from './augmentation'
 import type { Marks } from './marks'
-import type { DateToString } from './types'
+import type { DateToString, WithUnlessArray } from './types'
 
 // --- Base Model Properties ─────────────────────-------------------
 
@@ -15,12 +16,7 @@ import type { DateToString } from './types'
 export type OwnedModelProperties = 'id' | 'posKey' | 'parentId'
 
 /** Properties seeded by developers as input to Dactylo. */
-export type InputSeededModelProperties =
-  | 'createdAt'
-  | 'updatedAt'
-  | 'metadata'
-  | 'marks'
-  | 'threads'
+export type InputSeededModelProperties = 'createdAt' | 'updatedAt' | 'metadata'
 
 /**
  * Renames the `__type` property to `type` in the JSON input schema.
@@ -59,6 +55,22 @@ export type ToJsonInput<T> = T extends unknown
 export type ToMarksJsonInput<T> = T extends unknown
   ? 'marks' extends keyof T
     ? Omit<T, 'marks'> & { readonly marks?: Partial<Marks> }
+    : T
+  : never
+
+/**
+ * Makes `threads` property optional in the JSON input schema.
+ * And ensures that `data` is seeded in the input if it's defined in the augmented type {@link ITD}.
+ */
+export type ToThreadsJsonInput<T> = T extends unknown
+  ? 'threads' extends keyof T
+    ? Omit<T, 'threads'> &
+        WithUnlessArray<
+          'threads',
+          { readonly id: string; resolved?: boolean },
+          'data',
+          ITD
+        >
     : T
   : never
 

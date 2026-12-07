@@ -2995,7 +2995,7 @@ export class TransactionPipeline {
       thread: {
         id: string
         resolved?: boolean
-        data: ITD
+        data?: ITD
       }
 
       pushToHistory?: boolean

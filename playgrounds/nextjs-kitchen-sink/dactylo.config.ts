@@ -13,6 +13,10 @@ declare global {
       fullName: string
       role: string
     }
+
+    InlineThreadData: {
+      awaiting: boolean
+    }
   }
 }
 

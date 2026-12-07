@@ -13,13 +13,14 @@ import type {
   PatchBlockSpec,
   PatchMetadataPolicy,
   PBM,
+  TextNodeJsonInput,
   TNM,
 } from '../../src/index'
 import { isParagraphBlock } from '../../src/internals/blocks'
 import type { BlockId, ParagraphBlock } from '../../src/internals/blocks'
 import { createTextNode, isTextNode } from '../../src/internals/nodes'
 import type { TextNode } from '../../src/internals/nodes'
-import type { WithUnless } from '../../src/internals/types'
+import type { WithUnless, WithUnlessArray } from '../../src/internals/types'
 
 describe('metadata aliases', () => {
   test('default block and node metadata is the open Metadata bag', () => {
@@ -233,5 +234,55 @@ describe('WithUnless', () => {
     expectTypeOf({
       initialContent: { blocks: [] },
     }).toExtend<DactyloOptions>()
+  })
+})
+
+describe('WithUnlessArray', () => {
+  test('keeps the outer key optional when metadata accepts {}', () => {
+    type Opts = WithUnlessArray<
+      'threads',
+      { readonly id: string; readonly resolved?: boolean },
+      'data',
+      { awaiting?: boolean }
+    >
+
+    expectTypeOf({}).toExtend<Opts>()
+    expectTypeOf({
+      threads: [{ id: 't1' }],
+    }).toExtend<Opts>()
+    expectTypeOf({
+      threads: [{ data: { awaiting: true }, id: 't1' }],
+    }).toExtend<Opts>()
+  })
+
+  test('keeps the outer key optional but requires extra key on items when metadata has required fields', () => {
+    type Opts = WithUnlessArray<
+      'threads',
+      { readonly id: string; readonly resolved?: boolean },
+      'data',
+      { awaiting: boolean }
+    >
+
+    expectTypeOf({}).toExtend<Opts>()
+    expectTypeOf({
+      threads: [{ data: { awaiting: true }, id: 't1' }],
+    }).toExtend<Opts>()
+    expectTypeOf({
+      threads: [{ id: 't1' }],
+    }).not.toExtend<Opts>()
+  })
+
+  test('TextNodeJsonInput keeps threads optional and array-shaped for the default bag', () => {
+    expectTypeOf<{ text: string; type: 'text' }>().toExtend<TextNodeJsonInput>()
+    expectTypeOf<{
+      text: string
+      threads: { id: string }[]
+      type: 'text'
+    }>().toExtend<TextNodeJsonInput>()
+    expectTypeOf<{
+      text: string
+      threads: { id: string }
+      type: 'text'
+    }>().not.toExtend<TextNodeJsonInput>()
   })
 })

@@ -1831,6 +1831,14 @@ export function Editor({
                   {
                     text: 'Type ',
                     type: 'text',
+                    threads: [
+                      {
+                        id: 'thread-1',
+                        data: {
+                          awaiting: false,
+                        },
+                      },
+                    ],
                   },
                   {
                     marks: { code: true },

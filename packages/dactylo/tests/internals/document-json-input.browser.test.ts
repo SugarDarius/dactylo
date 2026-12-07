@@ -199,6 +199,67 @@ describe('createInlineNodeFromJsonInput', () => {
     expect(node.createdAt.toISOString()).toBe(CREATED_AT)
   })
 
+  test('mints commentable nodes with threads from JSON', () => {
+    const thread = { data: { pending: true }, id: 'thread-1' }
+    const stamped = {
+      data: { pending: true },
+      id: 'thread-1',
+      resolved: false,
+    }
+
+    const text = createInlineNodeFromJsonInput(
+      { ...textJson(), threads: [thread] },
+      JSON_OPTS,
+    )
+    const link = createInlineNodeFromJsonInput(
+      {
+        ...nodeBase(),
+        marks: marks(),
+        text: 'click',
+        threads: [thread],
+        type: 'link',
+        url: { href: 'https://example.com', title: '' },
+      },
+      JSON_OPTS,
+    )
+    const mention = createInlineNodeFromJsonInput(
+      {
+        ...nodeBase(),
+        entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+        threads: [thread],
+        type: 'mention',
+      },
+      JSON_OPTS,
+    )
+
+    expect(isTextNode(text)).toBe(true)
+    expect(isLinkNode(link)).toBe(true)
+    expect(isMentionNode(mention)).toBe(true)
+    if (!isTextNode(text) || !isLinkNode(link) || !isMentionNode(mention)) {
+      return
+    }
+
+    expect(text.threads).toEqual([stamped])
+    expect(link.threads).toEqual([stamped])
+    expect(mention.threads).toEqual([stamped])
+  })
+
+  test('defaults omitted thread data to an empty object', () => {
+    const node = createInlineNodeFromJsonInput(
+      { ...textJson(), threads: [{ id: 'thread-1' }] },
+      JSON_OPTS,
+    )
+
+    expect(isTextNode(node)).toBe(true)
+    if (!isTextNode(node)) {
+      return
+    }
+
+    expect(node.threads).toEqual([
+      { data: {}, id: 'thread-1', resolved: false },
+    ])
+  })
+
   test('fills omitted metadata from initialMetadata and merges partial marks', () => {
     const node = createInlineNodeFromJsonInput(
       { marks: { code: true }, text: 'Hello', type: 'text' },

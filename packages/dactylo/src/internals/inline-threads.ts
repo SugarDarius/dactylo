@@ -27,12 +27,12 @@ export interface InlineThread {
 export function createInlineThread(opts: {
   id: string
   resolved?: boolean
-  data: ITD
+  data?: ITD
 }): InlineThread {
   return {
     id: opts.id,
     resolved: opts.resolved ?? false,
-    data: opts.data,
+    data: opts.data ?? ({} as ITD),
   }
 }
 

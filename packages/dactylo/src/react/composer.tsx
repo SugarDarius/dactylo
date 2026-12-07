@@ -12,6 +12,7 @@ import type {
   CBM,
   DBM,
   HBM,
+  ITD,
   MNED,
   MNM,
   NBM,
@@ -1323,6 +1324,11 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  * const { insertText, isolateText, read } = useInlineNodes()
  *
  * // commands
+ * addThread({ blockId, nodeId, from: 0, to: 5, thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } })
+ * addThread({ thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } })
+ * addThread({ blockId, nodeId, from: 0, to: 5, thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ * addThread({ at: selection, thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ *
  * insertText({ text: 'Hello' })
  * insertText({ text: '🎉', at: selection })
  * insertText({ blockId, nodeId, offset: 0, text: 'Hello' })
@@ -1339,6 +1345,30 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  */
 export function useInlineNodes() {
   const { editor } = useComposer()
+
+  const addThread = useStableCallback(
+    (
+      opts: (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            from: number
+            to: number
+          }
+        | {
+            at?: RangeSelection | null
+          }
+      ) & {
+        thread: {
+          id: string
+          resolved?: boolean
+          data?: ITD
+        }
+        pushToHistory?: boolean
+      },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.addThread(opts, source),
+  )
 
   const insertText = useStableCallback(
     (
@@ -1379,7 +1409,7 @@ export function useInlineNodes() {
     editor.nodes.tools.read(opts),
   )
 
-  return { insertText, isolateText, read } as const
+  return { addThread, insertText, isolateText, read } as const
 }
 /**
  * Returns whether a mention is currently being buffered.

@@ -74,7 +74,7 @@ export type AddThreadInput = Relax<
   readonly thread: {
     readonly id: string
     readonly resolved?: boolean
-    readonly data: ITD
+    readonly data?: ITD
   }
 
   /**
@@ -99,7 +99,7 @@ export function isExplicitTargetInput(input: AddThreadInput): input is {
   thread: {
     id: string
     resolved?: boolean
-    data: ITD
+    data?: ITD
   }
   pushToHistory?: boolean
 } {

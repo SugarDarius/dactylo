@@ -1374,7 +1374,7 @@ export interface DactyloInlineNodesCommands {
       thread: {
         id: string
         resolved?: boolean
-        data: ITD
+        data?: ITD
       }
 
       /**
@@ -3070,7 +3070,7 @@ export class Dactylo {
             thread: {
               id: string
               resolved?: boolean
-              data: ITD
+              data?: ITD
             }
 
             /**

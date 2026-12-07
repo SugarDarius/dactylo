@@ -61,6 +61,24 @@ export type WithUnless<K extends string, Inner, ExtraKey extends string, M> =
       >
     : Readonly<Required<Record<K, Inner & Readonly<Record<ExtraKey, M>>>>>
 
+/** Returns an array type with the keys of `K` and `ExtraKey` merged, unless `M` is empty. */
+export type WithUnlessArray<
+  K extends string,
+  Inner,
+  ExtraKey extends string,
+  M,
+> = Readonly<
+  Partial<
+    Record<
+      K,
+      readonly (Inner &
+        (Record<string, never> extends M
+          ? Readonly<Partial<Record<ExtraKey, M>>>
+          : Readonly<Record<ExtraKey, M>>))[]
+    >
+  >
+>
+
 /** Makes a tuple optional when `{}` is assignable to `V`. */
 export type OptionalTuple<T extends unknown[]> = { [K in keyof T]?: T[K] }
 
