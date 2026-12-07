@@ -195,29 +195,58 @@ export const NODE_SELECTED_COVERAGE_TOPOLOGY_DATA_NAME =
 export const EDITABLE_NODE_EMPTY_DATA_NAME =
   'data-dactylo-editable-node-empty' as const
 
-/** {@link InlineNodeWithEditableText} marks data attributes names. */
+// --- {@link InlineNodeWithEditableText} marks data attributes names --
+
+/** Whether the editable inline node has a bold mark. */
 export const EDITABLE_NODE_BOLD_MARK_DATA_NAME =
   'data-dactylo-bold-mark' as const
+/** Whether the editable inline node has an italic mark. */
 export const EDITABLE_NODE_ITALIC_MARK_DATA_NAME =
   'data-dactylo-italic-mark' as const
+/** Whether the editable inline node has a strikethrough mark. */
 export const EDITABLE_NODE_STRIKETHROUGH_MARK_DATA_NAME =
   'data-dactylo-strikethrough-mark' as const
+/** Whether the editable inline node has an underline mark. */
 export const EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME =
   'data-dactylo-underline-mark' as const
+/** Whether the editable inline node has a code mark. */
 export const EDITABLE_NODE_CODE_MARK_DATA_NAME =
   'data-dactylo-code-mark' as const
+/** Whether the editable inline node has a subscript mark. */
 export const EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME =
   'data-dactylo-subscript-mark' as const
+/** Whether the editable inline node has a superscript mark. */
 export const EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME =
   'data-dactylo-superscript-mark' as const
 
-/** {@link CommentableInlineNode} comment data attributes names. */
-export const EDITABLE_NODE_COMMENTED_DATA_NAME =
+// --- {@link CommentableInlineNode} comment data attributes names --
+
+/** Whether the commentable inline node is commented. */
+export const COMMENTABLE_NODE_COMMENTED_DATA_NAME =
   'data-dactylo-commented' as const
-export const EDITABLE_NODE_COMMENT_UNRESOLVED_DATA_NAME =
+/** Whether the commentable inline node owns unresolved threads. */
+export const COMMENTABLE_NODE_UNRESOLVED_DATA_NAME =
   'data-dactylo-comment-unresolved' as const
-export const EDITABLE_NODE_COMMENT_THREAD_ID_DATA_NAME =
-  'data-dactylo-comment-thread-id' as const
+/**
+ * The deep level of the commentable inline node in the comment tree:
+ *  - `1` for one unresolved thread
+ *  - `2` for two unresolved threads
+ *  - etc…
+ */
+export const COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME =
+  'data-dactylo-comment-level' as const
+/** The IDs of the threads that overlap with the commentable inline node. */
+export const COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME =
+  'data-dactylo-comment-overlap-thread-ids' as const
+/**
+ * The current thread ID of the commentable inline node based on the comment level
+ * as a LIFO (Last In First Out) stack:
+ *  - Level 1: the thread ID is set to the first ID in the stack
+ *  - Level 2: the thread ID is set to the second ID in the stack
+ *  - etc…
+ */
+export const COMMENTABLE_NODE_THREAD_ID_DATA_NAME =
+  'data-dactylo-thread-id' as const
 
 /** Text node attribute name. */
 export const TEXT_NODE_ATTR_NAME = 'dactylo-text-node' as const

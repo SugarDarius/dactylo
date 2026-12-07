@@ -79,6 +79,7 @@ import {
   useEmojisTriggerPointer,
   useFocus,
   useInlineNodeSelectionCoverageTopology,
+  useInlineThreadsAttributes,
   useMentionBufferedText,
   useMentionPointer,
 } from './composer'
@@ -510,6 +511,7 @@ export const ComposerMentionNode = memo(
     ({ node, children, ...props }, forwardedRef) => {
       const { mentions } = useEditorConfig()
       const sct = useInlineNodeSelectionCoverageTopology(node.id)
+      const { attributes } = useInlineThreadsAttributes(node.threads)
 
       return (
         <span
@@ -523,6 +525,7 @@ export const ComposerMentionNode = memo(
             [NODE_ID_DATA_NAME]: node.id,
             [NODE_SELECTED_COVERAGE_TOPOLOGY_DATA_NAME]: sct ?? undefined,
             [NODE_SELECTED_DATA_NAME]: sct ? 'true' : undefined,
+            ...attributes,
           }}
           aria-roledescription='mention-node'
         >

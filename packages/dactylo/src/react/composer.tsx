@@ -28,6 +28,11 @@ import type {
   NumberedListItemBlock,
 } from '../internals/blocks'
 import {
+  COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME,
+  COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME,
+  COMMENTABLE_NODE_COMMENTED_DATA_NAME,
+  COMMENTABLE_NODE_THREAD_ID_DATA_NAME,
+  COMMENTABLE_NODE_UNRESOLVED_DATA_NAME,
   EDITABLE_NODE_BOLD_MARK_DATA_NAME,
   EDITABLE_NODE_CODE_MARK_DATA_NAME,
   EDITABLE_NODE_EMPTY_DATA_NAME,
@@ -42,6 +47,7 @@ import type { InlineNodeJsonInput } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
+import type { InlineThread } from '../internals/inline-threads'
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
 import type { InlineNodeWithEditableText, NodeId } from '../internals/nodes'
@@ -2032,6 +2038,43 @@ export function useEditableBlock(block: BlockWithInlineContent) {
 }
 
 /**
+ * Wires attributes for {@link CommentableInlineNode}.
+ * Works only for inline nodes {@link TextNode}, {@link LinkNode}, and {@link MentionNode}.
+ *
+ * @private
+ */
+export function useInlineThreadsAttributes(threads: readonly InlineThread[]) {
+  const attributes = useMemo(() => {
+    const unresolved = threads.filter((thread) => !thread.resolved)
+    if (unresolved.length <= 0) {
+      return {}
+    }
+
+    const level = threads.length
+    const ids = unresolved.map((thread) => thread.id).join(',')
+
+    const id = ids[level - 1]
+    if (!id) {
+      return {}
+    }
+
+    return {
+      [COMMENTABLE_NODE_COMMENTED_DATA_NAME]: 'true',
+      [COMMENTABLE_NODE_UNRESOLVED_DATA_NAME]: 'true',
+      [COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME]: level.toString(),
+      ...(ids.length > 0
+        ? { [COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME]: ids }
+        : {}),
+      [COMMENTABLE_NODE_THREAD_ID_DATA_NAME]: id,
+    }
+  }, [threads])
+
+  return {
+    attributes,
+  } as const
+}
+
+/**
  * Wires an inline node's with editable text surface to {@link Dactylo}.
  * Works only for inline nodes  {@link TextNode}, and {@link LinkNode}.
  *
@@ -2040,6 +2083,9 @@ export function useEditableBlock(block: BlockWithInlineContent) {
 export function useEditableNode(node: InlineNodeWithEditableText) {
   const sct = useInlineNodeSelectionCoverageTopology(node.id)
   const text = useMemo(() => paintTextForDOM(node.text), [node.text])
+  const { attributes: threadsAttributes } = useInlineThreadsAttributes(
+    node.threads,
+  )
 
   const attributes = useMemo(
     () => ({
@@ -2071,7 +2117,7 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
   )
 
   return {
-    attributes,
+    attributes: { ...attributes, ...threadsAttributes },
     sct,
     text,
   } as const
