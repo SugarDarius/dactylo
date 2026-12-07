@@ -14,7 +14,7 @@ import {
   NODE_ID_DATA_NAME,
   TEXT_NODE_ATTR_NAME,
 } from './constants'
-import type { NodeId } from './nodes'
+import type { NodeId } from './inline-nodes'
 import type { TextCursor } from './selection'
 
 /** A browser selection selection point. */

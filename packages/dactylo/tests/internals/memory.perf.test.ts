@@ -13,11 +13,11 @@ import type { BlockId, ParagraphBlock } from '../../src/internals/blocks'
 import { createDocumentState, putBlocks } from '../../src/internals/document'
 import type { DocumentState } from '../../src/internals/document'
 import type { HistoryEntry } from '../../src/internals/history'
-import type { InlineNode, NodeId } from '../../src/internals/nodes'
+import type { InlineNode, NodeId } from '../../src/internals/inline-nodes'
 import {
   createTextNode,
   isInlineNodeWithEditableText,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
 import { makeInitialPosition } from '../../src/internals/position'
 import { jsonBytes, utf16Bytes } from '../utils/perf'
 

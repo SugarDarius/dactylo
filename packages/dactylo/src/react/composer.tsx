@@ -48,9 +48,12 @@ import { paintTextForDOM } from '../internals/dom'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import type { InlineDiscussion } from '../internals/inline-discussions'
+import type {
+  InlineNodeWithEditableText,
+  NodeId,
+} from '../internals/inline-nodes'
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
-import type { InlineNodeWithEditableText, NodeId } from '../internals/nodes'
 import type {
   InsertOrMoveBlockPosition,
   MutateBlockSpec,

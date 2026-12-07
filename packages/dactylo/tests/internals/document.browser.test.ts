@@ -18,7 +18,7 @@ import {
   createTextNode,
   generateNodeId,
   isTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
 import { after, makeInitialPosition } from '../../src/internals/position'
 
 function firstParagraph(state: DocumentState): ParagraphBlock {

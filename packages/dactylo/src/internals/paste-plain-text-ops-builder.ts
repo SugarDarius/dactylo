@@ -8,15 +8,15 @@ import {
 } from './document'
 import type { EditorContext } from './editor-context'
 import { areDiscussionsEqual } from './inline-discussions'
-import { isMarksEqual } from './marks'
 import {
   createTextNode,
   getInlineNodeTextLength,
   isInlineNodeWithEditableText,
   isLinkNode,
   isTextNode,
-} from './nodes'
-import type { InlineNodeWithEditableText, NodeId } from './nodes'
+} from './inline-nodes'
+import type { InlineNodeWithEditableText, NodeId } from './inline-nodes'
+import { isMarksEqual } from './marks'
 import type { Operation } from './operations'
 import type {
   BuilderOpsIntent,

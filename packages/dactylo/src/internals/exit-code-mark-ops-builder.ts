@@ -3,14 +3,14 @@ import type { BlockWithInlineContent } from './blocks'
 import { warn } from './console'
 import { getBlockWithInlineContent } from './document'
 import type { EditorContext } from './editor-context'
-import { isMarkEnabled } from './marks'
-import type { Marks } from './marks'
 import {
   createTextNode,
   isInlineNodeWithEditableText,
   isTextNode,
-} from './nodes'
-import type { InlineNode, InlineNodeWithEditableText } from './nodes'
+} from './inline-nodes'
+import type { InlineNode, InlineNodeWithEditableText } from './inline-nodes'
+import { isMarkEnabled } from './marks'
+import type { Marks } from './marks'
 import type { Operation } from './operations'
 import type {
   BuilderOpsIntent,

@@ -18,13 +18,13 @@ import type {
   BlockJsonInput,
   InlineNodeJsonInput,
 } from '../../src/internals/document-json-input'
-import { createBaseMarks } from '../../src/internals/marks'
 import {
   isLineBreakNode,
   isLinkNode,
   isMentionNode,
   isTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import { createBaseMarks } from '../../src/internals/marks'
 import type { OperationsBuilderInitialMetadata } from '../../src/internals/operations-builder'
 import { makeInitialPosition } from '../../src/internals/position'
 

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   isInlineNodeWithEditableText,
   isLinkNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
 import {
   assertNonEmptyInlinesPaintWithoutZwsp,
   assertUndoRedo,

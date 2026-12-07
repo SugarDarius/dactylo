@@ -6,8 +6,8 @@ import {
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isMentionNode,
-} from './nodes'
-import type { InlineNode, NodeId } from './nodes'
+} from './inline-nodes'
+import type { InlineNode, NodeId } from './inline-nodes'
 
 /**
  * {@link Selection} defines how Dactylo tracks cursor position and text selection

@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest'
 
 import { parsePlainTextAutolink } from '../../src/internals/autolink-ops-builder'
-import { isMarkEnabled } from '../../src/internals/marks'
 import {
   isInlineNodeWithEditableText,
   isLinkNode,
   isTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import { isMarkEnabled } from '../../src/internals/marks'
 import {
   assertNonEmptyInlinesPaintWithoutZwsp,
   blockTexts,

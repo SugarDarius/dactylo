@@ -8,8 +8,8 @@ import {
   isInlineContentEmpty,
   isInlineContentTextEmpty,
   isInlineContentWithoutVisibleText,
-} from '../../src/internals/nodes'
-import type { MentionNode } from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import type { MentionNode } from '../../src/internals/inline-nodes'
 
 function mention(): MentionNode {
   return {

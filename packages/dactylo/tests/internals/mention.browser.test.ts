@@ -7,16 +7,16 @@ import {
 } from '../../src/internals/blocks'
 import { createDocumentState, putBlock } from '../../src/internals/document'
 import {
-  extractMention,
-  omitBlockProps,
-  resolveMentionBlockNeighborsRadii,
-} from '../../src/internals/mention'
-import {
   createMentionNode,
   createTextNode,
   generateNodeId,
   isTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import {
+  extractMention,
+  omitBlockProps,
+  resolveMentionBlockNeighborsRadii,
+} from '../../src/internals/mention'
 import { after, makeInitialPosition } from '../../src/internals/position'
 
 function mentionNode(id: string) {

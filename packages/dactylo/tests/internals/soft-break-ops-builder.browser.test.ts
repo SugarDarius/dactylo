@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
+import { isInlineNodeWithEditableText } from '../../src/internals/inline-nodes'
 import { isMarkEnabled } from '../../src/internals/marks'
-import { isInlineNodeWithEditableText } from '../../src/internals/nodes'
 import {
   assertUndoRedo,
   blockTexts,

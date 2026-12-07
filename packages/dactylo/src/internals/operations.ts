@@ -24,8 +24,12 @@ import type {
   HeadingBlock,
   NumberedListItemBlock,
 } from './blocks'
+import type {
+  InlineNode,
+  InlineNodeWithEditableText,
+  NodeId,
+} from './inline-nodes'
 import type { Marks } from './marks'
-import type { InlineNode, InlineNodeWithEditableText, NodeId } from './nodes'
 import type { PosKey } from './position'
 import type { Selection } from './selection'
 

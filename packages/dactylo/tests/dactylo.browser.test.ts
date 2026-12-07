@@ -39,7 +39,6 @@ import {
 import type { DocumentJsonInput } from '../src/internals/document-json-input'
 import { DactyloError } from '../src/internals/errors'
 import type { HistoryEvent } from '../src/internals/history'
-import { isMarkEnabled } from '../src/internals/marks'
 import {
   generateNodeId,
   isDiscussableInlineNode,
@@ -48,7 +47,8 @@ import {
   isLinkNode,
   isMentionNode,
   isTextNode,
-} from '../src/internals/nodes'
+} from '../src/internals/inline-nodes'
+import { isMarkEnabled } from '../src/internals/marks'
 import { createRange } from '../src/internals/selection'
 import type {
   MentionDidCreatedEvent,

@@ -17,7 +17,7 @@ import type {
   MentionNode,
   NodeId,
   TextNode,
-} from '../internals/nodes'
+} from '../internals/inline-nodes'
 
 // --- Anchor Element Store ──────────────────────-------------------
 

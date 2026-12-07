@@ -14,10 +14,10 @@ import {
 } from './document'
 import type { DocumentState } from './document'
 import type { InlineBufferPointer } from './inline-buffer'
+import { isInlineNodeWithEditableText, isTextNode } from './inline-nodes'
+import type { InlineNode } from './inline-nodes'
 import { isMarkEnabled } from './marks'
 import type { MarkKey } from './marks'
-import { isInlineNodeWithEditableText, isTextNode } from './nodes'
-import type { InlineNode } from './nodes'
 import {
   createRange,
   isCursorSelection,

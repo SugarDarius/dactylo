@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import type { BlockId } from '../../src/internals/blocks'
 import { HistoryStack } from '../../src/internals/history'
 import type { HistoryEntry } from '../../src/internals/history'
-import type { NodeId } from '../../src/internals/nodes'
+import type { NodeId } from '../../src/internals/inline-nodes'
 import type {
   InsertTextOp,
   SetSelectionOp,

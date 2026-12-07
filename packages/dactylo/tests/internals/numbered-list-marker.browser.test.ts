@@ -7,8 +7,8 @@ import {
 } from '../../src/internals/blocks'
 import type { Block, BlockId } from '../../src/internals/blocks'
 import type { DocumentState } from '../../src/internals/document'
+import { createTextNode } from '../../src/internals/inline-nodes'
 import { parseNumberedListMarkdownShortcut } from '../../src/internals/markdown-shortcut-ops-builder'
-import { createTextNode } from '../../src/internals/nodes'
 import {
   formatMarkerNumbering,
   getDefaultMarkerNumbering,

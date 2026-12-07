@@ -12,8 +12,8 @@ import type {
   NumberedListItemBlock,
 } from './blocks'
 import { DactyloError } from './errors'
-import { getInlineNodeTextLength, isInlineContentEmpty } from './nodes'
-import type { InlineNode, NodeId } from './nodes'
+import { getInlineNodeTextLength, isInlineContentEmpty } from './inline-nodes'
+import type { InlineNode, NodeId } from './inline-nodes'
 import {
   getDefaultMarkerNumbering,
   markerNumberingAfterNeighbor,

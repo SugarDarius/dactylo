@@ -22,13 +22,13 @@ import { paintTextForDOM } from '../../src/internals/dom'
 import type { EditorContext } from '../../src/internals/editor-context'
 import { DactyloError } from '../../src/internals/errors'
 import { EventSource } from '../../src/internals/event-source'
-import type { Marks } from '../../src/internals/marks'
-import type { InlineNode } from '../../src/internals/nodes'
+import type { InlineNode } from '../../src/internals/inline-nodes'
 import {
   isInlineNodeWithEditableText,
   isLinkNode,
   isTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import type { Marks } from '../../src/internals/marks'
 import {
   createCursor,
   createRange,

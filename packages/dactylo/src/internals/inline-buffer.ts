@@ -1,7 +1,7 @@
 import type { BlockId } from './blocks'
 import { warnOnceIf } from './console'
 import { EventSource } from './event-source'
-import type { NodeId } from './nodes'
+import type { NodeId } from './inline-nodes'
 
 /** Pointer at the inline character that opened the current buffer. */
 export interface InlineBufferPointer {

@@ -8,8 +8,8 @@ import {
 } from '../../src/internals/document'
 import { createEditorContext } from '../../src/internals/editor-context'
 import type { EditorContext } from '../../src/internals/editor-context'
-import { createLinkNode, isLinkNode } from '../../src/internals/nodes'
-import type { LinkNode } from '../../src/internals/nodes'
+import { createLinkNode, isLinkNode } from '../../src/internals/inline-nodes'
+import type { LinkNode } from '../../src/internals/inline-nodes'
 import { buildSplitTextOp } from '../../src/internals/operations-builder'
 import {
   applyOp,

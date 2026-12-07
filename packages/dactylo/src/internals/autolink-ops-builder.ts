@@ -9,8 +9,8 @@ import {
   createLinkNode,
   isInlineNodeWithEditableText,
   isTextNode,
-} from './nodes'
-import type { InlineNodeWithEditableText } from './nodes'
+} from './inline-nodes'
+import type { InlineNodeWithEditableText } from './inline-nodes'
 import type { Operation } from './operations'
 import {
   buildError,

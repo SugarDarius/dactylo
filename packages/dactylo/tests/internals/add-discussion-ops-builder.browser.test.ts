@@ -21,8 +21,8 @@ import {
   isLinkNode,
   isMentionNode,
   isTextNode,
-} from '../../src/internals/nodes'
-import type { InlineNode } from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import type { InlineNode } from '../../src/internals/inline-nodes'
 import { applyOp, validateOp } from '../../src/internals/operations-runtime'
 import { makeInitialPosition } from '../../src/internals/position'
 import { createCursor, createRange } from '../../src/internals/selection'

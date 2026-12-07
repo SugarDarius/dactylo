@@ -9,8 +9,8 @@ import {
   normalizeRange,
 } from './document'
 import type { EditorContext } from './editor-context'
-import { isTextNode } from './nodes'
-import type { NodeId, TextNode } from './nodes'
+import { isTextNode } from './inline-nodes'
+import type { NodeId, TextNode } from './inline-nodes'
 import type { Operation } from './operations'
 import {
   buildSplitTextOp,

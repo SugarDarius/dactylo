@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  isInlineNodeWithEditableText,
+  isLinkNode,
+  isTextNode,
+} from '../../src/internals/inline-nodes'
+import {
   parseMarkdownLinkShortcut,
   parseMarkdownMarkShortcut,
 } from '../../src/internals/markdown-shortcut-ops-builder'
 import { isMarkEnabled } from '../../src/internals/marks'
-import {
-  isInlineNodeWithEditableText,
-  isLinkNode,
-  isTextNode,
-} from '../../src/internals/nodes'
 import {
   assertNonEmptyInlinesPaintWithoutZwsp,
   blockTexts,

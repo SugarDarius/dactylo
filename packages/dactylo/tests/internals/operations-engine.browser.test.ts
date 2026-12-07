@@ -9,7 +9,7 @@ import {
   createTextNode,
   isMentionNode,
   isTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
 import type { InsertBlockOp } from '../../src/internals/operations'
 import type { OperationsBuilderInitialMetadata } from '../../src/internals/operations-builder'
 import { resolvePatchContent } from '../../src/internals/operations-builder'

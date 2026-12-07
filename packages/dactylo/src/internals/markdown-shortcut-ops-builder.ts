@@ -46,16 +46,16 @@ import {
   resolveInsertAfterBlockId,
 } from './document'
 import type { EditorContext } from './editor-context'
-import { isMarksEqual } from './marks'
-import type { MarkKey, Marks } from './marks'
 import {
   createFromInlineWithEditableText,
   createLinkNode,
   createTextNode,
   isInlineNodeWithEditableText,
   isTextNode,
-} from './nodes'
-import type { InlineNodeWithEditableText } from './nodes'
+} from './inline-nodes'
+import type { InlineNodeWithEditableText } from './inline-nodes'
+import { isMarksEqual } from './marks'
+import type { MarkKey, Marks } from './marks'
 import { parseRomanIndex } from './numbered-list-marker'
 import type { Operation } from './operations'
 import {

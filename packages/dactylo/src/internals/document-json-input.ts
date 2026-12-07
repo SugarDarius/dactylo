@@ -25,21 +25,21 @@ import type {
 } from './document-json-schema'
 import { DactyloError } from './errors'
 import { createInlineDiscussion } from './inline-discussions'
-import { createBaseMarks } from './marks'
-import type { Marks } from './marks'
 import {
   createLineBreakNode,
   createLinkNode,
   createMentionNode,
   createTextNode,
-} from './nodes'
+} from './inline-nodes'
 import type {
   InlineNode,
   LineBreakNode,
   LinkNode,
   MentionNode,
   TextNode,
-} from './nodes'
+} from './inline-nodes'
+import { createBaseMarks } from './marks'
+import type { Marks } from './marks'
 import type { OperationsBuilderInitialMetadata } from './operations-builder'
 import type { PosKey } from './position'
 import type { JsonObject } from './types'

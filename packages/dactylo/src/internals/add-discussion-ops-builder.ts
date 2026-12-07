@@ -10,8 +10,8 @@ import {
 } from './document'
 import type { EditorContext } from './editor-context'
 import { createInlineDiscussion, upsertDiscussion } from './inline-discussions'
-import { isDiscussableInlineNode } from './nodes'
-import type { DiscussableInlineNode, NodeId } from './nodes'
+import { isDiscussableInlineNode } from './inline-nodes'
+import type { DiscussableInlineNode, NodeId } from './inline-nodes'
 import type { Operation } from './operations'
 import {
   buildStampDiscussionsSpanOps,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { generateBlockId } from '../../src/internals/blocks'
-import { generateNodeId } from '../../src/internals/nodes'
+import { generateNodeId } from '../../src/internals/inline-nodes'
 import { generateRandomId, URL_ALPHABET } from '../../src/internals/random-id'
 
 const URL_SAFE_PATTERN = /^[A-Za-z0-9_-]+$/u

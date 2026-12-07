@@ -12,8 +12,8 @@ import {
   isLineBreakNode,
   isMentionNode,
   isTextNode,
-} from '../../src/internals/nodes'
-import type { NodeId } from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import type { NodeId } from '../../src/internals/inline-nodes'
 import { createRangeSelectingInlineContentInBlock } from '../../src/internals/selection'
 import { TransactionPipeline } from '../../src/internals/transaction'
 import {

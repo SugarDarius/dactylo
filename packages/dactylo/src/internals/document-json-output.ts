@@ -16,7 +16,7 @@ import type {
   LinkNode,
   MentionNode,
   TextNode,
-} from './nodes'
+} from './inline-nodes'
 import { assertNever, dateToIsoString, dateToIsoStringOrNull } from './utils'
 
 /** JSON output schema for {@link TextNode}. */

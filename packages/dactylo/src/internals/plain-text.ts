@@ -4,9 +4,13 @@ import {
   PLAIN_TEXT_LINES_SPLIT_PATTERN,
   PLAIN_TEXT_LINK_PATTERN,
 } from './constants'
+import {
+  coalesceInlineNodes,
+  createLinkNode,
+  createTextNode,
+} from './inline-nodes'
+import type { InlineNode } from './inline-nodes'
 import type { Marks } from './marks'
-import { coalesceInlineNodes, createLinkNode, createTextNode } from './nodes'
-import type { InlineNode } from './nodes'
 import type { Relax } from './types'
 import { normalizeUrl } from './utils'
 

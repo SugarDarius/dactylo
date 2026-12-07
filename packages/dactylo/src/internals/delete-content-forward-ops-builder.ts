@@ -20,8 +20,8 @@ import {
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isMentionNode,
-} from './nodes'
-import type { InlineNodeWithEditableText } from './nodes'
+} from './inline-nodes'
+import type { InlineNodeWithEditableText } from './inline-nodes'
 import type { DeleteTextOp, Operation } from './operations'
 import {
   buildCollapseEmptyBlockOps,

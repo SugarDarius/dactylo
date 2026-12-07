@@ -187,11 +187,6 @@ export type { HistoryEvent, HistoryStackOptions } from './internals/history'
 export type { IMECompositionEvent } from './internals/ime-composition-manager'
 export type { InlineBufferPointer } from './internals/inline-buffer'
 export type { InlineDiscussion } from './internals/inline-discussions'
-export type { MarkKey, Marks } from './internals/marks'
-export type {
-  ExtractMentionQuery,
-  MentionWithContext,
-} from './internals/mention'
 export type {
   DiscussableInlineNode,
   InlineNode,
@@ -200,14 +195,19 @@ export type {
   MentionNode,
   NodeId,
   TextNode,
-} from './internals/nodes'
+} from './internals/inline-nodes'
 export {
   isDiscussableInlineNode,
   isLineBreakNode,
   isLinkNode,
   isMentionNode,
   isTextNode,
-} from './internals/nodes'
+} from './internals/inline-nodes'
+export type { MarkKey, Marks } from './internals/marks'
+export type {
+  ExtractMentionQuery,
+  MentionWithContext,
+} from './internals/mention'
 export type {
   DeleteBlockOp,
   DeleteTextOp,

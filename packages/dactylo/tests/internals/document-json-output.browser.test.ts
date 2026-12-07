@@ -18,13 +18,13 @@ import {
   serializeDocumentToJson,
   serializeInlineNodeToJson,
 } from '../../src/internals/document-json-output'
-import { createBaseMarks } from '../../src/internals/marks'
 import {
   createLineBreakNode,
   createLinkNode,
   createMentionNode,
   createTextNode,
-} from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import { createBaseMarks } from '../../src/internals/marks'
 import { after, makeInitialPosition } from '../../src/internals/position'
 
 const CREATED_AT = '2026-11-23T00:00:00.000Z'

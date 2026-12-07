@@ -7,7 +7,7 @@ import type {
   InlineNodeJsonInput,
 } from '../../src/internals/document-json-input'
 import { DactyloError } from '../../src/internals/errors'
-import { isLineBreakNode, isTextNode } from '../../src/internals/nodes'
+import { isLineBreakNode, isTextNode } from '../../src/internals/inline-nodes'
 import type { MutateBlockSpec } from '../../src/internals/operations-builder'
 import {
   assertUndoRedo,

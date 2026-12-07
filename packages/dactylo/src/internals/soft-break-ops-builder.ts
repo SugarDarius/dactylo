@@ -12,8 +12,8 @@ import {
   createLineBreakNode,
   createTextNode,
   isInlineNodeWithEditableText,
-} from './nodes'
-import type { InlineNodeWithEditableText } from './nodes'
+} from './inline-nodes'
+import type { InlineNodeWithEditableText } from './inline-nodes'
 import type { Operation } from './operations'
 import type {
   BuilderOpsIntent,

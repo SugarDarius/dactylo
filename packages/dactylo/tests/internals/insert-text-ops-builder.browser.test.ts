@@ -6,8 +6,8 @@ import {
   isInlineNodeWithEditableText,
   isLinkNode,
   isTextNode,
-} from '../../src/internals/nodes'
-import type { TextNode } from '../../src/internals/nodes'
+} from '../../src/internals/inline-nodes'
+import type { TextNode } from '../../src/internals/inline-nodes'
 import { createRange } from '../../src/internals/selection'
 import {
   assertUndoRedo,

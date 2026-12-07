@@ -32,8 +32,12 @@ import {
   isLineBreakNode,
   isMentionNode,
   joinInlineContentAtMergeSeam,
-} from './nodes'
-import type { InlineNode, InlineNodeWithEditableText, NodeId } from './nodes'
+} from './inline-nodes'
+import type {
+  InlineNode,
+  InlineNodeWithEditableText,
+  NodeId,
+} from './inline-nodes'
 import type {
   DeleteBlockOp,
   DeleteTextOp,

@@ -16,7 +16,7 @@ import {
 } from '../../src/internals/document'
 import { createEditorContext } from '../../src/internals/editor-context'
 import type { EditorContext } from '../../src/internals/editor-context'
-import { createTextNode, isTextNode } from '../../src/internals/nodes'
+import { createTextNode, isTextNode } from '../../src/internals/inline-nodes'
 import type { InsertTextOp } from '../../src/internals/operations'
 import { applyOp } from '../../src/internals/operations-runtime'
 import { makeInitialPosition } from '../../src/internals/position'

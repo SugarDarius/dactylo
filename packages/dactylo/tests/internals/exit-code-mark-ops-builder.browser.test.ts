@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
+import { isLinkNode, isTextNode } from '../../src/internals/inline-nodes'
 import { isMarkEnabled } from '../../src/internals/marks'
-import { isLinkNode, isTextNode } from '../../src/internals/nodes'
 import {
   assertUndoRedo,
   deleteBackward,

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 
 import type { BlockId } from '../../src/internals/blocks'
 import { DOMManager } from '../../src/internals/dom-manager'
-import type { NodeId } from '../../src/internals/nodes'
+import type { NodeId } from '../../src/internals/inline-nodes'
 import { createCursor, createRange } from '../../src/internals/selection'
 import type { Selection } from '../../src/internals/selection'
 

@@ -18,8 +18,8 @@ import type {
 } from '../../src/index'
 import { isParagraphBlock } from '../../src/internals/blocks'
 import type { BlockId, ParagraphBlock } from '../../src/internals/blocks'
-import { createTextNode, isTextNode } from '../../src/internals/nodes'
-import type { TextNode } from '../../src/internals/nodes'
+import { createTextNode, isTextNode } from '../../src/internals/inline-nodes'
+import type { TextNode } from '../../src/internals/inline-nodes'
 import type { WithUnless, WithUnlessArray } from '../../src/internals/types'
 
 describe('metadata aliases', () => {

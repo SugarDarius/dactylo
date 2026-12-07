@@ -25,8 +25,8 @@ import {
   isEmptyEditableRunway,
   isInlineContentWithoutVisibleText,
   isInlineNodeWithEditableText,
-} from './nodes'
-import type { InlineNode, InlineNodeWithEditableText } from './nodes'
+} from './inline-nodes'
+import type { InlineNode, InlineNodeWithEditableText } from './inline-nodes'
 import { getMarkerNumbering } from './numbered-list-marker'
 import type { Operation } from './operations'
 import {

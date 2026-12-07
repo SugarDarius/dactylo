@@ -11,8 +11,8 @@
 
 import type { BBM, CBM, DBM, HBM, NBM, PBM, QBM } from './augmentation'
 import { DactyloError } from './errors'
-import { cloneInlineNode } from './nodes'
-import type { InlineNode, NodeId } from './nodes'
+import { cloneInlineNode } from './inline-nodes'
+import type { InlineNode, NodeId } from './inline-nodes'
 import { after, comparePositions } from './position'
 import type { PosKey } from './position'
 import { generateRandomId } from './random-id'

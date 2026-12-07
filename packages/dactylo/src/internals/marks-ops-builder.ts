@@ -9,12 +9,12 @@ import {
 } from './document'
 import type { EditorContext } from './editor-context'
 import { DactyloError } from './errors'
-import { isMarkEnabled, setMarkFlag, toggleMarkFlag } from './marks'
-import type { MarkKey, Marks } from './marks'
 import {
   createFromInlineWithEditableText,
   isInlineNodeWithEditableText,
-} from './nodes'
+} from './inline-nodes'
+import { isMarkEnabled, setMarkFlag, toggleMarkFlag } from './marks'
+import type { MarkKey, Marks } from './marks'
 import type { Operation } from './operations'
 import {
   buildPartialMarkRangeOps,

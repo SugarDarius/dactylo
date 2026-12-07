@@ -1,8 +1,8 @@
 import { isBlockWithInlineContent } from './blocks'
 import type { Block, BlockWithInlineContent } from './blocks'
 import type { DocumentState } from './document'
-import { isMentionNode } from './nodes'
-import type { MentionNode, NodeId } from './nodes'
+import { isMentionNode } from './inline-nodes'
+import type { MentionNode, NodeId } from './inline-nodes'
 import { nonNegativeNumber, omit } from './utils'
 
 /**

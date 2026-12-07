@@ -33,8 +33,6 @@ import type { EditorContext } from './editor-context'
 import { DactyloError } from './errors'
 import { areDiscussionsEqual } from './inline-discussions'
 import type { InlineDiscussion } from './inline-discussions'
-import { createBaseMarks, isMarksEqual } from './marks'
-import type { Marks } from './marks'
 import {
   collectLeadingEmptyRunways,
   collectTrailingEmptyRunways,
@@ -49,7 +47,7 @@ import {
   isTextNode,
   joinInlineContentAtMergeSeam,
   touchInlineNode,
-} from './nodes'
+} from './inline-nodes'
 import type {
   DiscussableInlineNode,
   InlineNode,
@@ -57,7 +55,9 @@ import type {
   MentionNode,
   NodeId,
   TextNode,
-} from './nodes'
+} from './inline-nodes'
+import { createBaseMarks, isMarksEqual } from './marks'
+import type { Marks } from './marks'
 import {
   getDefaultMarkerNumbering,
   getMarkerNumbering,

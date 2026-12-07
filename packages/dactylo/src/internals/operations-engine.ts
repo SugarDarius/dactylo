@@ -50,6 +50,16 @@ import { ExitCodeMarkOpsBuilder } from './exit-code-mark-ops-builder'
 import { GraphemeOffsetCaret } from './grapheme'
 import { HardBreakOpsBuilder } from './hard-break-ops-builder'
 import {
+  createFromInlineWithEditableText,
+  createMentionNode,
+  createTextNode,
+  getInlineNodeTextLength,
+  isInlineNodeWithEditableText,
+  isMentionNode,
+  isTextNode,
+} from './inline-nodes'
+import type { InlineNode, MentionNode, NodeId } from './inline-nodes'
+import {
   buildCursorInsertTextOps,
   InsertTextOpsBuilder,
 } from './insert-text-ops-builder'
@@ -58,16 +68,6 @@ import type { IsolateTextOpsInput } from './isolate-text-ops-builder'
 import { MarkdownShortcutOpsBuilder } from './markdown-shortcut-ops-builder'
 import type { MarkKey } from './marks'
 import { MarksOpsBuilder } from './marks-ops-builder'
-import {
-  createFromInlineWithEditableText,
-  createMentionNode,
-  createTextNode,
-  getInlineNodeTextLength,
-  isInlineNodeWithEditableText,
-  isMentionNode,
-  isTextNode,
-} from './nodes'
-import type { InlineNode, MentionNode, NodeId } from './nodes'
 import {
   formatMarkerNumbering,
   markerNumberingAfterNeighbor,

@@ -68,13 +68,13 @@ import { EventSource } from './internals/event-source'
 import type { HistoryEvent, HistoryStackOptions } from './internals/history'
 import type { IMECompositionEvent } from './internals/ime-composition-manager'
 import type { InlineBufferPointer } from './internals/inline-buffer'
+import type { InlineNode, NodeId } from './internals/inline-nodes'
 import type { MarkKey } from './internals/marks'
 import { extractMention } from './internals/mention'
 import type {
   ExtractMentionQuery,
   MentionWithContext,
 } from './internals/mention'
-import type { InlineNode, NodeId } from './internals/nodes'
 import type {
   InsertBlockSpec,
   InsertOrMoveBlockPosition,
