@@ -2080,9 +2080,9 @@ export function Editor({
             className={cn(
               'selection:text-accent-foreground relative flex min-w-0 flex-1 flex-col px-6 py-2 whitespace-break-spaces selection:bg-cyan-500',
               '**:[[dactylo-blocks]]:flex **:[[dactylo-blocks]]:flex-col **:[[dactylo-blocks]]:gap-2',
-              '**:data-[dactylo-comment-unresolved=true]:rounded-sm',
-              '**:data-[dactylo-comment-unresolved=true]:bg-amber-200/80',
-              'dark:**:data-[dactylo-comment-unresolved=true]:bg-amber-500/25',
+              '**:data-[dactylo-discussion-unresolved=true]:rounded-sm',
+              '**:data-[dactylo-discussion-unresolved=true]:bg-amber-200/80',
+              'dark:**:data-[dactylo-discussion-unresolved=true]:bg-amber-500/25',
             )}
           >
             <MentionSuggestions />
