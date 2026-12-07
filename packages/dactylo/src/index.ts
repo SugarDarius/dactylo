@@ -117,6 +117,7 @@ export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
 export type { IMECompositionEvent } from './internals/ime-composition-manager'
 export type { InlineBufferPointer } from './internals/inline-buffer'
+export type { InlineThread } from './internals/inline-threads'
 export type { MarkKey, Marks } from './internals/marks'
 export type {
   ExtractMentionQuery,
