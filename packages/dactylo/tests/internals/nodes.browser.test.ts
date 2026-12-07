@@ -18,7 +18,7 @@ function mention(): MentionNode {
     entity: { data: { email: 'john.doe@example.com' }, id: 'user' },
     id: generateNodeId(),
     metadata: {},
-    threads: [],
+    discussions: [],
     updatedAt: null,
   }
 }

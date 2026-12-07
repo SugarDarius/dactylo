@@ -328,7 +328,7 @@ describe('History', () => {
               __type: 'text',
               createdAt: new Date(),
               id: nodeId,
-              threads: [],
+              discussions: [],
               marks: {
                 bold: false,
                 code: false,

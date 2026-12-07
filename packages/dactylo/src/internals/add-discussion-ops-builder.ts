@@ -1,20 +1,20 @@
-import type { ITD } from './augmentation'
+import type { IDD } from './augmentation'
 import { findNodeInBlockWithInlineContent } from './blocks'
 import type { BlockId, BlockWithInlineContent } from './blocks'
 import { warn } from './console'
 import {
-  collectCommentableSpansInRange,
+  collectDiscussableSpansInRange,
   compareTextCursors,
   getBlockWithInlineContent,
   normalizeRange,
 } from './document'
 import type { EditorContext } from './editor-context'
-import { createInlineThread, upsertThread } from './inline-threads'
-import { isCommentableInlineNode } from './nodes'
-import type { CommentableInlineNode, NodeId } from './nodes'
+import { createInlineDiscussion, upsertDiscussion } from './inline-discussions'
+import { isDiscussableInlineNode } from './nodes'
+import type { DiscussableInlineNode, NodeId } from './nodes'
 import type { Operation } from './operations'
 import {
-  buildStampThreadsSpanOps,
+  buildStampDiscussionsSpanOps,
   OperationsBuilder,
   rangeCollapsedError,
   withTrailingSelectionOp,
@@ -24,42 +24,42 @@ import { createRange, isCursorSelection, isSelectionActive } from './selection'
 import type { RangeSelection, TextCursor } from './selection'
 import type { Relax } from './types'
 
-/** Situation with no usable add-thread target. */
-export interface AddThreadOpsNoSelectionSituation {
+/** Situation with no usable add-discussion target. */
+export interface AddDiscussionOpsNoSelectionSituation {
   readonly kind: 'no-selection'
 }
 
-/** Situation with a cursor selection. Add thread is a no-op on a caret. */
-export interface AddThreadOpsCursorSelectionSituation {
+/** Situation with a cursor selection. Add discussion is a no-op on a caret. */
+export interface AddDiscussionOpsCursorSelectionSituation {
   readonly kind: 'cursor-selection'
 }
 
-/** Situation with an explicit range on one commentable node. */
-export interface AddThreadOpsExplicitTargetSituation {
+/** Situation with an explicit range on one discussable node. */
+export interface AddDiscussionOpsExplicitTargetSituation {
   readonly kind: 'explicit-target'
 
   readonly block: BlockWithInlineContent
-  readonly node: CommentableInlineNode
+  readonly node: DiscussableInlineNode
   readonly from: number
   readonly to: number
 }
 
 /** Situation with a range selection. */
-export interface AddThreadOpsRangeSelectionSituation {
+export interface AddDiscussionOpsRangeSelectionSituation {
   readonly kind: 'range-selection'
 
   readonly range: RangeSelection
 }
 
-/** Situation of an add thread operation. */
-export type AddThreadOpsSituation =
-  | AddThreadOpsNoSelectionSituation
-  | AddThreadOpsCursorSelectionSituation
-  | AddThreadOpsExplicitTargetSituation
-  | AddThreadOpsRangeSelectionSituation
+/** Situation of an add discussion operation. */
+export type AddDiscussionOpsSituation =
+  | AddDiscussionOpsNoSelectionSituation
+  | AddDiscussionOpsCursorSelectionSituation
+  | AddDiscussionOpsExplicitTargetSituation
+  | AddDiscussionOpsRangeSelectionSituation
 
-/** Input given to add a thread on inline nodes. */
-export type AddThreadInput = Relax<
+/** Input given to add a discussion on inline nodes. */
+export type AddDiscussionInput = Relax<
   | {
       readonly blockId: BlockId
       readonly nodeId: NodeId
@@ -70,36 +70,36 @@ export type AddThreadInput = Relax<
       readonly at?: RangeSelection | null
     }
 > & {
-  /** Thread to add. */
-  readonly thread: {
+  /** Discussion to add. */
+  readonly discussion: {
     readonly id: string
     readonly resolved?: boolean
-    readonly data?: ITD
+    readonly data?: IDD
   }
 
   /**
-   * When `false`, skip the undo stack.
+   * When `false`, skip pushing to the undo stack.
    * Defaults to `true`.
    */
   readonly pushToHistory?: boolean
 }
 
-/** Add thread operation rule. */
-export type AddThreadOpsRule = OperationRule<
-  AddThreadOpsSituation,
-  AddThreadInput
+/** Add discussion operation rule. */
+export type AddDiscussionOpsRule = OperationRule<
+  AddDiscussionOpsSituation,
+  AddDiscussionInput
 >
 
-/** Whether the input names one commentable node range and should ignore the live selection. */
-export function isExplicitTargetInput(input: AddThreadInput): input is {
+/** Whether the input names one discussable node range and should ignore the live selection. */
+export function isExplicitTargetInput(input: AddDiscussionInput): input is {
   blockId: BlockId
   nodeId: NodeId
   from: number
   to: number
-  thread: {
+  discussion: {
     id: string
     resolved?: boolean
-    data?: ITD
+    data?: IDD
   }
   pushToHistory?: boolean
 } {
@@ -111,12 +111,12 @@ export function isExplicitTargetInput(input: AddThreadInput): input is {
   )
 }
 
-/** Rules for an explicit commentable node range. */
-export const explicitTargetRules: AddThreadOpsRule[] = [
+/** Rules for an explicit discussable node range. */
+export const explicitTargetRules: AddDiscussionOpsRule[] = [
   {
     /**
-     * 💡 Caller named a commentable node range.
-     * 🎯 Split that range when needed, then stamp the thread on the middle
+     * 💡 Caller named a discussable node range.
+     * 🎯 Split that range when needed, then stamp the discussion on the middle
      *    (or on the whole mention — mentions are atomic).
      */
     build: ({ context, situation, input }): Operation[] | null => {
@@ -125,13 +125,13 @@ export const explicitTargetRules: AddThreadOpsRule[] = [
       }
 
       const { block, node, from, to } = situation
-      const thread = createInlineThread(input.thread)
-      const stamped = buildStampThreadsSpanOps(
+      const discussion = createInlineDiscussion(input.discussion)
+      const stamped = buildStampDiscussionsSpanOps(
         block,
         node,
         from,
         to,
-        upsertThread(node.threads, thread),
+        upsertDiscussion(node.discussions, discussion),
       )
       if (stamped.ops.length <= 0) {
         return null
@@ -151,17 +151,17 @@ export const explicitTargetRules: AddThreadOpsRule[] = [
         context.selection,
       )
     },
-    name: 'explicit/add-thread/on-node',
+    name: 'explicit/add-discussion/on-node',
     when: ({ situation }): boolean => situation.kind === 'explicit-target',
   },
 ]
 
 /** Rules for range selection. */
-export const rangeRules: AddThreadOpsRule[] = [
+export const rangeRules: AddDiscussionOpsRule[] = [
   {
     /**
      * 💡 Selection is a range.
-     * 🎯 Stamp the thread on every commentable span (text, link, mention).
+     * 🎯 Stamp the discussion on every discussable span (text, link, mention).
      *    Line breaks stay put. Empty span lists are a no-op, not an error.
      */
     build: ({ context, situation, input }): Operation[] | null => {
@@ -170,12 +170,12 @@ export const rangeRules: AddThreadOpsRule[] = [
       }
 
       const { range } = situation
-      const spans = collectCommentableSpansInRange(context.state, range)
+      const spans = collectDiscussableSpansInRange(context.state, range)
       if (spans.length <= 0) {
         return null
       }
 
-      const thread = createInlineThread(input.thread)
+      const discussion = createInlineDiscussion(input.discussion)
       const ops: Operation[] = []
 
       let nextAnchor: TextCursor = range.anchor
@@ -184,16 +184,16 @@ export const rangeRules: AddThreadOpsRule[] = [
       for (const span of spans) {
         const block = getBlockWithInlineContent(context.state, span.blockId)
         const found = findNodeInBlockWithInlineContent(block, span.nodeId)
-        if (!found || !isCommentableInlineNode(found.node)) {
+        if (!found || !isDiscussableInlineNode(found.node)) {
           continue
         }
 
-        const stamped = buildStampThreadsSpanOps(
+        const stamped = buildStampDiscussionsSpanOps(
           block,
           found.node,
           span.from,
           span.to,
-          upsertThread(found.node.threads, thread),
+          upsertDiscussion(found.node.discussions, discussion),
         )
         ops.push(...stamped.ops)
 
@@ -230,30 +230,30 @@ export const rangeRules: AddThreadOpsRule[] = [
         context.selection,
       )
     },
-    name: 'range/add-thread/on-selection',
+    name: 'range/add-discussion/on-selection',
     when: ({ situation }): boolean => situation.kind === 'range-selection',
   },
 ]
 
-/** Add thread operations builder. */
-export class AddThreadOpsBuilder extends OperationsBuilder<
-  AddThreadOpsSituation,
-  AddThreadInput
+/** Add discussion operations builder. */
+export class AddDiscussionOpsBuilder extends OperationsBuilder<
+  AddDiscussionOpsSituation,
+  AddDiscussionInput
 > {
   constructor() {
-    super({ name: 'add-thread-ops-builder' })
+    super({ name: 'add-discussion-ops-builder' })
   }
 
-  /** Describes the {@link AddThreadOpsSituation}. */
+  /** Describes the {@link AddDiscussionOpsSituation}. */
   describe(
     context: EditorContext,
-    input: AddThreadInput,
-  ): AddThreadOpsSituation {
+    input: AddDiscussionInput,
+  ): AddDiscussionOpsSituation {
     if (isExplicitTargetInput(input)) {
       const block = getBlockWithInlineContent(context.state, input.blockId)
       const found = findNodeInBlockWithInlineContent(block, input.nodeId)
 
-      if (!found || !isCommentableInlineNode(found.node)) {
+      if (!found || !isDiscussableInlineNode(found.node)) {
         return { kind: 'no-selection' }
       }
 
@@ -281,17 +281,17 @@ export class AddThreadOpsBuilder extends OperationsBuilder<
     if (compareTextCursors(context.state, anchor, focus) >= 0) {
       rangeCollapsedError(
         'Range selection is collapsed; expected anchor to precede focus.',
-        'AddThreadOpsBuilder/describe',
+        'AddDiscussionOpsBuilder/describe',
       )
     }
 
     return { kind: 'range-selection', range: normalized }
   }
 
-  /** Builds ops to add a thread on inline nodes. */
+  /** Builds ops to add a discussion on inline nodes. */
   build(
     context: EditorContext,
-    input: AddThreadInput,
+    input: AddDiscussionInput,
   ): BuilderOpsIntent | null {
     const situation = this.describe(context, input)
     const { kind } = situation
@@ -313,7 +313,7 @@ export class AddThreadOpsBuilder extends OperationsBuilder<
     if (match.done) {
       warn(
         'No rule applied for the given situation and input.',
-        'AddThreadOpsBuilder/build',
+        'AddDiscussionOpsBuilder/build',
       )
       return null
     }

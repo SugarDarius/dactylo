@@ -78,8 +78,8 @@ import {
   useEmojisTriggerBufferedText,
   useEmojisTriggerPointer,
   useFocus,
+  useInlineDiscussionsAttributes,
   useInlineNodeSelectionCoverageTopology,
-  useInlineThreadsAttributes,
   useMentionBufferedText,
   useMentionPointer,
 } from './composer'
@@ -511,7 +511,7 @@ export const ComposerMentionNode = memo(
     ({ node, children, ...props }, forwardedRef) => {
       const { mentions } = useEditorConfig()
       const sct = useInlineNodeSelectionCoverageTopology(node.id)
-      const { attributes } = useInlineThreadsAttributes(node.threads)
+      const { attributes } = useInlineDiscussionsAttributes(node.discussions)
 
       return (
         <span

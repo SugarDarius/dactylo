@@ -1,5 +1,5 @@
-import { AddThreadOpsBuilder } from './add-thread-ops-builder'
-import type { AddThreadInput } from './add-thread-ops-builder'
+import { AddDiscussionOpsBuilder } from './add-discussion-ops-builder'
+import type { AddDiscussionInput } from './add-discussion-ops-builder'
 import type { MNED, MNM } from './augmentation'
 import { AutolinkOpsBuilder } from './autolink-ops-builder'
 import {
@@ -213,8 +213,8 @@ export class OperationsEngine {
   /** Exit-code-mark ops builder. */
   readonly #exitCodeMarkOpsBuilder: ExitCodeMarkOpsBuilder
 
-  /** Add thread ops builder. */
-  readonly #addThreadOpsBuilder: AddThreadOpsBuilder
+  /** Add discussion ops builder. */
+  readonly #addDiscussionOpsBuilder: AddDiscussionOpsBuilder
 
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
@@ -258,7 +258,7 @@ export class OperationsEngine {
     this.#exitCodeMarkOpsBuilder = new ExitCodeMarkOpsBuilder({
       initialMetadata: this.#initialMetadata,
     })
-    this.#addThreadOpsBuilder = new AddThreadOpsBuilder()
+    this.#addDiscussionOpsBuilder = new AddDiscussionOpsBuilder()
   }
 
   // --- Runtime ----─────────────────────────────────────────---------
@@ -788,14 +788,14 @@ export class OperationsEngine {
     return this.#exitCodeMarkOpsBuilder.build(context)
   }
 
-  // --- Threads operations ─────────────────────────────────────────
+  // --- Discussions operations ───────────────────────────────────────
 
-  /** Builds operations to add a thread to a node. */
-  buildAddThreadOps(
+  /** Builds operations to add a discussion to a set of {@link DiscussableInlineNode}. */
+  buildAddDiscussionOps(
     context: EditorContext,
-    input: AddThreadInput,
+    input: AddDiscussionInput,
   ): [BuilderOpsIntent, NodeId[]] | null {
-    const intent = this.#addThreadOpsBuilder.build(context, input)
+    const intent = this.#addDiscussionOpsBuilder.build(context, input)
     if (intent === null) {
       return null
     }

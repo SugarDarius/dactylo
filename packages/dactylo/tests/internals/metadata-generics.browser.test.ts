@@ -240,7 +240,7 @@ describe('WithUnless', () => {
 describe('WithUnlessArray', () => {
   test('keeps the outer key optional when metadata accepts {}', () => {
     type Opts = WithUnlessArray<
-      'threads',
+      'discussions',
       { readonly id: string; readonly resolved?: boolean },
       'data',
       { awaiting?: boolean }
@@ -248,16 +248,16 @@ describe('WithUnlessArray', () => {
 
     expectTypeOf({}).toExtend<Opts>()
     expectTypeOf({
-      threads: [{ id: 't1' }],
+      discussions: [{ id: 't1' }],
     }).toExtend<Opts>()
     expectTypeOf({
-      threads: [{ data: { awaiting: true }, id: 't1' }],
+      discussions: [{ data: { awaiting: true }, id: 't1' }],
     }).toExtend<Opts>()
   })
 
   test('keeps the outer key optional but requires extra key on items when metadata has required fields', () => {
     type Opts = WithUnlessArray<
-      'threads',
+      'discussions',
       { readonly id: string; readonly resolved?: boolean },
       'data',
       { awaiting: boolean }
@@ -265,23 +265,23 @@ describe('WithUnlessArray', () => {
 
     expectTypeOf({}).toExtend<Opts>()
     expectTypeOf({
-      threads: [{ data: { awaiting: true }, id: 't1' }],
+      discussions: [{ data: { awaiting: true }, id: 't1' }],
     }).toExtend<Opts>()
     expectTypeOf({
-      threads: [{ id: 't1' }],
+      discussions: [{ id: 't1' }],
     }).not.toExtend<Opts>()
   })
 
-  test('TextNodeJsonInput keeps threads optional and array-shaped for the default bag', () => {
+  test('TextNodeJsonInput keeps discussions optional and array-shaped for the default bag', () => {
     expectTypeOf<{ text: string; type: 'text' }>().toExtend<TextNodeJsonInput>()
     expectTypeOf<{
       text: string
-      threads: { id: string }[]
+      discussions: { id: string }[]
       type: 'text'
     }>().toExtend<TextNodeJsonInput>()
     expectTypeOf<{
       text: string
-      threads: { id: string }
+      discussions: { id: string }
       type: 'text'
     }>().not.toExtend<TextNodeJsonInput>()
   })

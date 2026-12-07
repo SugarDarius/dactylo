@@ -12,7 +12,7 @@ import type {
   CBM,
   DBM,
   HBM,
-  ITD,
+  IDD,
   MNED,
   MNM,
   NBM,
@@ -28,11 +28,11 @@ import type {
   NumberedListItemBlock,
 } from '../internals/blocks'
 import {
-  COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME,
-  COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME,
-  COMMENTABLE_NODE_COMMENTED_DATA_NAME,
-  COMMENTABLE_NODE_THREAD_ID_DATA_NAME,
-  COMMENTABLE_NODE_UNRESOLVED_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSED_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSION_ID_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSION_LEVEL_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSION_UNRESOLVED_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSIONS_OVERLAP_IDS_DATA_NAME,
   EDITABLE_NODE_BOLD_MARK_DATA_NAME,
   EDITABLE_NODE_CODE_MARK_DATA_NAME,
   EDITABLE_NODE_EMPTY_DATA_NAME,
@@ -47,7 +47,7 @@ import type { InlineNodeJsonInput } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
-import type { InlineThread } from '../internals/inline-threads'
+import type { InlineDiscussion } from '../internals/inline-discussions'
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
 import type { InlineNodeWithEditableText, NodeId } from '../internals/nodes'
@@ -1330,10 +1330,10 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  * const { insertText, isolateText, read } = useInlineNodes()
  *
  * // commands
- * addThread({ blockId, nodeId, from: 0, to: 5, thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } })
- * addThread({ thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } })
- * addThread({ blockId, nodeId, from: 0, to: 5, thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
- * addThread({ at: selection, thread: { id: 'thread-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
+ * addDiscussion({ discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
+ * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ * addDiscussion({ at: selection, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
  *
  * insertText({ text: 'Hello' })
  * insertText({ text: '🎉', at: selection })
@@ -1352,7 +1352,7 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
 export function useInlineNodes() {
   const { editor } = useComposer()
 
-  const addThread = useStableCallback(
+  const addDiscussion = useStableCallback(
     (
       opts: (
         | {
@@ -1365,15 +1365,15 @@ export function useInlineNodes() {
             at?: RangeSelection | null
           }
       ) & {
-        thread: {
+        discussion: {
           id: string
           resolved?: boolean
-          data?: ITD
+          data?: IDD
         }
         pushToHistory?: boolean
       },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-    ) => editor.nodes.commands.addThread(opts, source),
+    ) => editor.nodes.commands.addDiscussion(opts, source),
   )
 
   const insertText = useStableCallback(
@@ -1415,7 +1415,7 @@ export function useInlineNodes() {
     editor.nodes.tools.read(opts),
   )
 
-  return { addThread, insertText, isolateText, read } as const
+  return { addDiscussion, insertText, isolateText, read } as const
 }
 /**
  * Returns whether a mention is currently being buffered.
@@ -2038,20 +2038,22 @@ export function useEditableBlock(block: BlockWithInlineContent) {
 }
 
 /**
- * Wires attributes for {@link CommentableInlineNode}.
+ * Wires attributes for {@link DiscussableInlineNode}.
  * Works only for inline nodes {@link TextNode}, {@link LinkNode}, and {@link MentionNode}.
  *
  * @private
  */
-export function useInlineThreadsAttributes(threads: readonly InlineThread[]) {
+export function useInlineDiscussionsAttributes(
+  discussions: readonly InlineDiscussion[],
+) {
   const attributes = useMemo(() => {
-    const unresolved = threads.filter((thread) => !thread.resolved)
+    const unresolved = discussions.filter((discussion) => !discussion.resolved)
     if (unresolved.length <= 0) {
       return {}
     }
 
-    const level = threads.length
-    const ids = unresolved.map((thread) => thread.id).join(',')
+    const level = discussions.length
+    const ids = unresolved.map((discussion) => discussion.id).join(',')
 
     const id = ids[level - 1]
     if (!id) {
@@ -2059,15 +2061,15 @@ export function useInlineThreadsAttributes(threads: readonly InlineThread[]) {
     }
 
     return {
-      [COMMENTABLE_NODE_COMMENTED_DATA_NAME]: 'true',
-      [COMMENTABLE_NODE_UNRESOLVED_DATA_NAME]: 'true',
-      [COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME]: level.toString(),
+      [DISCUSSABLE_NODE_DISCUSSED_DATA_NAME]: 'true',
+      [DISCUSSABLE_NODE_DISCUSSION_UNRESOLVED_DATA_NAME]: 'true',
+      [DISCUSSABLE_NODE_DISCUSSION_LEVEL_DATA_NAME]: level.toString(),
       ...(ids.length > 0
-        ? { [COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME]: ids }
+        ? { [DISCUSSABLE_NODE_DISCUSSIONS_OVERLAP_IDS_DATA_NAME]: ids }
         : {}),
-      [COMMENTABLE_NODE_THREAD_ID_DATA_NAME]: id,
+      [DISCUSSABLE_NODE_DISCUSSION_ID_DATA_NAME]: id,
     }
-  }, [threads])
+  }, [discussions])
 
   return {
     attributes,
@@ -2083,8 +2085,8 @@ export function useInlineThreadsAttributes(threads: readonly InlineThread[]) {
 export function useEditableNode(node: InlineNodeWithEditableText) {
   const sct = useInlineNodeSelectionCoverageTopology(node.id)
   const text = useMemo(() => paintTextForDOM(node.text), [node.text])
-  const { attributes: threadsAttributes } = useInlineThreadsAttributes(
-    node.threads,
+  const { attributes: discussionsAttributes } = useInlineDiscussionsAttributes(
+    node.discussions,
   )
 
   const attributes = useMemo(
@@ -2117,7 +2119,7 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
   )
 
   return {
-    attributes: { ...attributes, ...threadsAttributes },
+    attributes: { ...attributes, ...discussionsAttributes },
     sct,
     text,
   } as const

@@ -139,7 +139,7 @@ export function buildPlainTextAutolinkOps(
     metadata: initialMetadata.link,
     text,
     url: { href, title },
-    threads: [...node.threads],
+    discussions: [...node.discussions],
   })
 
   const caretOffset = INLINE_DETECTOR_TRIGGER_CHARACTER.length

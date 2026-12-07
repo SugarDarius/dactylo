@@ -77,7 +77,7 @@ describe('serializeInlineNodeToJson', () => {
       marks: marks({ bold: true }),
       metadata: { bag: 'node' },
       text: 'Hello',
-      threads: [],
+      discussions: [],
       type: 'text',
       updatedAt: null,
     })
@@ -101,7 +101,7 @@ describe('serializeInlineNodeToJson', () => {
       marks: marks({ subscript: true }),
       metadata: { bag: 'node' },
       text: '2',
-      threads: [],
+      discussions: [],
       type: 'text',
       updatedAt: null,
     })
@@ -119,7 +119,7 @@ describe('serializeInlineNodeToJson', () => {
       marks: marks({ superscript: true }),
       metadata: { bag: 'node' },
       text: 'n',
-      threads: [],
+      discussions: [],
       type: 'text',
       updatedAt: null,
     })
@@ -142,7 +142,7 @@ describe('serializeInlineNodeToJson', () => {
       marks: marks({ italic: true }),
       metadata: { bag: 'link' },
       text: 'click',
-      threads: [],
+      discussions: [],
       type: 'link',
       updatedAt: UPDATED_AT,
       url: { href: node.url.href, title: 'Example' },
@@ -174,7 +174,7 @@ describe('serializeInlineNodeToJson', () => {
       createdAt: CREATED_AT,
       entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
       metadata: { bag: 'mention' },
-      threads: [],
+      discussions: [],
       type: 'mention',
       updatedAt: null,
     })
@@ -231,7 +231,7 @@ describe('serializeBlockToJson', () => {
           marks: marks({ bold: true }),
           metadata: { bag: 'node' },
           text: 'Hello',
-          threads: [],
+          discussions: [],
           type: 'text',
           updatedAt: null,
         },

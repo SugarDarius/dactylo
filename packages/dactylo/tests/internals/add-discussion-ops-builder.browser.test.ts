@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
-import { AddThreadOpsBuilder } from '../../src/internals/add-thread-ops-builder'
+import { AddDiscussionOpsBuilder } from '../../src/internals/add-discussion-ops-builder'
 import { createParagraphBlock } from '../../src/internals/blocks'
 import type { BlockWithInlineContent } from '../../src/internals/blocks'
 import {
-  collectCommentableSpansInRange,
+  collectDiscussableSpansInRange,
   collectTextSpansInRange,
   getBlockWithInlineContent,
   putBlock,
@@ -16,7 +16,7 @@ import {
   createLinkNode,
   createMentionNode,
   createTextNode,
-  isCommentableInlineNode,
+  isDiscussableInlineNode,
   isLineBreakNode,
   isLinkNode,
   isMentionNode,
@@ -35,11 +35,15 @@ import {
   snapshot,
 } from '../utils/pipeline'
 
-const THREAD = { data: { pending: true }, id: 'thread-1' }
-const STAMPED = { data: { pending: true }, id: 'thread-1', resolved: false }
+const DISCUSSION = { data: { pending: true }, id: 'discussions-1' }
+const STAMPED = {
+  data: { pending: true },
+  id: 'discussions-1',
+  resolved: false,
+}
 const LINK_URL = { href: 'https://example.com', title: 'Example' } as const
 
-const builder = new AddThreadOpsBuilder()
+const builder = new AddDiscussionOpsBuilder()
 
 function contextWithContent(content: InlineNode[]): {
   block: BlockWithInlineContent
@@ -85,7 +89,7 @@ function link(text: string) {
   })
 }
 
-describe('collectCommentableSpansInRange', () => {
+describe('collectDiscussableSpansInRange', () => {
   test('includes mentions that collectTextSpansInRange skips', () => {
     const hello = createTextNode({ text: 'hello' })
     const jane = mention('jane')
@@ -101,7 +105,7 @@ describe('collectCommentableSpansInRange', () => {
       { blockId: block.id, from: 0, nodeId: hello.id, to: hello.text.length },
       { blockId: block.id, from: 0, nodeId: world.id, to: world.text.length },
     ])
-    expect(collectCommentableSpansInRange(context.state, range)).toEqual([
+    expect(collectDiscussableSpansInRange(context.state, range)).toEqual([
       { blockId: block.id, from: 0, nodeId: hello.id, to: hello.text.length },
       { blockId: block.id, from: 0, nodeId: jane.id, to: 0 },
       { blockId: block.id, from: 0, nodeId: world.id, to: world.text.length },
@@ -132,7 +136,7 @@ describe('collectCommentableSpansInRange', () => {
       { blockId: block.id, from: 0, nodeId: docs.id, to: docs.text.length },
       { blockId: block.id, from: 0, nodeId: world.id, to: world.text.length },
     ])
-    expect(collectCommentableSpansInRange(context.state, range)).toEqual([
+    expect(collectDiscussableSpansInRange(context.state, range)).toEqual([
       { blockId: block.id, from: 0, nodeId: hello.id, to: hello.text.length },
       { blockId: block.id, from: 0, nodeId: jane.id, to: 0 },
       { blockId: block.id, from: 0, nodeId: docs.id, to: docs.text.length },
@@ -141,7 +145,7 @@ describe('collectCommentableSpansInRange', () => {
   })
 })
 
-describe('AddThreadOpsBuilder', () => {
+describe('AddDiscussionOpsBuilder', () => {
   test('a caret is a no-op', () => {
     const hello = createTextNode({ text: 'hello' })
     const { block, context } = contextWithContent([hello])
@@ -155,7 +159,7 @@ describe('AddThreadOpsBuilder', () => {
           offset: 2,
         }),
       },
-      { thread: THREAD },
+      { discussion: DISCUSSION },
     )
 
     expect(intent).toBeNull()
@@ -169,7 +173,7 @@ describe('AddThreadOpsBuilder', () => {
       blockId: block.id,
       from: 0,
       nodeId: jane.id,
-      thread: THREAD,
+      discussion: DISCUSSION,
       to: 0,
     })
     if (!intent) {
@@ -187,7 +191,7 @@ describe('AddThreadOpsBuilder', () => {
     }
 
     expect(node.id).toBe(jane.id)
-    expect(node.threads).toEqual([STAMPED])
+    expect(node.discussions).toEqual([STAMPED])
   })
 
   test('explicit whole link target stamps the link and keeps the url', () => {
@@ -198,7 +202,7 @@ describe('AddThreadOpsBuilder', () => {
       blockId: block.id,
       from: 0,
       nodeId: docs.id,
-      thread: THREAD,
+      discussion: DISCUSSION,
       to: docs.text.length,
     })
     if (!intent) {
@@ -214,7 +218,7 @@ describe('AddThreadOpsBuilder', () => {
 
     expect(node.id).toBe(docs.id)
     expect(node.url).toEqual(docs.url)
-    expect(node.threads).toEqual([STAMPED])
+    expect(node.discussions).toEqual([STAMPED])
   })
 
   test('a partial link slice splits and stamps only the middle', () => {
@@ -225,7 +229,7 @@ describe('AddThreadOpsBuilder', () => {
       blockId: block.id,
       from: 3,
       nodeId: docs.id,
-      thread: THREAD,
+      discussion: DISCUSSION,
       to: 8,
     })
     if (!intent) {
@@ -254,9 +258,9 @@ describe('AddThreadOpsBuilder', () => {
     expect(prefix.url).toEqual(docs.url)
     expect(middle.url).toEqual(docs.url)
     expect(suffix.url).toEqual(docs.url)
-    expect(prefix.threads).toEqual([])
-    expect(middle.threads).toEqual([STAMPED])
-    expect(suffix.threads).toEqual([])
+    expect(prefix.discussions).toEqual([])
+    expect(middle.discussions).toEqual([STAMPED])
+    expect(suffix.discussions).toEqual([])
   })
 
   test('a leading slice splits and stamps only the head', () => {
@@ -267,7 +271,7 @@ describe('AddThreadOpsBuilder', () => {
       blockId: block.id,
       from: 0,
       nodeId: hello.id,
-      thread: THREAD,
+      discussion: DISCUSSION,
       to: 5,
     })
     if (!intent) {
@@ -286,8 +290,8 @@ describe('AddThreadOpsBuilder', () => {
     expect(head.id).toBe(hello.id)
     expect(head.text).toBe('hello')
     expect(tail.text).toBe(' world')
-    expect(head.threads).toEqual([STAMPED])
-    expect(tail.threads).toEqual([])
+    expect(head.discussions).toEqual([STAMPED])
+    expect(tail.discussions).toEqual([])
   })
 
   test('a range over text, a mention, and more text stamps the mention too', () => {
@@ -301,10 +305,10 @@ describe('AddThreadOpsBuilder', () => {
         { blockId: block.id, nodeId: hello.id, offset: 0 },
         { blockId: block.id, nodeId: world.id, offset: world.text.length },
       ),
-      thread: THREAD,
+      discussion: DISCUSSION,
     })
     if (!intent) {
-      throw new Error('Expected ops for a commentable range')
+      throw new Error('Expected ops for a discussable range')
     }
 
     expect(intent.label).toBe('on-selection')
@@ -314,10 +318,10 @@ describe('AddThreadOpsBuilder', () => {
     expect(content).toHaveLength(3)
 
     for (const node of content) {
-      if (!isCommentableInlineNode(node)) {
-        throw new Error('Expected commentable nodes')
+      if (!isDiscussableInlineNode(node)) {
+        throw new Error('Expected discussable nodes')
       }
-      expect(node.threads).toEqual([STAMPED])
+      expect(node.discussions).toEqual([STAMPED])
     }
 
     const [, mentionAfter] = content
@@ -327,7 +331,7 @@ describe('AddThreadOpsBuilder', () => {
     expect(mentionAfter.id).toBe(jane.id)
   })
 
-  test('a range over text, a mention, a link, and more text stamps every commentable node', () => {
+  test('a range over text, a mention, a link, and more text stamps every discussable node', () => {
     const hello = createTextNode({ text: 'hello' })
     const jane = mention('jane')
     const br = createLineBreakNode()
@@ -346,10 +350,10 @@ describe('AddThreadOpsBuilder', () => {
         { blockId: block.id, nodeId: hello.id, offset: 0 },
         { blockId: block.id, nodeId: world.id, offset: world.text.length },
       ),
-      thread: THREAD,
+      discussion: DISCUSSION,
     })
     if (!intent) {
-      throw new Error('Expected ops for a mixed commentable range')
+      throw new Error('Expected ops for a mixed discussable range')
     }
 
     const applied = applyOps(context, intent.ops)
@@ -373,13 +377,13 @@ describe('AddThreadOpsBuilder', () => {
       throw new Error('Expected text / mention / break / link / text')
     }
 
-    expect(helloAfter.threads).toEqual([STAMPED])
+    expect(helloAfter.discussions).toEqual([STAMPED])
     expect(mentionAfter.id).toBe(jane.id)
-    expect(mentionAfter.threads).toEqual([STAMPED])
+    expect(mentionAfter.discussions).toEqual([STAMPED])
     expect(linkAfter.id).toBe(docs.id)
     expect(linkAfter.url).toEqual(docs.url)
-    expect(linkAfter.threads).toEqual([STAMPED])
-    expect(worldAfter.threads).toEqual([STAMPED])
+    expect(linkAfter.discussions).toEqual([STAMPED])
+    expect(worldAfter.discussions).toEqual([STAMPED])
   })
 
   test('a partial text slice splits and stamps only the middle', () => {
@@ -390,7 +394,7 @@ describe('AddThreadOpsBuilder', () => {
       blockId: block.id,
       from: 3,
       nodeId: hello.id,
-      thread: THREAD,
+      discussion: DISCUSSION,
       to: 8,
     })
     if (!intent) {
@@ -416,9 +420,9 @@ describe('AddThreadOpsBuilder', () => {
     expect(prefix.text).toBe('Hel')
     expect(middle.text).toBe('lo Wo')
     expect(suffix.text).toBe('rld')
-    expect(prefix.threads).toEqual([])
-    expect(middle.threads).toEqual([STAMPED])
-    expect(suffix.threads).toEqual([])
+    expect(prefix.discussions).toEqual([])
+    expect(middle.discussions).toEqual([STAMPED])
+    expect(suffix.discussions).toEqual([])
 
     const { selection } = applied
     if (selection?.__type !== 'range') {
@@ -439,7 +443,7 @@ describe('AddThreadOpsBuilder', () => {
       from: 0,
       nodeId: hello.id,
       pushToHistory: false,
-      thread: THREAD,
+      discussion: DISCUSSION,
       to: hello.text.length,
     })
     if (!intent) {
@@ -450,13 +454,15 @@ describe('AddThreadOpsBuilder', () => {
   })
 })
 
-describe('TransactionPipeline addThread', () => {
+describe('TransactionPipeline addDiscussion', () => {
   test('a caret is a no-op', () => {
     const pipeline = makePipeline({ markdown: false })
     focus(pipeline)
     const before = snapshot(pipeline.context)
 
-    expect(pipeline.addThread({ thread: THREAD }, 'user')).toEqual([])
+    expect(pipeline.addDiscussion({ discussion: DISCUSSION }, 'user')).toEqual(
+      [],
+    )
     expect(snapshot(pipeline.context)).toEqual(before)
   })
 
@@ -488,12 +494,12 @@ describe('TransactionPipeline addThread', () => {
       throw new Error('Expected a mention')
     }
 
-    const ids = pipeline.addThread(
+    const ids = pipeline.addDiscussion(
       {
         blockId,
         from: 0,
         nodeId: jane.id,
-        thread: THREAD,
+        discussion: DISCUSSION,
         to: 0,
       },
       'user',
@@ -505,7 +511,7 @@ describe('TransactionPipeline addThread', () => {
     }
 
     expect(ids).toEqual([jane.id])
-    expect(after.threads).toEqual([STAMPED])
+    expect(after.discussions).toEqual([STAMPED])
   })
 
   test('keeps the selection for an explicit mention target', () => {
@@ -536,12 +542,12 @@ describe('TransactionPipeline addThread', () => {
     }
 
     const before = pipeline.context.selection
-    pipeline.addThread(
+    pipeline.addDiscussion(
       {
         blockId,
         from: 0,
         nodeId: jane.id,
-        thread: THREAD,
+        discussion: DISCUSSION,
         to: 0,
       },
       'user',
@@ -578,12 +584,12 @@ describe('TransactionPipeline addThread', () => {
       throw new Error('Expected a link')
     }
 
-    const ids = pipeline.addThread(
+    const ids = pipeline.addDiscussion(
       {
         blockId,
         from: 3,
         nodeId: docs.id,
-        thread: THREAD,
+        discussion: DISCUSSION,
         to: 8,
       },
       'user',
@@ -609,9 +615,9 @@ describe('TransactionPipeline addThread', () => {
     expect(prefix.url).toEqual(docs.url)
     expect(middle.url).toEqual(docs.url)
     expect(suffix.url).toEqual(docs.url)
-    expect(prefix.threads).toEqual([])
-    expect(middle.threads).toEqual([STAMPED])
-    expect(suffix.threads).toEqual([])
+    expect(prefix.discussions).toEqual([])
+    expect(middle.discussions).toEqual([STAMPED])
+    expect(suffix.discussions).toEqual([])
   })
 
   test('a range over text, a mention, and a link returns every stamped id', () => {
@@ -660,7 +666,7 @@ describe('TransactionPipeline addThread', () => {
     )
     const before = snapshot(pipeline.context)
 
-    const ids = pipeline.addThread({ thread: THREAD }, 'user')
+    const ids = pipeline.addDiscussion({ discussion: DISCUSSION }, 'user')
 
     const after = nthInlineBlock(pipeline.context, 1)
     const [helloAfter, mentionAfter, linkAfter, worldAfter] = after.content
@@ -685,10 +691,10 @@ describe('TransactionPipeline addThread', () => {
     ])
     expect(mentionAfter.id).toBe(jane.id)
     expect(linkAfter.id).toBe(docs.id)
-    expect(helloAfter.threads).toEqual([STAMPED])
-    expect(mentionAfter.threads).toEqual([STAMPED])
-    expect(linkAfter.threads).toEqual([STAMPED])
-    expect(worldAfter.threads).toEqual([STAMPED])
+    expect(helloAfter.discussions).toEqual([STAMPED])
+    expect(mentionAfter.discussions).toEqual([STAMPED])
+    expect(linkAfter.discussions).toEqual([STAMPED])
+    expect(worldAfter.discussions).toEqual([STAMPED])
 
     assertUndoRedo(pipeline, before)
   })

@@ -199,16 +199,15 @@ describe('createInlineNodeFromJsonInput', () => {
     expect(node.createdAt.toISOString()).toBe(CREATED_AT)
   })
 
-  test('mints commentable nodes with threads from JSON', () => {
-    const thread = { data: { pending: true }, id: 'thread-1' }
+  test('mints discussable nodes with discussions from JSON', () => {
+    const discussion = { data: { pending: true }, id: 'discussion-1' }
     const stamped = {
       data: { pending: true },
-      id: 'thread-1',
+      id: 'discussion-1',
       resolved: false,
     }
-
     const text = createInlineNodeFromJsonInput(
-      { ...textJson(), threads: [thread] },
+      { ...textJson(), discussions: [discussion] },
       JSON_OPTS,
     )
     const link = createInlineNodeFromJsonInput(
@@ -216,7 +215,7 @@ describe('createInlineNodeFromJsonInput', () => {
         ...nodeBase(),
         marks: marks(),
         text: 'click',
-        threads: [thread],
+        discussions: [discussion],
         type: 'link',
         url: { href: 'https://example.com', title: '' },
       },
@@ -226,7 +225,7 @@ describe('createInlineNodeFromJsonInput', () => {
       {
         ...nodeBase(),
         entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
-        threads: [thread],
+        discussions: [discussion],
         type: 'mention',
       },
       JSON_OPTS,
@@ -239,14 +238,14 @@ describe('createInlineNodeFromJsonInput', () => {
       return
     }
 
-    expect(text.threads).toEqual([stamped])
-    expect(link.threads).toEqual([stamped])
-    expect(mention.threads).toEqual([stamped])
+    expect(text.discussions).toEqual([stamped])
+    expect(link.discussions).toEqual([stamped])
+    expect(mention.discussions).toEqual([stamped])
   })
 
-  test('defaults omitted thread data to an empty object', () => {
+  test('defaults omitted discussion data to an empty object', () => {
     const node = createInlineNodeFromJsonInput(
-      { ...textJson(), threads: [{ id: 'thread-1' }] },
+      { ...textJson(), discussions: [{ id: 'discussion-1' }] },
       JSON_OPTS,
     )
 
@@ -255,8 +254,8 @@ describe('createInlineNodeFromJsonInput', () => {
       return
     }
 
-    expect(node.threads).toEqual([
-      { data: {}, id: 'thread-1', resolved: false },
+    expect(node.discussions).toEqual([
+      { data: {}, id: 'discussion-1', resolved: false },
     ])
   })
 

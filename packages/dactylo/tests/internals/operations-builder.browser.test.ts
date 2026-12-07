@@ -23,7 +23,11 @@ const LINK_URL = { href: 'https://example.com', title: 'Example' } as const
 
 const LINK_METADATA: Metadata = { origin: 'link' }
 
-const THREAD = { data: { pending: true }, id: 'thread-1', resolved: false }
+const DISCUSSION = {
+  data: { pending: true },
+  id: 'discussion-1',
+  resolved: false,
+}
 
 function contextWithLink(
   text: string,
@@ -61,13 +65,13 @@ describe('buildSplitTextOp', () => {
     expect(
       buildSplitTextOp(block, node, 2, 2, {
         metadata: node.metadata,
-        threads: [...node.threads],
+        discussions: [...node.discussions],
       }),
     ).toBeNull()
     expect(
       buildSplitTextOp(block, node, 0, node.text.length, {
         metadata: node.metadata,
-        threads: [...node.threads],
+        discussions: [...node.discussions],
       }),
     ).toBeNull()
   })
@@ -77,7 +81,7 @@ describe('buildSplitTextOp', () => {
     const middleMetadata = { isolated: true }
     const op = buildSplitTextOp(block, node, 3, 8, {
       metadata: middleMetadata,
-      threads: [THREAD],
+      discussions: [DISCUSSION],
     })
 
     if (!op) {
@@ -104,8 +108,8 @@ describe('buildSplitTextOp', () => {
     expect(op.after.marks).toEqual(node.marks)
     expect(op.middle.metadata).toEqual(middleMetadata)
     expect(op.after.metadata).toEqual(node.metadata)
-    expect(op.middle.threads).toEqual([THREAD])
-    expect(op.after.threads).toEqual(node.threads)
+    expect(op.middle.discussions).toEqual([DISCUSSION])
+    expect(op.after.discussions).toEqual(node.discussions)
     expect(op.middle.id).not.toBe(node.id)
     expect(op.after.id).not.toBe(node.id)
     expect(op.after.id).not.toBe(op.middle.id)
@@ -115,7 +119,7 @@ describe('buildSplitTextOp', () => {
     const { block, node } = contextWithLink('Hello')
     const op = buildSplitTextOp(block, node, 0, 3, {
       metadata: { isolated: true },
-      threads: [...node.threads],
+      discussions: [...node.discussions],
     })
 
     if (!op || !op.after) {
@@ -139,7 +143,7 @@ describe('buildSplitTextOp', () => {
     const { block, node } = contextWithLink('Hello')
     const op = buildSplitTextOp(block, node, 2, node.text.length, {
       metadata: node.metadata,
-      threads: [...node.threads],
+      discussions: [...node.discussions],
     })
 
     if (!op) {
@@ -156,7 +160,7 @@ describe('buildSplitTextOp', () => {
     const { block, context, node } = contextWithLink('Hello World')
     const op = buildSplitTextOp(block, node, 3, 8, {
       metadata: { isolated: true },
-      threads: [THREAD],
+      discussions: [DISCUSSION],
     })
 
     if (!op) {
@@ -190,9 +194,9 @@ describe('buildSplitTextOp', () => {
     expect(prefix.metadata).toEqual(node.metadata)
     expect(middle.metadata).toEqual({ isolated: true })
     expect(suffix.metadata).toEqual(node.metadata)
-    expect(prefix.threads).toEqual(node.threads)
-    expect(middle.threads).toEqual([THREAD])
-    expect(suffix.threads).toEqual(node.threads)
+    expect(prefix.discussions).toEqual(node.discussions)
+    expect(middle.discussions).toEqual([DISCUSSION])
+    expect(suffix.discussions).toEqual(node.discussions)
 
     const inverse = invertOp(context, op)
     const restored = applyOp(applied, inverse)

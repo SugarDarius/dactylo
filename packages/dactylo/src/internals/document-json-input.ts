@@ -19,12 +19,12 @@ import type {
 } from './blocks'
 import type {
   ToContentJson,
+  ToDiscussionsJsonInput,
   ToJsonInput,
   ToMarksJsonInput,
-  ToThreadsJsonInput,
 } from './document-json-schema'
 import { DactyloError } from './errors'
-import { createInlineThread } from './inline-threads'
+import { createInlineDiscussion } from './inline-discussions'
 import { createBaseMarks } from './marks'
 import type { Marks } from './marks'
 import {
@@ -46,17 +46,19 @@ import type { JsonObject } from './types'
 import { assertNever, isJsonObject, isJsonValue, isPlainObject } from './utils'
 
 /** JSON input schema for {@link TextNode}. */
-export type TextNodeJsonInput = ToThreadsJsonInput<
+export type TextNodeJsonInput = ToDiscussionsJsonInput<
   ToMarksJsonInput<ToJsonInput<TextNode>>
 >
 
 /** JSON input schema for {@link LinkNode}. */
-export type LinkNodeJsonInput = ToThreadsJsonInput<
+export type LinkNodeJsonInput = ToDiscussionsJsonInput<
   ToMarksJsonInput<ToJsonInput<LinkNode>>
 >
 
 /** JSON input schema for {@link MentionNode}. */
-export type MentionNodeJsonInput = ToThreadsJsonInput<ToJsonInput<MentionNode>>
+export type MentionNodeJsonInput = ToDiscussionsJsonInput<
+  ToJsonInput<MentionNode>
+>
 
 /** JSON input schema for {@link LineBreakNode}. */
 export type LineBreakNodeJsonInput = ToJsonInput<LineBreakNode>
@@ -342,28 +344,28 @@ export function validateMarks(
   }
 }
 
-/** Throws if `value` is not a valid {@link InlineThread}. */
-export function validateThreads(
+/** Throws if `value` is not a valid {@link InlineDiscussion}. */
+export function validateDiscussions(
   value: unknown,
   payload: Record<string, unknown>,
 ): void {
   if (!Array.isArray(value)) {
-    documentJsonInputError('threads must be an array.', payload)
+    documentJsonInputError('discussions must be an array.', payload)
   }
 
-  for (const thread of value) {
-    if (!isPlainObject(thread)) {
-      documentJsonInputError('Each thread must be a plain object.', payload)
+  for (const discussion of value) {
+    if (!isPlainObject(discussion)) {
+      documentJsonInputError('Each discussion must be a plain object.', payload)
     }
 
-    expectString(thread.id, 'threads.id', payload)
+    expectString(discussion.id, 'discussion.id', payload)
 
-    if (thread.resolved !== undefined) {
-      expectBoolean(thread.resolved, 'threads.resolved', payload)
+    if (discussion.resolved !== undefined) {
+      expectBoolean(discussion.resolved, 'discussion.resolved', payload)
     }
 
-    if (thread.data !== undefined && !isJsonValue(thread.data)) {
-      documentJsonInputError('threads.data must be a JSON value.', payload)
+    if (discussion.data !== undefined && !isJsonValue(discussion.data)) {
+      documentJsonInputError('discussion.data must be a JSON value.', payload)
     }
   }
 }
@@ -385,8 +387,8 @@ export function validateINodeFields(
     expectJsonObject(value.metadata, 'metadata', payload)
   }
 
-  if (value.threads !== undefined) {
-    validateThreads(value.threads, payload)
+  if (value.discussions !== undefined) {
+    validateDiscussions(value.discussions, payload)
   }
 }
 
@@ -579,8 +581,8 @@ export function createInlineNodeFromJsonInput(
         updatedAt: jsonNode.updatedAt
           ? new Date(jsonNode.updatedAt)
           : undefined,
-        threads: jsonNode.threads
-          ? jsonNode.threads.map((t) => createInlineThread(t))
+        discussions: jsonNode.discussions
+          ? jsonNode.discussions.map(createInlineDiscussion)
           : [],
       })
     }
@@ -596,8 +598,8 @@ export function createInlineNodeFromJsonInput(
           ? new Date(jsonNode.updatedAt)
           : undefined,
         url: jsonNode.url,
-        threads: jsonNode.threads
-          ? jsonNode.threads.map((t) => createInlineThread(t))
+        discussions: jsonNode.discussions
+          ? jsonNode.discussions.map(createInlineDiscussion)
           : [],
       })
     }
@@ -614,8 +616,8 @@ export function createInlineNodeFromJsonInput(
         updatedAt: jsonNode.updatedAt
           ? new Date(jsonNode.updatedAt)
           : undefined,
-        threads: jsonNode.threads
-          ? jsonNode.threads.map((t) => createInlineThread(t))
+        discussions: jsonNode.discussions
+          ? jsonNode.discussions.map(createInlineDiscussion)
           : [],
       })
     }

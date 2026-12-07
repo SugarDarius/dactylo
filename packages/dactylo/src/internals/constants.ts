@@ -219,34 +219,34 @@ export const EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME =
 export const EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME =
   'data-dactylo-superscript-mark' as const
 
-// --- {@link CommentableInlineNode} comment data attributes names --
+// --- {@link DiscussableInlineNode} comment data attributes names --
 
-/** Whether the commentable inline node is commented. */
-export const COMMENTABLE_NODE_COMMENTED_DATA_NAME =
-  'data-dactylo-commented' as const
-/** Whether the commentable inline node owns unresolved threads. */
-export const COMMENTABLE_NODE_UNRESOLVED_DATA_NAME =
-  'data-dactylo-comment-unresolved' as const
+/** Whether the discussable inline node is discussed. */
+export const DISCUSSABLE_NODE_DISCUSSED_DATA_NAME =
+  'data-dactylo-discussed' as const
+/** Whether the discussable inline node owns unresolved discussions. */
+export const DISCUSSABLE_NODE_DISCUSSION_UNRESOLVED_DATA_NAME =
+  'data-dactylo-discussion-unresolved' as const
 /**
- * The deep level of the commentable inline node in the comment tree:
- *  - `1` for one unresolved thread
- *  - `2` for two unresolved threads
+ * The deep level of the discussable inline node in the comment tree:
+ *  - `1` for one unresolved discussion
+ *  - `2` for two unresolved discussions
  *  - etc…
  */
-export const COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME =
-  'data-dactylo-comment-level' as const
-/** The IDs of the threads that overlap with the commentable inline node. */
-export const COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME =
-  'data-dactylo-comment-overlap-thread-ids' as const
+export const DISCUSSABLE_NODE_DISCUSSION_LEVEL_DATA_NAME =
+  'data-dactylo-discussion-level' as const
+/** The IDs of the discussions that overlap with the discussable inline node. */
+export const DISCUSSABLE_NODE_DISCUSSIONS_OVERLAP_IDS_DATA_NAME =
+  'data-dactylo-discussions-overlap-ids' as const
 /**
- * The current thread ID of the commentable inline node based on the comment level
+ * The current discussion ID of the discussable inline node based on the discussion level
  * as a LIFO (Last In First Out) stack:
- *  - Level 1: the thread ID is set to the first ID in the stack
- *  - Level 2: the thread ID is set to the second ID in the stack
+ *  - Level 1: the discussion ID is set to the first ID in the stack
+ *  - Level 2: the discussion ID is set to the second ID in the stack
  *  - etc…
  */
-export const COMMENTABLE_NODE_THREAD_ID_DATA_NAME =
-  'data-dactylo-thread-id' as const
+export const DISCUSSABLE_NODE_DISCUSSION_ID_DATA_NAME =
+  'data-dactylo-discussion-id' as const
 
 /** Text node attribute name. */
 export const TEXT_NODE_ATTR_NAME = 'dactylo-text-node' as const

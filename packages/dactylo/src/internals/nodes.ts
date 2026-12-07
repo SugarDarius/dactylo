@@ -9,8 +9,8 @@
  */
 
 import type { LBNM, LNM, MNED, MNM, TNM } from './augmentation'
-import { areThreadsEqual } from './inline-threads'
-import type { InlineThread } from './inline-threads'
+import { areDiscussionsEqual } from './inline-discussions'
+import type { InlineDiscussion } from './inline-discussions'
 import { createBaseMarks, isMarksEqual } from './marks'
 import type { Marks } from './marks'
 import { generateRandomId } from './random-id'
@@ -47,16 +47,16 @@ export interface INode<M extends Metadata = Metadata> {
   readonly metadata: M
 }
 
-/** Inline nodes that can own inline threads. */
-export interface CommentableNode<
+/** Inline nodes that can own inline discussions. */
+export interface DiscussableNode<
   M extends Metadata = Metadata,
 > extends INode<M> {
-  /** Inline threads sitting on the node. */
-  readonly threads: readonly InlineThread[]
+  /** Inline discussions sitting on the node. */
+  readonly discussions: readonly InlineDiscussion[]
 }
 
 /** Node representing a text -- default node type. */
-export interface TextNode extends CommentableNode<TNM> {
+export interface TextNode extends DiscussableNode<TNM> {
   readonly __type: 'text'
 
   /** Text content of the node. */
@@ -67,7 +67,7 @@ export interface TextNode extends CommentableNode<TNM> {
 }
 
 /** Node representing a link. */
-export interface LinkNode extends CommentableNode<LNM> {
+export interface LinkNode extends DiscussableNode<LNM> {
   readonly __type: 'link'
 
   /** URL of the link. */
@@ -87,7 +87,7 @@ export interface LinkNode extends CommentableNode<LNM> {
 }
 
 /** Node representing a mention. */
-export interface MentionNode extends CommentableNode<MNM> {
+export interface MentionNode extends DiscussableNode<MNM> {
   readonly __type: 'mention'
 
   /** Entity related to the mention. */
@@ -117,8 +117,8 @@ export type InlineNode = TextNode | LinkNode | LineBreakNode | MentionNode
 /** Allowed nodes with editable text.*/
 export type InlineNodeWithEditableText = TextNode | LinkNode
 
-/** Allowed nodes with editable text and commentable nodes. */
-export type CommentableInlineNode = TextNode | LinkNode | MentionNode
+/** Allowed nodes with editable text and discussable nodes. */
+export type DiscussableInlineNode = TextNode | LinkNode | MentionNode
 
 /** Generates a 24 characters long unique node ID. */
 export function generateNodeId(): NodeId {
@@ -133,7 +133,7 @@ export function createTextNode(opts: {
   text: string
   metadata?: TNM
   marks?: Marks
-  threads?: InlineThread[]
+  discussions?: InlineDiscussion[]
   createdAt?: Date
   updatedAt?: Date | null
 }): TextNode {
@@ -144,7 +144,7 @@ export function createTextNode(opts: {
     marks: opts.marks ?? createBaseMarks(),
     metadata: (opts.metadata ?? {}) as TNM,
     text: sanitizeText(opts.text),
-    threads: opts.threads ?? [],
+    discussions: opts.discussions ?? [],
     updatedAt: opts.updatedAt ?? null,
   }
 }
@@ -187,7 +187,7 @@ export function createLinkNode(opts: {
   metadata?: LNM
   text: string
   marks?: Marks
-  threads?: InlineThread[]
+  discussions?: InlineDiscussion[]
   createdAt?: Date
   updatedAt?: Date | null
 }): LinkNode {
@@ -202,7 +202,7 @@ export function createLinkNode(opts: {
       href: sanitizeLinkHref(opts.url.href),
       title: sanitizeText(opts.url.title),
     },
-    threads: opts.threads ?? [],
+    discussions: opts.discussions ?? [],
     updatedAt: opts.updatedAt ?? null,
   }
 }
@@ -219,7 +219,7 @@ export function createMentionNode(opts: {
     data: MNED
   }
   metadata?: MNM
-  threads?: InlineThread[]
+  discussions?: InlineDiscussion[]
   createdAt?: Date
   updatedAt?: Date | null
 }): MentionNode {
@@ -230,7 +230,7 @@ export function createMentionNode(opts: {
       data: opts.entity.data,
       id: opts.entity.id,
     },
-    threads: opts.threads ?? [],
+    discussions: opts.discussions ?? [],
     id: generateNodeId(),
     metadata: (opts.metadata ?? {}) as MNM,
     updatedAt: opts.updatedAt ?? null,
@@ -249,10 +249,10 @@ export function isInlineNodeWithEditableText(
   return isTextNode(node) || isLinkNode(node)
 }
 
-/** Whether the node is a commentable node. */
-export function isCommentableInlineNode(
+/** Whether the node is a discussable node. */
+export function isDiscussableInlineNode(
   node: InlineNode,
-): node is CommentableInlineNode {
+): node is DiscussableInlineNode {
   return isTextNode(node) || isLinkNode(node) || isMentionNode(node)
 }
 
@@ -318,7 +318,7 @@ export function createFromInlineWithEditableText(
     marks?: Marks
     metadata?: Metadata
     text?: string
-    threads?: InlineThread[]
+    discussions?: InlineDiscussion[]
   },
 ): InlineNodeWithEditableText {
   const type = node.__type
@@ -328,7 +328,7 @@ export function createFromInlineWithEditableText(
         marks: opts.marks ?? node.marks,
         metadata: opts.metadata ?? node.metadata,
         text: opts.text ?? node.text,
-        threads: opts.threads ?? [...node.threads],
+        discussions: opts.discussions ?? [...node.discussions],
       })
     }
     case 'link': {
@@ -336,7 +336,7 @@ export function createFromInlineWithEditableText(
         marks: opts.marks ?? node.marks,
         metadata: opts.metadata ?? node.metadata,
         text: opts.text ?? node.text,
-        threads: opts.threads ?? [...node.threads],
+        discussions: opts.discussions ?? [...node.discussions],
         url: node.url,
       })
     }
@@ -509,7 +509,7 @@ export function canJoinAtMergeSeam(
     return false
   }
 
-  if (!areThreadsEqual(left.threads, right.threads)) {
+  if (!areDiscussionsEqual(left.discussions, right.discussions)) {
     return false
   }
 
@@ -583,7 +583,7 @@ export function coalesceInlineNodes(
     if (
       pending &&
       isMarksEqual(pending.marks, node.marks) &&
-      areThreadsEqual(pending.threads, node.threads)
+      areDiscussionsEqual(pending.discussions, node.discussions)
     ) {
       pending = {
         __type: pending.__type,
@@ -593,7 +593,7 @@ export function coalesceInlineNodes(
         metadata: pending.metadata,
         text: pending.text + node.text,
         updatedAt: pending.updatedAt,
-        threads: pending.threads,
+        discussions: pending.discussions,
       }
     } else {
       if (pending) {

@@ -30,7 +30,7 @@ import type {
   TextSpanInRange,
 } from './selection'
 import {
-  appendCommentableSpansInRangeFromBlock,
+  appendDiscussableSpansInRangeFromBlock,
   appendTextSpansInRangeFromBlock,
   createRange,
   cursorAtBlockEnd,
@@ -650,16 +650,16 @@ export function collectTextSpansInRange(
 
 /**
  * Same walk as {@link collectTextSpansInRange}, but includes mentions.
- * Mentions are commentable and atomic (`from: 0, to: 0`).
+ * Mentions are discussable and atomic (`from: 0, to: 0`).
  */
-export function collectCommentableSpansInRange(
+export function collectDiscussableSpansInRange(
   state: DocumentState,
   range: RangeSelection,
 ): TextSpanInRange[] {
   return collectSpansInRange(
     state,
     range,
-    appendCommentableSpansInRangeFromBlock,
+    appendDiscussableSpansInRangeFromBlock,
   )
 }
 

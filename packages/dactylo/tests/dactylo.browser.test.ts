@@ -42,7 +42,7 @@ import type { HistoryEvent } from '../src/internals/history'
 import { isMarkEnabled } from '../src/internals/marks'
 import {
   generateNodeId,
-  isCommentableInlineNode,
+  isDiscussableInlineNode,
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isLinkNode,
@@ -4247,9 +4247,13 @@ describe('Dactylo isolateText', () => {
   })
 })
 
-describe('Dactylo addThread', () => {
-  const thread = { data: { pending: true }, id: 'thread-1' }
-  const stamped = { data: { pending: true }, id: 'thread-1', resolved: false }
+describe('Dactylo addDiscussion', () => {
+  const discussion = { data: { pending: true }, id: 'discussion-1' }
+  const stamped = {
+    data: { pending: true },
+    id: 'discussion-1',
+    resolved: false,
+  }
 
   test('a caret is a no-op', () => {
     const editor = makeTypingEditor()
@@ -4257,7 +4261,7 @@ describe('Dactylo addThread', () => {
     typeText(editor, 'Hello')
     const before = snapshot(editor.getContext())
 
-    expect(editor.nodes.commands.addThread({ thread })).toEqual([])
+    expect(editor.nodes.commands.addDiscussion({ discussion })).toEqual([])
     expect(snapshot(editor.getContext())).toEqual(before)
   })
 
@@ -4285,11 +4289,11 @@ describe('Dactylo addThread', () => {
       throw new Error('Expected a mention')
     }
 
-    const ids = editor.nodes.commands.addThread({
+    const ids = editor.nodes.commands.addDiscussion({
       blockId,
       from: 0,
       nodeId: jane.id,
-      thread,
+      discussion,
       to: 0,
     })
 
@@ -4299,7 +4303,7 @@ describe('Dactylo addThread', () => {
     }
 
     expect(ids).toEqual([jane.id])
-    expect(after.threads).toEqual([stamped])
+    expect(after.discussions).toEqual([stamped])
   })
 
   test('stamps a range over text, a mention, and a link', () => {
@@ -4334,7 +4338,7 @@ describe('Dactylo addThread', () => {
       throw new Error('Expected hello / mention / link / world')
     }
 
-    const ids = editor.nodes.commands.addThread({
+    const ids = editor.nodes.commands.addDiscussion({
       at: createRange(
         { blockId, nodeId: hello.id, offset: 0 },
         {
@@ -4343,17 +4347,17 @@ describe('Dactylo addThread', () => {
           offset: world.__type === 'text' ? world.text.length : 0,
         },
       ),
-      thread,
+      discussion,
     })
 
     const after = nthInlineBlock(editor.getContext(), 1)
     expect(after.content).toHaveLength(4)
 
     for (const node of after.content) {
-      if (!isCommentableInlineNode(node)) {
-        throw new Error('Expected commentable nodes')
+      if (!isDiscussableInlineNode(node)) {
+        throw new Error('Expected discussable nodes')
       }
-      expect(node.threads).toEqual([stamped])
+      expect(node.discussions).toEqual([stamped])
     }
 
     const [, mentionAfter, linkAfter] = after.content
@@ -4396,11 +4400,11 @@ describe('Dactylo addThread', () => {
       throw new Error('Expected a link')
     }
 
-    const ids = editor.nodes.commands.addThread({
+    const ids = editor.nodes.commands.addDiscussion({
       blockId,
       from: 3,
       nodeId: docs.id,
-      thread,
+      discussion,
       to: 8,
     })
 
@@ -4418,9 +4422,9 @@ describe('Dactylo addThread', () => {
     }
 
     expect(ids).toEqual([middle.id])
-    expect(middle.threads).toEqual([stamped])
-    expect(prefix.threads).toEqual([])
-    expect(suffix.threads).toEqual([])
+    expect(middle.discussions).toEqual([stamped])
+    expect(prefix.discussions).toEqual([])
+    expect(suffix.discussions).toEqual([])
     expect(middle.url).toEqual(docs.url)
   })
 })

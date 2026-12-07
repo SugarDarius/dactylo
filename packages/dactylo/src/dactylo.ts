@@ -3,7 +3,7 @@ import type {
   CBM,
   DBM,
   HBM,
-  ITD,
+  IDD,
   LBNM,
   LNM,
   MNED,
@@ -418,7 +418,7 @@ export type DactyloCommand =
   /** Inline nodes commands. */
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
-  | 'nodes/add-thread'
+  | 'nodes/add-discussion'
 
   /** Mentions commands. */
   | 'mentions/confirm-buffer'
@@ -1331,10 +1331,10 @@ export interface DactyloInlineNodesCommands {
   ) => NodeId[]
 
   /**
-   * Adds a thread to a text run.
+   * Adds a discussion to a text run.
    *
-   * Carves `[from, to)` out of a range of {@link CommentableInlineNode}.
-   * Writes threads in the middle. Cursor / no text spans is a no-op.
+   * Carves `[from, to)` out of a range of {@link DiscussableInlineNode}.
+   * Writes discussions in the middle. Cursor / no text spans is a no-op.
    *
    * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
    * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
@@ -1343,22 +1343,22 @@ export interface DactyloInlineNodesCommands {
    *
    * @example
    * ```ts
-   * // Adds a thread at the given block and node.
-   * const threaded = editor.nodes.commands.addThread({
+   * // Adds a discussion at the given block and node.
+   * const nodeIds = editor.nodes.commands.addDiscussion({
    *   blockId,
    *   nodeId,
    *   from: 3,
    *   to: 8,
-   *   thread: { id: 'thread-123', resolved: false, data: { name: 'John Doe' } },
+   *   discussion: { id: 'discussion-123', resolved: false, data: { name: 'John Doe' } },
    * })
    *
-   * // Adds a thread at the current range selection.
-   * const threaded = editor.nodes.commands.addThread({
-   *   thread: { id: 'thread-123', resolved: false, data: { name: 'John Doe' } },
+   * // Adds a discussion at the current range selection.
+   * const nodeIds = editor.nodes.commands.addDiscussion({
+   *   discussion: { id: 'discussion-123', resolved: false, data: { name: 'John Doe' } },
    * })
    * ```
    */
-  readonly addThread: (
+  readonly addDiscussion: (
     opts: (
       | {
           blockId: BlockId
@@ -1370,15 +1370,15 @@ export interface DactyloInlineNodesCommands {
           at?: RangeSelection | null
         }
     ) & {
-      /** Thread to add. */
-      thread: {
+      /** Discussion to add. */
+      discussion: {
         id: string
         resolved?: boolean
-        data?: ITD
+        data?: IDD
       }
 
       /**
-       * When `false`, skip the undo stack.
+       * When `false`, skip pushing to the undo stack.
        * Defaults to `true`.
        */
       pushToHistory?: boolean
@@ -3044,17 +3044,17 @@ export class Dactylo {
     return {
       commands: {
         /**
-         * Adds a thread to a text run.
+         * Adds a discussion to a text run.
          *
-         * Carves `[from, to)` out of a range of {@link CommentableInlineNode}.
-         * Writes threads in the middle. Cursor / no text spans is a no-op.
+         * Carves `[from, to)` out of a range of {@link DiscussableInlineNode}.
+         * Writes discussions in the middle. Cursor / no text spans is a no-op.
          *
          * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
          * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
          *
          * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
          */
-        addThread: (
+        addDiscussion: (
           opts: (
             | {
                 blockId: BlockId
@@ -3066,15 +3066,15 @@ export class Dactylo {
                 at?: RangeSelection | null
               }
           ) & {
-            /** Thread to add. */
-            thread: {
+            /** Discussion to add. */
+            discussion: {
               id: string
               resolved?: boolean
-              data?: ITD
+              data?: IDD
             }
 
             /**
-             * When `false`, skip the undo stack.
+             * When `false`, skip pushing to the undo stack.
              * Defaults to `true`.
              */
             pushToHistory?: boolean
@@ -3082,8 +3082,8 @@ export class Dactylo {
           source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
         ) =>
           this.#safeExecuteCommand(
-            'nodes/add-thread',
-            () => this.#pipeline.addThread(opts, source),
+            'nodes/add-discussion',
+            () => this.#pipeline.addDiscussion(opts, source),
             emptyArray<NodeId>,
             { payload: { opts, source } },
           ),

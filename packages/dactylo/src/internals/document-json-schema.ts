@@ -1,4 +1,4 @@
-import type { ITD } from './augmentation'
+import type { IDD } from './augmentation'
 import type { Marks } from './marks'
 import type { DateToString, WithUnlessArray } from './types'
 
@@ -59,17 +59,17 @@ export type ToMarksJsonInput<T> = T extends unknown
   : never
 
 /**
- * Makes `threads` property optional in the JSON input schema.
- * And ensures that `data` is seeded in the input if it's defined in the augmented type {@link ITD}.
+ * Makes `discussions` property optional in the JSON input schema.
+ * And ensures that `data` is seeded in the input if it's defined in the augmented type {@link IDD}.
  */
-export type ToThreadsJsonInput<T> = T extends unknown
-  ? 'threads' extends keyof T
-    ? Omit<T, 'threads'> &
+export type ToDiscussionsJsonInput<T> = T extends unknown
+  ? 'discussions' extends keyof T
+    ? Omit<T, 'discussions'> &
         WithUnlessArray<
-          'threads',
+          'discussions',
           { readonly id: string; resolved?: boolean },
           'data',
-          ITD
+          IDD
         >
     : T
   : never

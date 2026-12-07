@@ -3,7 +3,7 @@ import type {
   CBM,
   DBM,
   HBM,
-  ITD,
+  IDD,
   LBNM,
   LNM,
   MNED,
@@ -2975,12 +2975,12 @@ export class TransactionPipeline {
   }
 
   /**
-   * Adds a thread to a text run: carves `[from, to)` out of a {@link CommentableInlineNode}
-   * and writes threads in the middle. Cursor / no text spans is a no-op.
+   * Adds a discussion to a text run: carves `[from, to)` out of a {@link DiscussableInlineNode}
+   * and writes discussions in the middle. Cursor / no text spans is a no-op.
    *
    * Returns the {@link InlineNode} ids, or en empty array when nothing was applied.
    */
-  addThread(
+  addDiscussion(
     opts: (
       | {
           blockId: BlockId
@@ -2992,17 +2992,19 @@ export class TransactionPipeline {
           at?: RangeSelection | null
         }
     ) & {
-      thread: {
+      discussion: {
         id: string
         resolved?: boolean
-        data?: ITD
+        data?: IDD
       }
-
       pushToHistory?: boolean
     },
     source: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ): NodeId[] {
-    const tuple = this.#operationsEngine.buildAddThreadOps(this.#context, opts)
+    const tuple = this.#operationsEngine.buildAddDiscussionOps(
+      this.#context,
+      opts,
+    )
 
     if (tuple === null) {
       return []
@@ -3012,7 +3014,7 @@ export class TransactionPipeline {
     const { ops, label, skipHistory } = intent
 
     this.#commit(ops, {
-      label: transactionPolicyLabel('nodes', 'add-thread', label),
+      label: transactionPolicyLabel('nodes', 'add-discussion', label),
       pushToHistory: !skipHistory,
       source,
     })

@@ -2,7 +2,7 @@ import { findFirstInlineNodeInBlock, findLastInlineNodeInBlock } from './blocks'
 import type { BlockId, BlockWithInlineContent } from './blocks'
 import {
   getInlineNodeTextLength,
-  isCommentableInlineNode,
+  isDiscussableInlineNode,
   isInlineNodeWithEditableText,
   isLineBreakNode,
   isMentionNode,
@@ -256,7 +256,7 @@ export function appendTextSpansInRangeFromBlock(
  * the editable-text collector — here they are pushed as `{ from: 0, to: 0 }`
  * whenever the range covers them.
  */
-export function appendCommentableSpansInRangeFromBlock(
+export function appendDiscussableSpansInRangeFromBlock(
   incomingSpans: TextSpanInRange[],
   blockId: BlockId,
   content: readonly InlineNode[],
@@ -269,7 +269,7 @@ export function appendCommentableSpansInRangeFromBlock(
 
   for (let ni = fromNi; ni <= toNi; ni += 1) {
     const node = content[ni]
-    if (!node || !isCommentableInlineNode(node)) {
+    if (!node || !isDiscussableInlineNode(node)) {
       continue
     }
 

@@ -206,15 +206,15 @@ const USERS = [
   },
 ] as const
 
-const THREADS = [
+const DISCUSSIONS = [
   {
-    id: 'thread-1',
+    id: 'discussion-1',
     authorId: 'aurelien@liveblocks.io',
-    body: 'This intro is a good place to try comments.',
+    body: 'This intro is a good place to try discussions.',
   },
 ] as const
 
-type UnresolvedThreadItem = {
+type UnresolvedDiscussionItem = {
   id: string
   quote: string
 }
@@ -229,10 +229,12 @@ function quoteFromNode(node: InlineNode): string {
   return ''
 }
 
-// @todo: move this as first class citizen inside Dactylo
-function collectUnresolvedThreads(editor: Dactylo): UnresolvedThreadItem[] {
+// @todo: move this as a first class citizen api inside Dactylo
+function collectUnresolvedDiscussions(
+  editor: Dactylo,
+): UnresolvedDiscussionItem[] {
   const { state } = editor.getContext()
-  const byId = new Map<string, UnresolvedThreadItem>()
+  const byId = new Map<string, UnresolvedDiscussionItem>()
 
   for (const blockId of state.blockOrderById) {
     const block = state.blocks.get(blockId)
@@ -241,19 +243,19 @@ function collectUnresolvedThreads(editor: Dactylo): UnresolvedThreadItem[] {
     }
 
     for (const node of block.content) {
-      if (!('threads' in node)) {
+      if (!('discussions' in node)) {
         continue
       }
 
       const quote = quoteFromNode(node)
-      for (const thread of node.threads) {
-        if (thread.resolved) {
+      for (const discussion of node.discussions) {
+        if (discussion.resolved) {
           continue
         }
 
-        const existing = byId.get(thread.id)
-        byId.set(thread.id, {
-          id: thread.id,
+        const existing = byId.get(discussion.id)
+        byId.set(discussion.id, {
+          id: discussion.id,
           quote: existing ? `${existing.quote}${quote}` : quote,
         })
       }
@@ -925,7 +927,7 @@ export function Toolbar() {
   const commands = useInsertCommands()
   const cursor = useCursorSelection()
   const range = useRangeSelection()
-  const { addThread } = useInlineNodes()
+  const { addDiscussion } = useInlineNodes()
   const { read } = useBlocks()
 
   const blockId =
@@ -1105,8 +1107,8 @@ export function Toolbar() {
           <ActionButton
             disabled={!canEdit || range === null}
             onClick={() => {
-              addThread({
-                thread: {
+              addDiscussion({
+                discussion: {
                   data: { awaiting: false },
                   id: crypto.randomUUID(),
                 },
@@ -1115,7 +1117,7 @@ export function Toolbar() {
             onMouseDown={(event) => {
               event.preventDefault()
             }}
-            tooltipContent='Start thread'
+            tooltipContent='Start discussion'
           >
             <MessageSquarePlus className='size-3.5' />
           </ActionButton>
@@ -1868,25 +1870,29 @@ export function EmojisTriggerSuggestions() {
   )
 }
 
-function ThreadsSidebar() {
+function DiscussionsSidebar() {
   const { editor } = useComposer()
-  const [items, setItems] = useState(() => collectUnresolvedThreads(editor))
+  const [items, setItems] = useState(() => collectUnresolvedDiscussions(editor))
 
   useTransactionDidApplyListener(() => {
-    setItems(collectUnresolvedThreads(editor))
+    setItems(collectUnresolvedDiscussions(editor))
   })
 
   return (
     <aside className='border-border flex w-64 shrink-0 flex-col border-l px-3 py-2'>
       <div className='text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase'>
-        Unresolved threads
+        Unresolved discussions
       </div>
       {items.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>No unresolved threads</p>
+        <p className='text-muted-foreground text-sm'>
+          No unresolved discussions
+        </p>
       ) : (
         <ul className='flex flex-col gap-2 overflow-y-auto'>
           {items.map((item) => {
-            const catalog = THREADS.find((thread) => thread.id === item.id)
+            const catalog = DISCUSSIONS.find(
+              (discussion) => discussion.id === item.id,
+            )
             const author = catalog
               ? USERS.find((user) => user.id === catalog.authorId)
               : undefined
@@ -1915,7 +1921,9 @@ function ThreadsSidebar() {
                         {author.fullName}
                       </div>
                     ) : null}
-                    <p className='text-sm'>{catalog?.body ?? 'New thread'}</p>
+                    <p className='text-sm'>
+                      {catalog?.body ?? 'New discussion'}
+                    </p>
                   </div>
                 </div>
               </li>
@@ -1977,9 +1985,9 @@ export function Editor({
                   {
                     text: 'Type ',
                     type: 'text',
-                    threads: [
+                    discussions: [
                       {
-                        id: 'thread-1',
+                        id: 'discussion-1',
                         data: {
                           awaiting: false,
                         },
@@ -2081,7 +2089,7 @@ export function Editor({
             <CommandTriggerSuggestions />
             <EmojisTriggerSuggestions />
           </Composer.Editable>
-          <ThreadsSidebar />
+          <DiscussionsSidebar />
         </div>
       </Composer.Root>
     </div>

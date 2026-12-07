@@ -180,14 +180,14 @@ describe('validateDocumentJsonInput', () => {
     ).not.toThrow()
   })
 
-  test('accepts optional threads on a text node', () => {
+  test('accepts optional discussions on a text node', () => {
     expect(() =>
       validateDocumentJsonInput(
         documentOf(
           paragraph([
             {
               ...textNode(),
-              threads: [{ data: { awaiting: true }, id: 'thread-1' }],
+              discussions: [{ data: { awaiting: true }, id: 'discussion-1' }],
             },
           ]),
         ),
@@ -280,14 +280,14 @@ describe('validateDocumentJsonInput', () => {
       name: 'content not an array',
     },
     {
-      json: documentOf(paragraph([{ ...textNode(), threads: 'nope' }])),
-      name: 'threads not an array',
+      json: documentOf(paragraph([{ ...textNode(), discussions: 'nope' }])),
+      name: 'discussions not an array',
     },
     {
       json: documentOf(
-        paragraph([{ ...textNode(), threads: [{ resolved: false }] }]),
+        paragraph([{ ...textNode(), discussions: [{ resolved: false }] }]),
       ),
-      name: 'thread missing id',
+      name: 'discussion missing id',
     },
   ])('rejects $name', ({ json }) => {
     expectSchemaError(json)

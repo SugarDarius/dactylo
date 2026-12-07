@@ -46,7 +46,7 @@ export type {
   CBM,
   DBM,
   HBM,
-  ITD,
+  IDD,
   LBNM,
   LNM,
   MNED,
@@ -72,6 +72,7 @@ export type {
   QuoteBlock,
 } from './internals/blocks'
 export {
+  isBlockWithInlineContent,
   isBulletListItemBlock,
   isCheckboxListItemBlock,
   isDividerBlock,
@@ -103,11 +104,11 @@ export {
   CHECKBOX_LIST_ITEM_MARKER_ATTR_NAME,
   CHECKBOX_LIST_ITEM_MARKER_INPUT_ATTR_NAME,
   COMMAND_TRIGGER_QUERY_DATA_NAME,
-  COMMENTABLE_NODE_COMMENT_LEVEL_DATA_NAME,
-  COMMENTABLE_NODE_COMMENT_OVERLAP_THREAD_IDS_DATA_NAME,
-  COMMENTABLE_NODE_COMMENTED_DATA_NAME,
-  COMMENTABLE_NODE_THREAD_ID_DATA_NAME,
-  COMMENTABLE_NODE_UNRESOLVED_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSED_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSION_ID_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSION_LEVEL_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSION_UNRESOLVED_DATA_NAME,
+  DISCUSSABLE_NODE_DISCUSSIONS_OVERLAP_IDS_DATA_NAME,
   DIVIDER_BLOCK_ATTR_NAME,
   DIVIDER_SEPARATOR_ATTR_NAME,
   DOM_SPACE_UNICODE_CODEPOINT,
@@ -185,13 +186,14 @@ export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
 export type { IMECompositionEvent } from './internals/ime-composition-manager'
 export type { InlineBufferPointer } from './internals/inline-buffer'
-export type { InlineThread } from './internals/inline-threads'
+export type { InlineDiscussion } from './internals/inline-discussions'
 export type { MarkKey, Marks } from './internals/marks'
 export type {
   ExtractMentionQuery,
   MentionWithContext,
 } from './internals/mention'
 export type {
+  DiscussableInlineNode,
   InlineNode,
   InlineNodeWithEditableText,
   LinkNode,
@@ -200,6 +202,7 @@ export type {
   TextNode,
 } from './internals/nodes'
 export {
+  isDiscussableInlineNode,
   isLineBreakNode,
   isLinkNode,
   isMentionNode,

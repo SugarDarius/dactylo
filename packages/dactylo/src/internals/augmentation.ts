@@ -67,7 +67,7 @@ export type DactyloExtendableTypes =
   | 'LineBreakNodeMetadata'
   | 'MentionNodeMetadata'
   | 'MentionNodeEntityData'
-  | 'InlineThreadData'
+  | 'InlineDiscussionData'
 
 /** Hover message shown when a {@link DactyloTypes} override for `K` is invalid. */
 export type MakeErrorString<
@@ -184,9 +184,9 @@ export type MNED = GetOverride<
   'is not a valid `JsonValue` value'
 >
 
-/** Extended type for {@link InlineThread}'s `data`. */
-export type ITD = GetOverride<
-  'InlineThreadData',
+/** Extended type for {@link InlineDiscussion}'s `data`. */
+export type IDD = GetOverride<
+  'InlineDiscussionData',
   JsonValue,
   'is not a valid `JsonValue` value'
 >

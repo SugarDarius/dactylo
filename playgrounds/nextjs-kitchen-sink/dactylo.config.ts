@@ -14,7 +14,7 @@ declare global {
       role: string
     }
 
-    InlineThreadData: {
+    InlineDiscussionData: {
       awaiting: boolean
     }
   }
