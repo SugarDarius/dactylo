@@ -201,11 +201,6 @@ describe('createInlineNodeFromJsonInput', () => {
 
   test('mints discussable nodes with discussions from JSON', () => {
     const discussion = { data: { pending: true }, id: 'discussion-1' }
-    const stamped = {
-      data: { pending: true },
-      id: 'discussion-1',
-      resolved: false,
-    }
     const text = createInlineNodeFromJsonInput(
       { ...textJson(), discussions: [discussion] },
       JSON_OPTS,
@@ -238,9 +233,16 @@ describe('createInlineNodeFromJsonInput', () => {
       return
     }
 
-    expect(text.discussions).toEqual([stamped])
-    expect(link.discussions).toEqual([stamped])
-    expect(mention.discussions).toEqual([stamped])
+    for (const node of [text, link, mention]) {
+      expect(node.discussions).toHaveLength(1)
+      expect(node.discussions[0]).toMatchObject({
+        data: { pending: true },
+        id: 'discussion-1',
+        resolved: false,
+        updatedAt: null,
+      })
+      expect(node.discussions[0]?.createdAt).toBeInstanceOf(Date)
+    }
   })
 
   test('defaults omitted discussion data to an empty object', () => {
@@ -254,9 +256,38 @@ describe('createInlineNodeFromJsonInput', () => {
       return
     }
 
-    expect(node.discussions).toEqual([
-      { data: {}, id: 'discussion-1', resolved: false },
-    ])
+    expect(node.discussions).toHaveLength(1)
+    expect(node.discussions[0]).toMatchObject({
+      data: {},
+      id: 'discussion-1',
+      resolved: false,
+      updatedAt: null,
+    })
+    expect(node.discussions[0]?.createdAt).toBeInstanceOf(Date)
+  })
+
+  test('parses JSON discussion dates onto the discussion', () => {
+    const node = createInlineNodeFromJsonInput(
+      {
+        ...textJson(),
+        discussions: [
+          {
+            createdAt: CREATED_AT,
+            id: 'discussion-1',
+            updatedAt: UPDATED_AT,
+          },
+        ],
+      },
+      JSON_OPTS,
+    )
+
+    expect(isTextNode(node)).toBe(true)
+    if (!isTextNode(node)) {
+      return
+    }
+
+    expect(node.discussions[0]?.createdAt.toISOString()).toBe(CREATED_AT)
+    expect(node.discussions[0]?.updatedAt?.toISOString()).toBe(UPDATED_AT)
   })
 
   test('fills omitted metadata from initialMetadata and merges partial marks', () => {

@@ -21,6 +21,12 @@ export interface InlineDiscussion {
    * Defaults to `{}`.
    */
   readonly data: IDD
+
+  /** When the discussion was created.  */
+  readonly createdAt: Date
+
+  /** When the discussion was last updated. */
+  readonly updatedAt: Date | null
 }
 
 /** Creates an inline discussion. */
@@ -28,11 +34,15 @@ export function createInlineDiscussion(opts: {
   id: string
   resolved?: boolean
   data?: IDD
+  createdAt?: Date
+  updatedAt?: Date | null
 }): InlineDiscussion {
   return {
     id: opts.id,
     resolved: opts.resolved ?? false,
     data: opts.data ?? ({} as IDD),
+    createdAt: opts.createdAt ?? new Date(),
+    updatedAt: opts.updatedAt ?? null,
   }
 }
 

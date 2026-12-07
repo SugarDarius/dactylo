@@ -285,4 +285,22 @@ describe('WithUnlessArray', () => {
       type: 'text'
     }>().not.toExtend<TextNodeJsonInput>()
   })
+
+  test('TextNodeJsonInput accepts optional ISO discussion dates and rejects Date', () => {
+    expectTypeOf<{
+      discussions: [{ createdAt: string; id: string; updatedAt: null }]
+      text: string
+      type: 'text'
+    }>().toExtend<TextNodeJsonInput>()
+    expectTypeOf<{
+      discussions: [{ id: string; updatedAt: string }]
+      text: string
+      type: 'text'
+    }>().toExtend<TextNodeJsonInput>()
+    expectTypeOf<{
+      discussions: [{ createdAt: Date; id: string }]
+      text: string
+      type: 'text'
+    }>().not.toExtend<TextNodeJsonInput>()
+  })
 })

@@ -195,6 +195,27 @@ describe('validateDocumentJsonInput', () => {
     ).not.toThrow()
   })
 
+  test('accepts optional ISO dates on a discussion', () => {
+    expect(() =>
+      validateDocumentJsonInput(
+        documentOf(
+          paragraph([
+            {
+              ...textNode(),
+              discussions: [
+                {
+                  createdAt: CREATED_AT,
+                  id: 'discussion-1',
+                  updatedAt: null,
+                },
+              ],
+            },
+          ]),
+        ),
+      ),
+    ).not.toThrow()
+  })
+
   test.each([
     { json: null, name: 'null' },
     { json: [], name: 'array' },
@@ -288,6 +309,28 @@ describe('validateDocumentJsonInput', () => {
         paragraph([{ ...textNode(), discussions: [{ resolved: false }] }]),
       ),
       name: 'discussion missing id',
+    },
+    {
+      json: documentOf(
+        paragraph([
+          {
+            ...textNode(),
+            discussions: [{ createdAt: 1, id: 'discussion-1' }],
+          },
+        ]),
+      ),
+      name: 'discussion createdAt not a string',
+    },
+    {
+      json: documentOf(
+        paragraph([
+          {
+            ...textNode(),
+            discussions: [{ id: 'discussion-1', updatedAt: 1 }],
+          },
+        ]),
+      ),
+      name: 'discussion updatedAt neither string nor null',
     },
   ])('rejects $name', ({ json }) => {
     expectSchemaError(json)

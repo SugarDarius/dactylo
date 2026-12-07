@@ -24,9 +24,11 @@ const LINK_URL = { href: 'https://example.com', title: 'Example' } as const
 const LINK_METADATA: Metadata = { origin: 'link' }
 
 const DISCUSSION = {
+  createdAt: new Date('2026-11-23T00:00:00.000Z'),
   data: { pending: true },
   id: 'discussion-1',
   resolved: false,
+  updatedAt: null,
 }
 
 function contextWithLink(

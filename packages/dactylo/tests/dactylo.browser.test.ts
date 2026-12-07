@@ -4250,9 +4250,11 @@ describe('Dactylo isolateText', () => {
 describe('Dactylo addDiscussion', () => {
   const discussion = { data: { pending: true }, id: 'discussion-1' }
   const stamped = {
+    createdAt: expect.any(Date),
     data: { pending: true },
     id: 'discussion-1',
     resolved: false,
+    updatedAt: null,
   }
 
   test('a caret is a no-op', () => {

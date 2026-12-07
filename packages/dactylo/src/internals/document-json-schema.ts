@@ -1,4 +1,5 @@
 import type { IDD } from './augmentation'
+import type { InlineDiscussion } from './inline-discussions'
 import type { Marks } from './marks'
 import type { DateToString, WithUnlessArray } from './types'
 
@@ -67,7 +68,9 @@ export type ToDiscussionsJsonInput<T> = T extends unknown
     ? Omit<T, 'discussions'> &
         WithUnlessArray<
           'discussions',
-          { readonly id: string; resolved?: boolean },
+          OptionalInputSeededModelProperties<
+            DateToString<Omit<InlineDiscussion, 'data' | 'resolved'>>
+          > & { readonly resolved?: boolean },
           'data',
           IDD
         >

@@ -364,6 +364,14 @@ export function validateDiscussions(
       expectBoolean(discussion.resolved, 'discussion.resolved', payload)
     }
 
+    if (discussion.createdAt !== undefined) {
+      expectString(discussion.createdAt, 'discussion.createdAt', payload)
+    }
+
+    if (discussion.updatedAt !== undefined) {
+      expectStringOrNull(discussion.updatedAt, 'discussion.updatedAt', payload)
+    }
+
     if (discussion.data !== undefined && !isJsonValue(discussion.data)) {
       documentJsonInputError('discussion.data must be a JSON value.', payload)
     }
@@ -562,6 +570,23 @@ export function validateDocumentJsonInput(
   }
 }
 
+/** Builds an {@link InlineDiscussion} from JSON, parsing optional ISO dates. */
+function createInlineDiscussionFromJsonInput(
+  discussion: NonNullable<TextNodeJsonInput['discussions']>[number],
+) {
+  return createInlineDiscussion({
+    id: discussion.id,
+    resolved: discussion.resolved,
+    data: discussion.data,
+    createdAt: discussion.createdAt
+      ? new Date(discussion.createdAt)
+      : undefined,
+    updatedAt: discussion.updatedAt
+      ? new Date(discussion.updatedAt)
+      : undefined,
+  })
+}
+
 /** Builds a {@link InlineNode} from JSON. */
 export function createInlineNodeFromJsonInput(
   jsonNode: InlineNodeJsonInput,
@@ -582,7 +607,7 @@ export function createInlineNodeFromJsonInput(
           ? new Date(jsonNode.updatedAt)
           : undefined,
         discussions: jsonNode.discussions
-          ? jsonNode.discussions.map(createInlineDiscussion)
+          ? jsonNode.discussions.map(createInlineDiscussionFromJsonInput)
           : [],
       })
     }
@@ -599,7 +624,7 @@ export function createInlineNodeFromJsonInput(
           : undefined,
         url: jsonNode.url,
         discussions: jsonNode.discussions
-          ? jsonNode.discussions.map(createInlineDiscussion)
+          ? jsonNode.discussions.map(createInlineDiscussionFromJsonInput)
           : [],
       })
     }
@@ -617,7 +642,7 @@ export function createInlineNodeFromJsonInput(
           ? new Date(jsonNode.updatedAt)
           : undefined,
         discussions: jsonNode.discussions
-          ? jsonNode.discussions.map(createInlineDiscussion)
+          ? jsonNode.discussions.map(createInlineDiscussionFromJsonInput)
           : [],
       })
     }

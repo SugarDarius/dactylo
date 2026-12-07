@@ -37,9 +37,11 @@ import {
 
 const DISCUSSION = { data: { pending: true }, id: 'discussions-1' }
 const STAMPED = {
+  createdAt: expect.any(Date),
   data: { pending: true },
   id: 'discussions-1',
   resolved: false,
+  updatedAt: null,
 }
 const LINK_URL = { href: 'https://example.com', title: 'Example' } as const
 
