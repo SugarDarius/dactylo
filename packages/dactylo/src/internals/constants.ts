@@ -211,6 +211,14 @@ export const EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME =
 export const EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME =
   'data-dactylo-superscript-mark' as const
 
+/** {@link CommentableInlineNode} comment data attributes names. */
+export const EDITABLE_NODE_COMMENTED_DATA_NAME =
+  'data-dactylo-commented' as const
+export const EDITABLE_NODE_COMMENT_UNRESOLVED_DATA_NAME =
+  'data-dactylo-comment-unresolved' as const
+export const EDITABLE_NODE_COMMENT_THREAD_ID_DATA_NAME =
+  'data-dactylo-comment-thread-id' as const
+
 /** Text node attribute name. */
 export const TEXT_NODE_ATTR_NAME = 'dactylo-text-node' as const
 

@@ -488,6 +488,7 @@ export const ComposerLineBreakNode = memo(
         <br
           {...props}
           ref={forwardedRef}
+          contentEditable={false}
           {...{
             [LINE_BREAK_NODE_ATTR_NAME]: '',
             [NODE_ATTR_NAME]: '',
