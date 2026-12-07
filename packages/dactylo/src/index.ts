@@ -181,6 +181,7 @@ export type {
   ParagraphBlockJsonOutput,
   QuoteBlockJsonOutput,
   TextNodeJsonOutput,
+  InlineDiscussionJsonOutput,
 } from './internals/document-json-output'
 export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'

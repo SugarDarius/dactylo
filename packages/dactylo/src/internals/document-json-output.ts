@@ -25,6 +25,9 @@ import type {
 import type { DateToString } from './types'
 import { assertNever, dateToIsoString, dateToIsoStringOrNull } from './utils'
 
+/** JSON output schema for {@link InlineDiscussion}. */
+export type InlineDiscussionJsonOutput = DateToString<InlineDiscussion>
+
 /** JSON output schema for {@link TextNode}. */
 export type TextNodeJsonOutput = ToDiscussionsJsonOutput<ToJsonOutput<TextNode>>
 
