@@ -149,6 +149,11 @@ export {
   ROOT_ATTR_NAME,
   TEXT_NODE_ATTR_NAME,
 } from './internals/constants'
+export type {
+  CollectDiscussionsQuery,
+  DiscussionAnchor,
+  DiscussionWithContext,
+} from './internals/discussion'
 export type { DocumentState, DocumentStatus } from './internals/document'
 export type {
   BulletListItemBlockJsonInput,
