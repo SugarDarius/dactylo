@@ -18,6 +18,7 @@ import {
   serializeDocumentToJson,
   serializeInlineNodeToJson,
 } from '../../src/internals/document-json-output'
+import { createInlineDiscussion } from '../../src/internals/inline-discussions'
 import {
   createLineBreakNode,
   createLinkNode,
@@ -178,6 +179,68 @@ describe('serializeInlineNodeToJson', () => {
       type: 'mention',
       updatedAt: null,
     })
+  })
+
+  test('maps discussion dates to ISO strings on discussable nodes', () => {
+    const discussion = createInlineDiscussion({
+      createdAt,
+      data: { pending: true },
+      id: 'discussion-1',
+      updatedAt,
+    })
+    const textJson = serializeInlineNodeToJson(
+      createTextNode({
+        createdAt,
+        discussions: [discussion],
+        metadata: { bag: 'node' },
+        text: 'Hello',
+        updatedAt: null,
+      }),
+      cache(),
+    )
+    const mentionJson = serializeInlineNodeToJson(
+      createMentionNode({
+        createdAt,
+        discussions: [discussion],
+        entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+        metadata: { bag: 'mention' },
+        updatedAt: null,
+      }),
+      cache(),
+    )
+
+    if (textJson.type !== 'text' || mentionJson.type !== 'mention') {
+      throw new Error('Expected text and mention JSON output')
+    }
+
+    expect(textJson).toEqual({
+      createdAt: CREATED_AT,
+      discussions: [
+        {
+          createdAt: CREATED_AT,
+          data: { pending: true },
+          id: 'discussion-1',
+          resolved: false,
+          updatedAt: UPDATED_AT,
+        },
+      ],
+      marks: marks(),
+      metadata: { bag: 'node' },
+      text: 'Hello',
+      type: 'text',
+      updatedAt: null,
+    })
+    expect(mentionJson.discussions).toEqual([
+      {
+        createdAt: CREATED_AT,
+        data: { pending: true },
+        id: 'discussion-1',
+        resolved: false,
+        updatedAt: UPDATED_AT,
+      },
+    ])
+    expect(typeof textJson.discussions[0]?.createdAt).toBe('string')
+    expect(textJson.discussions[0]?.createdAt).not.toBeInstanceOf(Date)
   })
 
   test('maps a line break node', () => {
@@ -458,7 +521,21 @@ describe('serializeDocumentToJson', () => {
       }),
       createParagraphBlock({
         content: [
-          textNode('Hello'),
+          createTextNode({
+            createdAt,
+            discussions: [
+              createInlineDiscussion({
+                createdAt,
+                data: { pending: true },
+                id: 'discussion-1',
+                updatedAt,
+              }),
+            ],
+            marks: marks({ bold: true }),
+            metadata: { bag: 'node' },
+            text: 'Hello',
+            updatedAt: null,
+          }),
           createLinkNode({
             createdAt,
             text: 'link',

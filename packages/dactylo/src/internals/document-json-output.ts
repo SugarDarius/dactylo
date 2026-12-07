@@ -9,7 +9,12 @@ import type {
   QuoteBlock,
 } from './blocks'
 import type { DocumentState } from './document'
-import type { ToContentJson, ToJsonOutput } from './document-json-schema'
+import type {
+  ToContentJson,
+  ToDiscussionsJsonOutput,
+  ToJsonOutput,
+} from './document-json-schema'
+import type { InlineDiscussion } from './inline-discussions'
 import type {
   InlineNode,
   LineBreakNode,
@@ -17,16 +22,19 @@ import type {
   MentionNode,
   TextNode,
 } from './inline-nodes'
+import type { DateToString } from './types'
 import { assertNever, dateToIsoString, dateToIsoStringOrNull } from './utils'
 
 /** JSON output schema for {@link TextNode}. */
-export type TextNodeJsonOutput = ToJsonOutput<TextNode>
+export type TextNodeJsonOutput = ToDiscussionsJsonOutput<ToJsonOutput<TextNode>>
 
 /** JSON output schema for {@link LinkNode}. */
-export type LinkNodeJsonOutput = ToJsonOutput<LinkNode>
+export type LinkNodeJsonOutput = ToDiscussionsJsonOutput<ToJsonOutput<LinkNode>>
 
 /** JSON output schema for {@link MentionNode}. */
-export type MentionNodeJsonOutput = ToJsonOutput<MentionNode>
+export type MentionNodeJsonOutput = ToDiscussionsJsonOutput<
+  ToJsonOutput<MentionNode>
+>
 
 /** JSON output schema for {@link LineBreakNode}. */
 export type LineBreakNodeJsonOutput = ToJsonOutput<LineBreakNode>
@@ -117,6 +125,8 @@ export type BlockJsonOutput =
  * | `__type`                  | `"paragraph"`, `"text"`, …            | `type`                               |
  * | `createdAt`               | `Date`                                | ISO string                           |
  * | `updatedAt`               | `Date or null`                        | ISO string or `null`                 |
+ * | discussion `createdAt`    | `Date`                                | ISO string                           |
+ * | discussion `updatedAt`    | `Date or null`                        | ISO string or `null`                 |
  * | `blocks`                  | a `Map` + `blockOrderById`            | a plain array, top to bottom         |
  *
  * Round-trip: this object is a valid {@link DocumentJsonInput}.
@@ -198,9 +208,23 @@ export function createDocumentJsonExportCache(): DocumentJsonExportCache {
   }
 }
 
+/** Serializes an {@link InlineDiscussion} to JSON, converting dates to ISO strings. */
+export function serializeInlineDiscussionToJson(
+  discussion: InlineDiscussion,
+): DateToString<InlineDiscussion> {
+  return {
+    id: discussion.id,
+    resolved: discussion.resolved,
+    data: discussion.data,
+    createdAt: dateToIsoString(discussion.createdAt),
+    updatedAt: dateToIsoStringOrNull(discussion.updatedAt),
+  }
+}
+
 /**
  * Serializes an {@link InlineNode} to a {@link InlineNodeJsonOutput}.
- * Drops `id`, renames `__type` to `type` and converts dates to ISO strings.
+ * Drops `id`, renames `__type` to `type` and converts dates to ISO strings
+ * (including nested {@link InlineDiscussion} dates).
  * Shallow-copies `metadata` and `marks.
  */
 export function serializeInlineNodeToJson(
@@ -222,7 +246,7 @@ export function serializeInlineNodeToJson(
         metadata: { ...node.metadata },
         text: node.text,
         marks: { ...node.marks },
-        discussions: [...node.discussions],
+        discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 
       cache.nodes.set(node, json)
@@ -240,7 +264,7 @@ export function serializeInlineNodeToJson(
         },
         text: node.text,
         marks: { ...node.marks },
-        discussions: [...node.discussions],
+        discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 
       cache.nodes.set(node, json)
@@ -267,7 +291,7 @@ export function serializeInlineNodeToJson(
           id: node.entity.id,
           data: node.entity.data,
         },
-        discussions: [...node.discussions],
+        discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 
       cache.nodes.set(node, json)

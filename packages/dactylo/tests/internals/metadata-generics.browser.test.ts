@@ -14,6 +14,7 @@ import type {
   PatchMetadataPolicy,
   PBM,
   TextNodeJsonInput,
+  TextNodeJsonOutput,
   TNM,
 } from '../../src/index'
 import { isParagraphBlock } from '../../src/internals/blocks'
@@ -302,5 +303,39 @@ describe('WithUnlessArray', () => {
       text: string
       type: 'text'
     }>().not.toExtend<TextNodeJsonInput>()
+  })
+
+  test('TextNodeJsonOutput requires discussions with ISO dates and rejects Date', () => {
+    expectTypeOf<
+      TextNodeJsonOutput['discussions'][number]['createdAt']
+    >().toEqualTypeOf<string>()
+    expectTypeOf<
+      TextNodeJsonOutput['discussions'][number]['updatedAt']
+    >().toEqualTypeOf<string | null>()
+    expectTypeOf<{
+      createdAt: string
+      data: { pending: true }
+      id: string
+      resolved: boolean
+      updatedAt: null
+    }>().toExtend<TextNodeJsonOutput['discussions'][number]>()
+    expectTypeOf<{
+      createdAt: Date
+      data: { pending: true }
+      id: string
+      resolved: boolean
+      updatedAt: null
+    }>().not.toExtend<TextNodeJsonOutput['discussions'][number]>()
+  })
+
+  test('TextNodeJsonOutput requires discussions, resolved, and data', () => {
+    expectTypeOf<
+      Omit<TextNodeJsonOutput, 'discussions'>
+    >().not.toExtend<TextNodeJsonOutput>()
+    expectTypeOf<{
+      createdAt: string
+      id: string
+      updatedAt: null
+    }>().not.toExtend<TextNodeJsonOutput['discussions'][number]>()
   })
 })

@@ -87,3 +87,16 @@ export type ToDiscussionsJsonInput<T> = T extends unknown
 export type ToJsonOutput<T> = T extends unknown
   ? DateToString<Omit<RenameInputTypeProp<T>, OwnedModelProperties>>
   : never
+
+/**
+ * Maps `discussions` to its JSON output: required array of {@link InlineDiscussion} with ISO date strings.
+ * Unlike {@link ToDiscussionsJsonInput} properties `resolved` and `data` stay required
+ * because the in-memory model owns them.
+ */
+export type ToDiscussionsJsonOutput<T> = T extends unknown
+  ? 'discussions' extends keyof T
+    ? Omit<T, 'discussions'> & {
+        readonly discussions: readonly DateToString<InlineDiscussion>[]
+      }
+    : T
+  : never
