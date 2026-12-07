@@ -3,11 +3,14 @@
 import type {
   Block,
   BlockId,
+  Dactylo,
   DocumentJsonInput,
+  InlineNode,
   MarkKey,
   RangeSelection,
   Selection,
 } from '@sugardarius/dactylo'
+import { isLinkNode, isMentionNode, isTextNode } from '@sugardarius/dactylo'
 import type {
   ComposerBulletListItemBlockMarkerDotProps,
   ComposerBulletListItemBlockProps,
@@ -32,6 +35,7 @@ import {
   useCanEdit,
   useCheckboxLists,
   useCommandTrigger,
+  useComposer,
   useCursorSelection,
   useDividers,
   useEditableListener,
@@ -50,6 +54,7 @@ import {
   useRangeSelection,
   useSelection,
   useSetEditable,
+  useTransactionDidApplyListener,
 } from '@sugardarius/dactylo/react'
 import type {
   EmojiPickerListCategoryHeaderProps,
@@ -75,6 +80,7 @@ import {
   ListOrdered,
   Lock,
   LockOpen,
+  MessageSquarePlus,
   Minus,
   PencilOff,
   Pilcrow,
@@ -200,6 +206,63 @@ const USERS = [
   },
 ] as const
 
+const THREADS = [
+  {
+    id: 'thread-1',
+    authorId: 'aurelien@liveblocks.io',
+    body: 'This intro is a good place to try comments.',
+  },
+] as const
+
+type UnresolvedThreadItem = {
+  id: string
+  quote: string
+}
+
+function quoteFromNode(node: InlineNode): string {
+  if (isTextNode(node) || isLinkNode(node)) {
+    return node.text
+  }
+  if (isMentionNode(node)) {
+    return node.entity.data.fullName
+  }
+  return ''
+}
+
+// @todo: move this as first class citizen inside Dactylo
+function collectUnresolvedThreads(editor: Dactylo): UnresolvedThreadItem[] {
+  const { state } = editor.getContext()
+  const byId = new Map<string, UnresolvedThreadItem>()
+
+  for (const blockId of state.blockOrderById) {
+    const block = state.blocks.get(blockId)
+    if (!block || !('content' in block)) {
+      continue
+    }
+
+    for (const node of block.content) {
+      if (!('threads' in node)) {
+        continue
+      }
+
+      const quote = quoteFromNode(node)
+      for (const thread of node.threads) {
+        if (thread.resolved) {
+          continue
+        }
+
+        const existing = byId.get(thread.id)
+        byId.set(thread.id, {
+          id: thread.id,
+          quote: existing ? `${existing.quote}${quote}` : quote,
+        })
+      }
+    }
+  }
+
+  return [...byId.values()]
+}
+
 function getInitials(fullName: string): string {
   const [first, ...rest] = fullName.split(' ').filter(Boolean)
   if (!first) {
@@ -269,12 +332,14 @@ export function MarkToggleButton({
 export function ActionButton({
   disabled,
   onClick,
+  onMouseDown,
   tooltipContent,
   children,
 }: React.PropsWithChildren<{
   disabled: boolean
   tooltipContent: React.ReactNode
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
+  onMouseDown?: (e: React.MouseEvent<HTMLButtonElement>) => void
 }>) {
   return (
     <Tooltip>
@@ -285,6 +350,7 @@ export function ActionButton({
             size='icon'
             disabled={disabled}
             onClick={onClick}
+            onMouseDown={onMouseDown}
           >
             {children}
           </Button>
@@ -859,6 +925,7 @@ export function Toolbar() {
   const commands = useInsertCommands()
   const cursor = useCursorSelection()
   const range = useRangeSelection()
+  const { addThread } = useInlineNodes()
   const { read } = useBlocks()
 
   const blockId =
@@ -1032,6 +1099,26 @@ export function Toolbar() {
           >
             <Superscript className='size-3.5' />
           </MarkToggleButton>
+        </div>
+        <Separator orientation='vertical' />
+        <div className='flex items-center'>
+          <ActionButton
+            disabled={!canEdit || range === null}
+            onClick={() => {
+              addThread({
+                thread: {
+                  data: { awaiting: false },
+                  id: crypto.randomUUID(),
+                },
+              })
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+            tooltipContent='Start thread'
+          >
+            <MessageSquarePlus className='size-3.5' />
+          </ActionButton>
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
@@ -1781,6 +1868,65 @@ export function EmojisTriggerSuggestions() {
   )
 }
 
+function ThreadsSidebar() {
+  const { editor } = useComposer()
+  const [items, setItems] = useState(() => collectUnresolvedThreads(editor))
+
+  useTransactionDidApplyListener(() => {
+    setItems(collectUnresolvedThreads(editor))
+  })
+
+  return (
+    <aside className='border-border flex w-64 shrink-0 flex-col border-l px-3 py-2'>
+      <div className='text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase'>
+        Unresolved threads
+      </div>
+      {items.length === 0 ? (
+        <p className='text-muted-foreground text-sm'>No unresolved threads</p>
+      ) : (
+        <ul className='flex flex-col gap-2 overflow-y-auto'>
+          {items.map((item) => {
+            const catalog = THREADS.find((thread) => thread.id === item.id)
+            const author = catalog
+              ? USERS.find((user) => user.id === catalog.authorId)
+              : undefined
+
+            return (
+              <li
+                className='bg-muted/50 flex flex-col gap-1.5 rounded-md p-2'
+                key={item.id}
+              >
+                {item.quote ? (
+                  <p className='text-muted-foreground line-clamp-2 border-l-2 border-amber-400 pl-2 text-xs'>
+                    {item.quote}
+                  </p>
+                ) : null}
+                <div className='flex items-start gap-2'>
+                  {author ? (
+                    <Avatar size='sm'>
+                      <AvatarFallback className='bg-violet-100 text-violet-800'>
+                        {getInitials(author.fullName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  ) : null}
+                  <div className='min-w-0 flex-1'>
+                    {author ? (
+                      <div className='truncate text-xs font-medium'>
+                        {author.fullName}
+                      </div>
+                    ) : null}
+                    <p className='text-sm'>{catalog?.body ?? 'New thread'}</p>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </aside>
+  )
+}
+
 export function Editor({
   className,
   initialContent,
@@ -1788,7 +1934,7 @@ export function Editor({
 }: React.ComponentProps<'div'> & { initialContent?: DocumentJsonInput }) {
   return (
     <div
-      className={cn('relative flex w-full max-w-6xl flex-col', className)}
+      className={cn('relative flex w-full max-w-7xl flex-col', className)}
       {...props}
     >
       <Composer.Root
@@ -1908,29 +2054,35 @@ export function Editor({
         <Toolbar />
         <EditableListener />
         <MentionDidCreatedListener />
-        <Composer.Editable
-          autoFocus
-          components={{
-            BulletListItemBlock,
-            CheckboxListItemBlock,
-            DividerBlock,
-            HeadingBlock,
-            LinkNode,
-            MentionNode,
-            NumberedListItemBlock,
-            ParagraphBlock,
-            QuoteBlock,
-            TextNode,
-          }}
-          className={cn(
-            'selection:text-accent-foreground relative flex w-full flex-col px-6 py-2 whitespace-break-spaces selection:bg-cyan-500',
-            '**:[[dactylo-blocks]]:flex **:[[dactylo-blocks]]:flex-col **:[[dactylo-blocks]]:gap-2',
-          )}
-        >
-          <MentionSuggestions />
-          <CommandTriggerSuggestions />
-          <EmojisTriggerSuggestions />
-        </Composer.Editable>
+        <div className='flex min-h-0 flex-row'>
+          <Composer.Editable
+            autoFocus
+            components={{
+              BulletListItemBlock,
+              CheckboxListItemBlock,
+              DividerBlock,
+              HeadingBlock,
+              LinkNode,
+              MentionNode,
+              NumberedListItemBlock,
+              ParagraphBlock,
+              QuoteBlock,
+              TextNode,
+            }}
+            className={cn(
+              'selection:text-accent-foreground relative flex min-w-0 flex-1 flex-col px-6 py-2 whitespace-break-spaces selection:bg-cyan-500',
+              '**:[[dactylo-blocks]]:flex **:[[dactylo-blocks]]:flex-col **:[[dactylo-blocks]]:gap-2',
+              '**:data-[dactylo-comment-unresolved=true]:rounded-sm',
+              '**:data-[dactylo-comment-unresolved=true]:bg-amber-200/80',
+              'dark:**:data-[dactylo-comment-unresolved=true]:bg-amber-500/25',
+            )}
+          >
+            <MentionSuggestions />
+            <CommandTriggerSuggestions />
+            <EmojisTriggerSuggestions />
+          </Composer.Editable>
+          <ThreadsSidebar />
+        </div>
       </Composer.Root>
     </div>
   )
