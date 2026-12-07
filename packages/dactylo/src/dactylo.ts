@@ -3261,7 +3261,13 @@ export class Dactylo {
         extract: (nodeId: NodeId, query: ExtractMentionQuery = {}) =>
           this.#safeExecuteTool(
             'mentions/extract',
-            () => extractMention(this.#pipeline.context.state, nodeId, query),
+            () =>
+              extractMention(
+                this.#pipeline.context.state,
+                nodeId,
+                this.#documentJsonExportCache,
+                query,
+              ),
             nullish,
             { alwaysExecute: true },
           ),

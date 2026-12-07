@@ -1872,12 +1872,16 @@ describe('Dactylo mentions', () => {
     }
 
     const extracted = editor.mentions.tools.extract(node.id)
-    expect(extracted?.id).toBe(node.id)
+    const json = editor.export.toJSON()
+
+    expect(extracted).not.toHaveProperty('id')
+    expect(extracted?.type).toBe('mention')
     expect(extracted?.entity).toEqual(entity)
     expect(extracted?.neighbors).toEqual({ next: [], prev: [] })
+    expect(extracted?.block).toBe(json.blocks[0])
 
     editor.setEditable(false)
-    expect(editor.mentions.tools.extract(node.id)?.id).toBe(node.id)
+    expect(editor.mentions.tools.extract(node.id)?.type).toBe('mention')
     expect(editor.mentions.tools.extract(generateNodeId())).toBeNull()
   })
 
@@ -1898,11 +1902,12 @@ describe('Dactylo mentions', () => {
     typeText(editor, 'after')
 
     const extracted = editor.mentions.tools.extract(node.id, { neighbors: 1 })
-    const afterBlock = nthInlineBlock(editor.getContext(), 1)
+    const json = editor.export.toJSON()
 
     expect(extracted?.neighbors.prev).toEqual([])
     expect(extracted?.neighbors.next).toHaveLength(1)
-    expect(extracted?.neighbors.next[0]?.id).toBe(afterBlock.id)
+    expect(extracted?.block).toBe(json.blocks[0])
+    expect(extracted?.neighbors.next[0]).toBe(json.blocks[1])
   })
 
   test('confirm and dismiss return false when no buffer is active', () => {

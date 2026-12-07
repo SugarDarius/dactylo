@@ -1,22 +1,33 @@
 import { isBlockWithInlineContent } from './blocks'
-import type { Block, BlockWithInlineContent } from './blocks'
 import type { DocumentState } from './document'
+import type {
+  BlockJsonOutput,
+  DividerBlockJsonOutput,
+  DocumentJsonExportCache,
+  MentionNodeJsonOutput,
+} from './document-json-output'
+import {
+  serializeBlockToJson,
+  serializeInlineNodeToJson,
+} from './document-json-output'
 import { isMentionNode } from './inline-nodes'
-import type { MentionNode, NodeId } from './inline-nodes'
-import { nonNegativeNumber, omit } from './utils'
+import type { NodeId } from './inline-nodes'
+import { nonNegativeNumber } from './utils'
 
 /**
- * Snapshot for exposing a {@link MentionNode} externally from {@link DocumentState}.
+ * JSON snapshot of a {@link MentionNode} extracted from {@link DocumentState}.
  *
- * Exposes:
- *  - {@link MentionNode}'s data.
- *  - {@link BlockWithInlineContent}'s base data that owns the mention.
+ * Extends {@link MentionNodeJsonOutput} and adds:
+ *  - JSON of the {@link BlockWithInlineContent} that owns the mention.
  *  - Index of the mention in the block's inline content tree.
  *  - Adjacent blocks in document tree, up to the requested radius.
+ *
+ * Owned model properties (`id`, `posKey`, `parentId`, `__type`) are omitted.
+ * Dates are ISO strings.
  */
-export interface MentionWithContext extends MentionNode {
-  /** {@link BlockWithInlineContent} that owns the mention. */
-  readonly block: Omit<BlockWithInlineContent, 'posKey' | 'parentId'>
+export interface MentionWithContext extends MentionNodeJsonOutput {
+  /** JSON of the {@link BlockWithInlineContent} that owns the mention. */
+  readonly block: Exclude<BlockJsonOutput, DividerBlockJsonOutput>
 
   /** Index of the mention in the block's inline content tree. */
   readonly index: number
@@ -27,10 +38,10 @@ export interface MentionWithContext extends MentionNode {
    */
   readonly neighbors: {
     /** Previous blocks in document tree. */
-    readonly prev: readonly Omit<Block, 'posKey' | 'parentId'>[]
+    readonly prev: readonly BlockJsonOutput[]
 
     /** Next blocks in document tree. */
-    readonly next: readonly Omit<Block, 'posKey' | 'parentId'>[]
+    readonly next: readonly BlockJsonOutput[]
   }
 }
 
@@ -48,13 +59,6 @@ export interface ExtractMentionQuery {
    * ```
    */
   readonly neighbors?: number | { prev?: number; next?: number }
-}
-
-/** Omits props `posKey` and `parentId` that are not relevant for a mention. */
-export function omitBlockProps<B extends Block | BlockWithInlineContent>(
-  block: B,
-): Omit<B, 'posKey' | 'parentId'> {
-  return omit(block, ['posKey', 'parentId'])
 }
 
 /**
@@ -96,13 +100,14 @@ export function resolveMentionBlockNeighborsAt(
   state: DocumentState,
   index: number,
   radii: { prev: number; next: number },
+  cache: DocumentJsonExportCache,
 ): MentionWithContext['neighbors'] {
   if (radii.prev <= 0 && radii.next <= 0) {
     return { next: [], prev: [] }
   }
 
-  const prev: Omit<Block, 'posKey' | 'parentId'>[] = []
-  const next: Omit<Block, 'posKey' | 'parentId'>[] = []
+  const prev: BlockJsonOutput[] = []
+  const next: BlockJsonOutput[] = []
 
   const prevStart = Math.max(0, index - radii.prev)
   for (let i = prevStart; i < index; i += 1) {
@@ -110,7 +115,7 @@ export function resolveMentionBlockNeighborsAt(
 
     const block = id ? state.blocks.get(id) : undefined
     if (block) {
-      prev.push(omitBlockProps(block))
+      prev.push(serializeBlockToJson(block, cache))
     }
   }
 
@@ -120,7 +125,7 @@ export function resolveMentionBlockNeighborsAt(
 
     const block = id ? state.blocks.get(id) : undefined
     if (block) {
-      next.push(omitBlockProps(block))
+      next.push(serializeBlockToJson(block, cache))
     }
   }
 
@@ -128,14 +133,16 @@ export function resolveMentionBlockNeighborsAt(
 }
 
 /**
- * Extracts a mention by its node's ID from {@link DocumentState}.
- * and gets the neighbors blocks based on the {@link MentionQuery} parameter.
+ * Extracts a mention by its node's ID from {@link DocumentState}
+ * and gets the neighbor blocks based on the {@link ExtractMentionQuery} parameter.
  *
- * Returns the mention if found, otherwise `null`.
+ * Returns a JSON {@link MentionWithContext} if found, otherwise `null`.
+ * Serializes through {@link DocumentJsonExportCache} so JSON can be reused with export.
  */
 export function extractMention(
   state: DocumentState,
   nodeId: NodeId,
+  cache: DocumentJsonExportCache,
   query: ExtractMentionQuery = {},
 ): MentionWithContext | null {
   const { prev, next } = resolveMentionBlockNeighborsRadii(query.neighbors)
@@ -156,12 +163,28 @@ export function extractMention(
         continue
       }
 
-      const neighbors = resolveMentionBlockNeighborsAt(state, i, { next, prev })
+      const mentionJson = serializeInlineNodeToJson(node, cache)
+      if (mentionJson.type !== 'mention') {
+        continue
+      }
+
+      const blockJson = serializeBlockToJson(block, cache)
+      if (blockJson.type === 'divider') {
+        continue
+      }
+
+      const neighbors = resolveMentionBlockNeighborsAt(
+        state,
+        i,
+        { next, prev },
+        cache,
+      )
+
       return {
-        block: omitBlockProps(block),
+        ...mentionJson,
+        block: blockJson,
         index,
         neighbors,
-        ...node,
       }
     }
   }
