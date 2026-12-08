@@ -4985,6 +4985,197 @@ describe('Dactylo discussions.commands.patch', () => {
   })
 })
 
+describe('Dactylo discussions.commands.remove', () => {
+  const CREATED_AT = '2026-11-23T00:00:00.000Z'
+
+  function editorWithDiscussions() {
+    return makeEditor({
+      mentions: { enabled: true },
+      initialContent: {
+        blocks: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Hel',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+              {
+                type: 'text',
+                text: 'lo',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+            ],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'done',
+                discussions: [
+                  {
+                    createdAt: CREATED_AT,
+                    id: 'thread-2',
+                    resolved: true,
+                  },
+                ],
+              },
+              {
+                entity: { data: { name: 'Jane' }, id: 'user-jane' },
+                type: 'mention',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+  }
+
+  test('strips the discussion from every anchor including mentions', () => {
+    const editor = editorWithDiscussions()
+    const first = firstInlineBlock(editor.getContext())
+    const [hel] = first.content
+
+    expect(editor.discussions.commands.remove({ id: 'thread-1' })).toBe(true)
+    expect(editor.discussions.tools.read('thread-1')).toBeNull()
+
+    const merged = firstInlineBlock(editor.getContext())
+    const [mergedNode] = merged.content
+    if (!mergedNode || !isTextNode(mergedNode)) {
+      throw new Error('Expected coalesced text node')
+    }
+
+    expect(merged.content).toHaveLength(1)
+    expect(mergedNode.id).toBe(hel?.id)
+    expect(mergedNode.text).toBe('Hello')
+
+    const second = nthInlineBlock(editor.getContext(), 1)
+    const [done, mention] = second.content
+    if (
+      !done ||
+      !mention ||
+      !isDiscussableInlineNode(done) ||
+      !isDiscussableInlineNode(mention)
+    ) {
+      throw new Error('Expected remaining discussion anchors')
+    }
+
+    expect(done.discussions[0]?.id).toBe('thread-2')
+    expect(mention.discussions).toEqual([])
+    expect(editor.discussions.tools.read('thread-2')?.resolved).toBe(true)
+  })
+
+  test('leaves other discussions on the same node', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Hello',
+                discussions: [
+                  { createdAt: CREATED_AT, id: 'thread-1' },
+                  {
+                    createdAt: CREATED_AT,
+                    id: 'thread-2',
+                    resolved: true,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    expect(editor.discussions.commands.remove({ id: 'thread-1' })).toBe(true)
+    expect(editor.discussions.tools.read('thread-1')).toBeNull()
+    expect(editor.discussions.tools.read('thread-2')?.resolved).toBe(true)
+
+    const [hello] = firstInlineBlock(editor.getContext()).content
+    if (!hello || !isDiscussableInlineNode(hello)) {
+      throw new Error('Expected remaining discussion anchor')
+    }
+
+    expect(hello.discussions.map((item) => item.id)).toEqual(['thread-2'])
+  })
+
+  test('missing id is a no-op', () => {
+    const editor = editorWithDiscussions()
+    const before = snapshot(editor.getContext())
+
+    expect(editor.discussions.commands.remove({ id: 'missing' })).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+    expect(editor.discussions.tools.read('thread-1')?.id).toBe('thread-1')
+  })
+
+  test('undo restores the discussion and split nodes and redo removes them again', () => {
+    const editor = editorWithDiscussions()
+    const before = snapshot(editor.getContext())
+    const first = firstInlineBlock(editor.getContext())
+    const [hel] = first.content
+
+    editor.discussions.commands.remove({
+      id: 'thread-1',
+      pushToHistory: true,
+    })
+    editor.history.commands.undo()
+
+    expect(snapshot(editor.getContext())).toEqual(before)
+    expect(editor.discussions.tools.read('thread-1')?.id).toBe('thread-1')
+
+    editor.history.commands.redo()
+
+    expect(editor.discussions.tools.read('thread-1')).toBeNull()
+    expect(firstInlineBlock(editor.getContext()).content[0]?.id).toBe(hel?.id)
+  })
+
+  test('does not undo by default', () => {
+    const editor = editorWithDiscussions()
+
+    expect(editor.history.tools.canUndo()).toBe(false)
+    expect(editor.discussions.commands.remove({ id: 'thread-1' })).toBe(true)
+    expect(editor.history.tools.canUndo()).toBe(false)
+    expect(editor.discussions.tools.read('thread-1')).toBeNull()
+
+    editor.history.commands.undo()
+    expect(editor.discussions.tools.read('thread-1')).toBeNull()
+  })
+
+  test('read-only remove is a no-op', () => {
+    const editor = editorWithDiscussions()
+    editor.setEditable(false)
+
+    expect(editor.discussions.commands.remove({ id: 'thread-1' })).toBe(false)
+    expect(editor.discussions.tools.read('thread-1')?.id).toBe('thread-1')
+  })
+
+  test('emits discussions/remove with the opts payload', () => {
+    const editor = editorWithDiscussions()
+    const commands: DactyloCommandEvent[] = []
+    editor.events.commands.subscribe((event) => {
+      commands.push(event)
+    })
+
+    const opts = { id: 'thread-1' }
+    expect(editor.discussions.commands.remove(opts, 'ai-agent')).toBe(true)
+
+    expect(commands.at(-1)).toEqual(
+      expect.objectContaining({
+        command: 'discussions/remove',
+        payload: { opts, source: 'ai-agent' },
+        result: true,
+        status: 'success',
+      }),
+    )
+  })
+})
+
 describe('Dactylo read-only mode', () => {
   test('setEditable(false) clears selection and emits editable events', () => {
     const editor = makeTypingEditor()

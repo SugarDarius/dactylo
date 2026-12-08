@@ -1768,12 +1768,14 @@ export function useEmojisTrigger() {
  *
  * @example
  * ```tsx
- * const { list, read, patch } = useInlineDiscussions()
+ * const { list, read, patch, remove } = useInlineDiscussions()
  *
  * // commands
  * patch({ id: 'thread-1', resolved: true })
  * patch({ id: 'thread-1', data: { pending: false } })
  * patch({ id: 'thread-1', resolved: true, pushToHistory: true })
+ * remove({ id: 'thread-1' })
+ * remove({ id: 'thread-1', pushToHistory: true })
  *
  * // tools
  * const discussions = list()
@@ -1808,6 +1810,16 @@ export function useInlineDiscussions() {
     ) => editor.discussions.commands.patch(opts, source),
   )
 
+  const remove = useStableCallback(
+    (
+      opts: {
+        id: string
+        pushToHistory?: boolean
+      },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.discussions.commands.remove(opts, source),
+  )
+
   const list = useStableCallback(
     (opts?: {
       query?: {
@@ -1826,7 +1838,7 @@ export function useInlineDiscussions() {
     ) => editor.discussions.tools.read(id, opts),
   )
 
-  return { list, patch, read } as const
+  return { list, patch, read, remove } as const
 }
 
 /**

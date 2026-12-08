@@ -467,3 +467,50 @@ export function createRangeSelectingInlineContentInBlock(
 
   return createRange(anchor, focus)
 }
+
+/** Indicates how to remap a selection offset when an absorbed node is merged into a survivor. */
+export interface AbsorbedNodeRemapSelectionOffset {
+  /** The extra offset to add to the cursor when remapping. */
+  readonly extraOffset: number
+
+  /** The node id of the survivor the absorbed node was merged into. */
+  readonly nodeId: NodeId
+}
+
+/** Remaps a selection cursor offset when an absorbed node is merged into a survivor. */
+export function remapAbsorbedNodeSelectionCursorOffset(
+  cursor: TextCursor,
+  remap: Map<NodeId, AbsorbedNodeRemapSelectionOffset>,
+): TextCursor {
+  const target = remap.get(cursor.nodeId)
+  if (!target) {
+    return cursor
+  }
+
+  return {
+    blockId: cursor.blockId,
+    nodeId: target.nodeId,
+    offset: target.extraOffset + cursor.offset,
+  }
+}
+
+/** Remaps the selection offsets when any of its cursors sat on an absorbed node. */
+export function remapAbsorbedNodeSelectionOffsets(
+  selection: Selection | null,
+  remap: Map<NodeId, AbsorbedNodeRemapSelectionOffset>,
+): Selection | null {
+  if (!isSelectionActive(selection) || remap.size === 0) {
+    return selection
+  }
+
+  if (isCursorSelection(selection)) {
+    return createCursor(
+      remapAbsorbedNodeSelectionCursorOffset(selection.anchor, remap),
+    )
+  }
+
+  return createRange(
+    remapAbsorbedNodeSelectionCursorOffset(selection.anchor, remap),
+    remapAbsorbedNodeSelectionCursorOffset(selection.focus, remap),
+  )
+}

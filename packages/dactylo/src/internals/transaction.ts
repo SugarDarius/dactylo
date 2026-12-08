@@ -3056,4 +3056,38 @@ export class TransactionPipeline {
 
     return true
   }
+
+  /**
+   * Removes a discussion by id from every {@link DiscussableInlineNode} that
+   * currently carries it.
+   * Adjacent text nodes that then share marks and remaining discussions are coalesced.
+   *
+   * Returns `true` when at least one node was updated, `false` otherwise.
+   */
+  removeDiscussion(
+    opts: {
+      id: string
+      pushToHistory?: boolean
+    },
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    const intent = this.#operationsEngine.buildRemoveDiscussionOps(
+      this.#context,
+      opts,
+    )
+
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label, skipHistory } = intent
+
+    this.#commit(ops, {
+      label: transactionPolicyLabel('discussions', 'remove', label),
+      pushToHistory: !skipHistory,
+      source,
+    })
+
+    return true
+  }
 }

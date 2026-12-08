@@ -106,3 +106,11 @@ export function upsertDiscussion(
 
   return copy
 }
+
+/** Drops the discussion with `id`. Missing id leaves the list unchanged. */
+export function removeDiscussion(
+  discussions: readonly InlineDiscussion[],
+  id: string,
+): InlineDiscussion[] {
+  return discussions.filter((discussion) => discussion.id !== id)
+}

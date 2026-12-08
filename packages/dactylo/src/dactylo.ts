@@ -431,6 +431,7 @@ export type DactyloCommand =
 
   /** Discussions commands. */
   | 'discussions/patch'
+  | 'discussions/remove'
 
   /** Mentions commands. */
   | 'mentions/confirm-buffer'
@@ -1783,6 +1784,39 @@ export interface DactyloDiscussionsCommands {
 
       /** When set, replaces `data` on every matching discussion. */
       data?: IDD
+
+      /**
+       * When `true`, push to the undo stack.
+       * Defaults to `false`.
+       */
+      pushToHistory?: boolean
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Removes a discussion by id from every inline node that currently carries it.
+   *
+   * Adjacent text nodes that then share marks and remaining discussions are
+   * coalesced into one node (the leftmost id is kept).
+   * {@link LinkNode} and {@link MentionNode} are not merged.
+   *
+   * Returns `true` when at least one node was updated, `false` when the discussion
+   * is missing or the editor is not editable.
+   *
+   * @example
+   * ```ts
+   * // strip a discussion
+   * editor.discussions.commands.remove({ id: 'thread-1' })
+   *
+   * // push to the undo stack
+   * editor.discussions.commands.remove({ id: 'thread-1', pushToHistory: true })
+   * ```
+   */
+  readonly remove: (
+    opts: {
+      /** Discussion id to remove. */
+      id: string
 
       /**
        * When `true`, push to the undo stack.
@@ -3648,6 +3682,34 @@ export class Dactylo {
           this.#safeExecuteCommand(
             'discussions/patch',
             () => this.#pipeline.patchDiscussion(opts, source),
+            negate,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Removes a discussion by id from every inline node that currently carries it.
+         *
+         * Adjacent text nodes that then share marks and remaining discussions are
+         * coalesced into one node (the leftmost id is kept).
+         * {@link LinkNode} and {@link MentionNode} are not merged.
+         *
+         * Returns `true` when at least one node was updated, `false` when the discussion
+         * is missing or the editor is not editable.
+         */
+        remove: (
+          opts: {
+            id: string
+            /**
+             * When `true`, push to the undo stack.
+             * Defaults to `false`.
+             */
+            pushToHistory?: boolean
+          },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'discussions/remove',
+            () => this.#pipeline.removeDiscussion(opts, source),
             negate,
             { payload: { opts, source } },
           ),

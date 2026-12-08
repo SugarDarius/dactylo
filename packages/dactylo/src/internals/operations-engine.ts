@@ -97,6 +97,8 @@ import { makeOperationsRuntime } from './operations-runtime'
 import type { OperationsRuntime } from './operations-runtime'
 import { PastePlainTextOpsBuilder } from './paste-plain-text-ops-builder'
 import { makeInitialPosition, makePosition } from './position'
+import { RemoveDiscussionOpsBuilder } from './remove-discussion-ops-builder'
+import type { RemoveDiscussionInput } from './remove-discussion-ops-builder'
 import {
   areSelectionsEqual,
   createCursor,
@@ -218,6 +220,9 @@ export class OperationsEngine {
   /** Add discussion ops builder. */
   readonly #addDiscussionOpsBuilder: AddDiscussionOpsBuilder
 
+  /** Remove discussion ops builder. */
+  readonly #removeDiscussionOpsBuilder: RemoveDiscussionOpsBuilder
+
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
     this.#initialMetadata = options.initialMetadata
@@ -261,6 +266,7 @@ export class OperationsEngine {
       initialMetadata: this.#initialMetadata,
     })
     this.#addDiscussionOpsBuilder = new AddDiscussionOpsBuilder()
+    this.#removeDiscussionOpsBuilder = new RemoveDiscussionOpsBuilder()
   }
 
   // --- Runtime ----─────────────────────────────────────────---------
@@ -861,6 +867,14 @@ export class OperationsEngine {
       ops,
       ...(pushToHistory === true ? {} : { skipHistory: true }),
     }
+  }
+
+  /** Builds operations to remove a discussion by id and coalesce adjacent text nodes. */
+  buildRemoveDiscussionOps(
+    context: EditorContext,
+    input: RemoveDiscussionInput,
+  ): BuilderOpsIntent | null {
+    return this.#removeDiscussionOpsBuilder.build(context, input)
   }
 
   // --- Selection operations ─────────────────────────────────────────
