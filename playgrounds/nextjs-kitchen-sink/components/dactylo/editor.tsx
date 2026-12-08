@@ -214,6 +214,16 @@ const THREADS = [
         authorId: 'aurelien@liveblocks.io',
         body: 'This intro is a good place to try discussions.',
       },
+      {
+        id: 'comment-2',
+        authorId: 'nimesh@liveblocks.io',
+        body: "It's up to developers to bring threads or simple comments!",
+      },
+      {
+        id: 'comment-3',
+        authorId: 'nico@sfeir.com',
+        body: "Let's go 🚀",
+      },
     ],
   },
 ] as const
@@ -1880,16 +1890,22 @@ function DiscussionsSidebar() {
                     </Avatar>
                   ) : null}
                 </div>
-                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                <div className='flex min-w-0 flex-1 flex-col gap-2'>
                   {thread.comments.map((comment) => {
                     const commentAuthor = USERS.find(
                       (user) => user.id === comment.authorId,
                     )
 
                     return (
-                      <div key={comment.id} className='flex flex-col'>
+                      <div
+                        key={comment.id}
+                        className={cn(
+                          'border-border flex flex-col gap-1 border-b pb-2',
+                          'last:border-b-0 last:pb-0',
+                        )}
+                      >
                         {commentAuthor ? (
-                          <div className='truncate text-xs font-medium'>
+                          <div className='text-muted-foreground truncate text-xs font-medium'>
                             {commentAuthor.fullName}
                           </div>
                         ) : null}
