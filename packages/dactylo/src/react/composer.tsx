@@ -1773,7 +1773,7 @@ export function useEmojisTrigger() {
  * // commands
  * patch({ id: 'thread-1', resolved: true })
  * patch({ id: 'thread-1', data: { pending: false } })
- * patch({ id: 'thread-1', resolved: true, pushToHistory: false }, 'ai-agent')
+ * patch({ id: 'thread-1', resolved: true, pushToHistory: true })
  *
  * // tools
  * const discussions = list()

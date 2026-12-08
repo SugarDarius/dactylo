@@ -859,7 +859,7 @@ export class OperationsEngine {
     return {
       label: 'by-id',
       ops,
-      ...(pushToHistory === false ? { skipHistory: true } : {}),
+      ...(pushToHistory === true ? {} : { skipHistory: true }),
     }
   }
 

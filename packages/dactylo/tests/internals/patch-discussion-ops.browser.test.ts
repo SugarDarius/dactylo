@@ -165,7 +165,7 @@ describe('OperationsEngine.buildPatchDiscussionOps', () => {
     }
 
     expect(intent.label).toBe('by-id')
-    expect(intent.skipHistory).toBeUndefined()
+    expect(intent.skipHistory).toBe(true)
     expect(intent.ops).toHaveLength(2)
     expect(intent.ops.map((op) => op.__type)).toEqual([
       'update_inline_node',
@@ -247,7 +247,7 @@ describe('OperationsEngine.buildPatchDiscussionOps', () => {
     })
   })
 
-  test('pushToHistory false skips history', () => {
+  test('pushToHistory true records history', () => {
     const hello = createTextNode({
       discussions: [discussion('thread-1')],
       text: 'hello',
@@ -256,14 +256,14 @@ describe('OperationsEngine.buildPatchDiscussionOps', () => {
 
     const intent = engine.buildPatchDiscussionOps(context, {
       id: 'thread-1',
-      pushToHistory: false,
+      pushToHistory: true,
       resolved: true,
     })
     if (!intent) {
       throw new Error('Expected ops')
     }
 
-    expect(intent.skipHistory).toBe(true)
+    expect(intent.skipHistory).toBeUndefined()
   })
 })
 
@@ -315,7 +315,10 @@ describe('TransactionPipeline patchDiscussion', () => {
     const pipeline = pipelineWithThread()
 
     expect(
-      pipeline.patchDiscussion({ id: 'thread-1', resolved: true }, 'user'),
+      pipeline.patchDiscussion(
+        { id: 'thread-1', pushToHistory: true, resolved: true },
+        'user',
+      ),
     ).toBe(true)
     expect(threadIds(pipeline.context, 'thread-1')).toEqual([true, true])
     expect(threadIds(pipeline.context, 'thread-2')).toEqual([true, undefined])
@@ -327,14 +330,11 @@ describe('TransactionPipeline patchDiscussion', () => {
     expect(threadIds(pipeline.context, 'thread-1')).toEqual([true, true])
   })
 
-  test('pushToHistory false does not undo', () => {
+  test('does not undo by default', () => {
     const pipeline = pipelineWithThread()
 
     expect(
-      pipeline.patchDiscussion(
-        { id: 'thread-1', pushToHistory: false, resolved: true },
-        'user',
-      ),
+      pipeline.patchDiscussion({ id: 'thread-1', resolved: true }, 'user'),
     ).toBe(true)
     expect(threadIds(pipeline.context, 'thread-1')).toEqual([true, true])
     expect(pipeline.canUndo()).toBe(false)

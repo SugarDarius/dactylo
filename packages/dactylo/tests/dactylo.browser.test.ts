@@ -4923,7 +4923,11 @@ describe('Dactylo discussions.commands.patch', () => {
   test('undo restores the previous discussion and redo reapplies the patch', () => {
     const editor = editorWithDiscussions()
 
-    editor.discussions.commands.patch({ id: 'thread-1', resolved: true })
+    editor.discussions.commands.patch({
+      id: 'thread-1',
+      pushToHistory: true,
+      resolved: true,
+    })
     editor.history.commands.undo()
 
     expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(false)
@@ -4933,14 +4937,13 @@ describe('Dactylo discussions.commands.patch', () => {
     expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(true)
   })
 
-  test('pushToHistory false cannot undo', () => {
+  test('does not undo by default', () => {
     const editor = editorWithDiscussions()
 
     expect(editor.history.tools.canUndo()).toBe(false)
     expect(
       editor.discussions.commands.patch({
         id: 'thread-1',
-        pushToHistory: false,
         resolved: true,
       }),
     ).toBe(true)

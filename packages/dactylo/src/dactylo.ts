@@ -1765,11 +1765,12 @@ export interface DactyloDiscussionsCommands {
    * // replace discussion data
    * editor.discussions.commands.patch({ id: 'thread-1', data: { pending: false } })
    *
-   * // skip the undo stack
-   * editor.discussions.commands.patch(
-   *   { id: 'thread-1', resolved: true, pushToHistory: false },
-   *   'ai-agent',
-   * )
+   * // push to the undo stack
+   * editor.discussions.commands.patch({
+   *   id: 'thread-1',
+   *   resolved: true,
+   *   pushToHistory: true,
+   * })
    * ```
    */
   readonly patch: (
@@ -1784,8 +1785,8 @@ export interface DactyloDiscussionsCommands {
       data?: IDD
 
       /**
-       * When `false`, skip pushing to the undo stack.
-       * Defaults to `true`.
+       * When `true`, push to the undo stack.
+       * Defaults to `false`.
        */
       pushToHistory?: boolean
     },
@@ -3637,8 +3638,8 @@ export class Dactylo {
             resolved?: boolean
             data?: IDD
             /**
-             * When `false`, skip pushing to the undo stack.
-             * Defaults to `true`.
+             * When `true`, push to the undo stack.
+             * Defaults to `false`.
              */
             pushToHistory?: boolean
           },
