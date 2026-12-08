@@ -3021,4 +3021,39 @@ export class TransactionPipeline {
 
     return ids
   }
+
+  /**
+   * Patches a discussion by id on every {@link DiscussableInlineNode} that
+   * currently carries it. `id` cannot be changed.
+   *
+   * Returns `true` when at least one node was updated, `false` otherwise.
+   */
+  patchDiscussion(
+    opts: {
+      id: string
+      resolved?: boolean
+      data?: IDD
+      pushToHistory?: boolean
+    },
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    const intent = this.#operationsEngine.buildPatchDiscussionOps(
+      this.#context,
+      opts,
+    )
+
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label, skipHistory } = intent
+
+    this.#commit(ops, {
+      label: transactionPolicyLabel('discussions', 'patch', label),
+      pushToHistory: !skipHistory,
+      source,
+    })
+
+    return true
+  }
 }

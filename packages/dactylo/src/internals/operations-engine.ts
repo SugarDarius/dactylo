@@ -1,6 +1,6 @@
 import { AddDiscussionOpsBuilder } from './add-discussion-ops-builder'
 import type { AddDiscussionInput } from './add-discussion-ops-builder'
-import type { MNED, MNM } from './augmentation'
+import type { IDD, MNED, MNM } from './augmentation'
 import { AutolinkOpsBuilder } from './autolink-ops-builder'
 import {
   cloneBlock,
@@ -27,6 +27,7 @@ import type { BlockId, BlockType } from './blocks'
 import { logOnceIf, warn, warnIf } from './console'
 import { DeleteContentForwardOpsBuilder } from './delete-content-forward-ops-builder'
 import { DeleteContentOpsBuilder } from './delete-content-ops-builder'
+import { collectMatchingDiscussableNodes } from './discussion'
 import {
   computeInsertBlockPosKey,
   createCursorAtDocumentEnd,
@@ -79,6 +80,7 @@ import {
   buildReindexAfterRemovedNumberedItemOps,
   buildReindexNumberedListRunsOps,
   buildReindexNumberedListSuffixOps,
+  buildUpdateDiscussableNodeOp,
   resolvePatchContent,
   resolvePatchMetadata,
   withTrailingSelectionOp,
@@ -810,6 +812,55 @@ export class OperationsEngine {
     }
 
     return [intent, ids]
+  }
+
+  /** Builds operations to patch a discussion by id across all of its anchors. */
+  buildPatchDiscussionOps(
+    context: EditorContext,
+    input: {
+      id: string
+      resolved?: boolean
+      data?: IDD
+      pushToHistory?: boolean
+    },
+  ): BuilderOpsIntent | null {
+    const { id, resolved, data, pushToHistory } = input
+    const nodes = collectMatchingDiscussableNodes(
+      context.state,
+      (d) => d.id === id,
+    )
+
+    const ops: Operation[] = []
+
+    for (const { blockId, node } of nodes) {
+      const next = node.discussions.map((discussion) => {
+        if (discussion.id !== id) {
+          return discussion
+        }
+
+        return {
+          ...discussion,
+          data: data ?? discussion.data,
+          resolved: resolved ?? discussion.resolved,
+          updatedAt: new Date(),
+        }
+      })
+
+      const op = buildUpdateDiscussableNodeOp(blockId, node, next)
+      if (op) {
+        ops.push(op)
+      }
+    }
+
+    if (ops.length === 0) {
+      return null
+    }
+
+    return {
+      label: 'by-id',
+      ops,
+      ...(pushToHistory === false ? { skipHistory: true } : {}),
+    }
   }
 
   // --- Selection operations ─────────────────────────────────────────

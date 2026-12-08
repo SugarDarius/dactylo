@@ -4805,6 +4805,183 @@ describe('Dactylo discussions.tools', () => {
   })
 })
 
+describe('Dactylo discussions.commands.patch', () => {
+  const CREATED_AT = '2026-11-23T00:00:00.000Z'
+
+  function editorWithDiscussions() {
+    return makeEditor({
+      mentions: { enabled: true },
+      initialContent: {
+        blocks: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Hel',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+              {
+                type: 'text',
+                text: 'lo',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+            ],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'done',
+                discussions: [
+                  {
+                    createdAt: CREATED_AT,
+                    id: 'thread-2',
+                    resolved: true,
+                  },
+                ],
+              },
+              {
+                entity: { data: { name: 'Jane' }, id: 'user-jane' },
+                type: 'mention',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+  }
+
+  function requireAnchors(editor: ReturnType<typeof editorWithDiscussions>) {
+    const first = firstInlineBlock(editor.getContext())
+    const [hello, lo] = first.content
+    const second = nthInlineBlock(editor.getContext(), 1)
+    const [, mention] = second.content
+    if (
+      !hello ||
+      !lo ||
+      !mention ||
+      !isDiscussableInlineNode(hello) ||
+      !isDiscussableInlineNode(lo) ||
+      !isDiscussableInlineNode(mention)
+    ) {
+      throw new Error('Expected discussion anchors')
+    }
+
+    return { hello, lo, mention }
+  }
+
+  test('patches resolved on every anchor of the discussion', () => {
+    const editor = editorWithDiscussions()
+
+    expect(
+      editor.discussions.commands.patch({ id: 'thread-1', resolved: true }),
+    ).toBe(true)
+
+    const discussion = editor.discussions.tools.read('thread-1')
+    expect(discussion?.resolved).toBe(true)
+    expect(discussion?.data).toEqual({})
+
+    const { hello, lo, mention } = requireAnchors(editor)
+    expect(hello.discussions[0]?.resolved).toBe(true)
+    expect(lo.discussions[0]?.resolved).toBe(true)
+    expect(mention.discussions[0]?.resolved).toBe(true)
+    expect(editor.discussions.tools.read('thread-2')?.resolved).toBe(true)
+  })
+
+  test('replaces data and keeps omitted resolved', () => {
+    const editor = editorWithDiscussions()
+
+    expect(
+      editor.discussions.commands.patch({
+        data: { pending: false },
+        id: 'thread-1',
+      }),
+    ).toBe(true)
+
+    const discussion = editor.discussions.tools.read('thread-1')
+    expect(discussion?.data).toEqual({ pending: false })
+    expect(discussion?.resolved).toBe(false)
+  })
+
+  test('missing id or identical values is a no-op', () => {
+    const editor = editorWithDiscussions()
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.discussions.commands.patch({ id: 'missing', resolved: true }),
+    ).toBe(false)
+    expect(
+      editor.discussions.commands.patch({ id: 'thread-1', resolved: false }),
+    ).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+    expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(false)
+  })
+
+  test('undo restores the previous discussion and redo reapplies the patch', () => {
+    const editor = editorWithDiscussions()
+
+    editor.discussions.commands.patch({ id: 'thread-1', resolved: true })
+    editor.history.commands.undo()
+
+    expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(false)
+
+    editor.history.commands.redo()
+
+    expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(true)
+  })
+
+  test('pushToHistory false cannot undo', () => {
+    const editor = editorWithDiscussions()
+
+    expect(editor.history.tools.canUndo()).toBe(false)
+    expect(
+      editor.discussions.commands.patch({
+        id: 'thread-1',
+        pushToHistory: false,
+        resolved: true,
+      }),
+    ).toBe(true)
+    expect(editor.history.tools.canUndo()).toBe(false)
+    expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(true)
+
+    editor.history.commands.undo()
+    expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(true)
+  })
+
+  test('read-only patch is a no-op', () => {
+    const editor = editorWithDiscussions()
+    editor.setEditable(false)
+
+    expect(
+      editor.discussions.commands.patch({ id: 'thread-1', resolved: true }),
+    ).toBe(false)
+    expect(editor.discussions.tools.read('thread-1')?.resolved).toBe(false)
+  })
+
+  test('emits discussions/patch with the opts payload', () => {
+    const editor = editorWithDiscussions()
+    const commands: DactyloCommandEvent[] = []
+    editor.events.commands.subscribe((event) => {
+      commands.push(event)
+    })
+
+    const opts = { id: 'thread-1', resolved: true }
+    expect(editor.discussions.commands.patch(opts, 'ai-agent')).toBe(true)
+
+    expect(commands.at(-1)).toEqual(
+      expect.objectContaining({
+        command: 'discussions/patch',
+        payload: { opts, source: 'ai-agent' },
+        result: true,
+        status: 'success',
+      }),
+    )
+  })
+})
+
 describe('Dactylo read-only mode', () => {
   test('setEditable(false) clears selection and emits editable events', () => {
     const editor = makeTypingEditor()

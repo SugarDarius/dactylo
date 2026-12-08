@@ -429,6 +429,9 @@ export type DactyloCommand =
   | 'nodes/isolate-text'
   | 'nodes/add-discussion'
 
+  /** Discussions commands. */
+  | 'discussions/patch'
+
   /** Mentions commands. */
   | 'mentions/confirm-buffer'
   | 'mentions/dismiss-buffer'
@@ -1741,8 +1744,54 @@ export interface DactyloDiscussionsTools {
 }
 
 /** Commands to mutate discussions in the editor. */
-// oxlint-disable-next-line typescript/no-empty-object-type typescript/no-empty-interface
-export interface DactyloDiscussionsCommands {}
+export interface DactyloDiscussionsCommands {
+  /**
+   * Patches a discussion by id across every inline node that currently carries it.
+   *
+   * `id` is the target and cannot be changed.
+   *
+   * Optional `resolved` and `data` replace those fields when provided.
+   * Omitted fields keep their current values.
+   * `data` is replaced entirely (not merged) when provided.
+   *
+   * Returns `true` when at least one node was updated, `false` when the discussion
+   * is missing, the values are unchanged, or the editor is not editable.
+   *
+   * @example
+   * ```ts
+   * // resolve a discussion
+   * editor.discussions.commands.patch({ id: 'thread-1', resolved: true })
+   *
+   * // replace discussion data
+   * editor.discussions.commands.patch({ id: 'thread-1', data: { pending: false } })
+   *
+   * // skip the undo stack
+   * editor.discussions.commands.patch(
+   *   { id: 'thread-1', resolved: true, pushToHistory: false },
+   *   'ai-agent',
+   * )
+   * ```
+   */
+  readonly patch: (
+    opts: {
+      /** Discussion id to patch. Cannot be changed. */
+      id: string
+
+      /** When set, replaces `resolved` on every matching discussion. */
+      resolved?: boolean
+
+      /** When set, replaces `data` on every matching discussion. */
+      data?: IDD
+
+      /**
+       * When `false`, skip pushing to the undo stack.
+       * Defaults to `true`.
+       */
+      pushToHistory?: boolean
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
 
 /** Api to interact with the discussions {@link DocumentState} of the editor. */
 export type DactyloDiscussionsApi = DactyloAspectApi<
@@ -3569,7 +3618,39 @@ export class Dactylo {
   /** Returns the api to interact with the discussions {@link DocumentState} of the editor. */
   get discussions(): DactyloDiscussionsApi {
     return {
-      commands: {},
+      commands: {
+        /**
+         * Patches a discussion by id across every inline node that currently carries it.
+         *
+         * `id` is the target and cannot be changed.
+         *
+         * Optional `resolved` and `data` replace those fields when provided.
+         * Omitted fields keep their current values.
+         * `data` is replaced entirely (not merged) when provided.
+         *
+         * Returns `true` when at least one node was updated, `false` when the discussion
+         * is missing, the values are unchanged, or the editor is not editable.
+         */
+        patch: (
+          opts: {
+            id: string
+            resolved?: boolean
+            data?: IDD
+            /**
+             * When `false`, skip pushing to the undo stack.
+             * Defaults to `true`.
+             */
+            pushToHistory?: boolean
+          },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'discussions/patch',
+            () => this.#pipeline.patchDiscussion(opts, source),
+            negate,
+            { payload: { opts, source } },
+          ),
+      },
       tools: {
         /**
          * Lists discussions from the {@link DocumentState}.

@@ -3,6 +3,7 @@ import type { BlockId } from './blocks'
 import type { DocumentState } from './document'
 import { serializeInlineDiscussionToJson } from './document-json-output'
 import type { InlineDiscussionJsonOutput } from './document-json-output'
+import type { InlineDiscussion } from './inline-discussions'
 import {
   getDiscussableInlineNodeText,
   isDiscussableInlineNode,
@@ -50,6 +51,41 @@ export interface CollectDiscussionsQuery {
 }
 
 /**
+ * Discussable inline nodes that carry at least one matching discussion,
+ * in document order.
+ *
+ * Time is linear in the number of inline nodes.
+ * That full scan is required: there is no live discussion index.
+ */
+export function collectMatchingDiscussableNodes(
+  state: DocumentState,
+  matches: (discussion: InlineDiscussion) => boolean,
+): { blockId: BlockId; node: DiscussableInlineNode }[] {
+  const nodes: { blockId: BlockId; node: DiscussableInlineNode }[] = []
+
+  for (const blockId of state.blockOrderById) {
+    const block = state.blocks.get(blockId)
+    if (!block || !isBlockWithInlineContent(block)) {
+      continue
+    }
+
+    for (const node of block.content) {
+      if (!isDiscussableInlineNode(node) || node.discussions.length === 0) {
+        continue
+      }
+
+      if (!node.discussions.some(matches)) {
+        continue
+      }
+
+      nodes.push({ blockId: block.id, node })
+    }
+  }
+
+  return nodes
+}
+
+/**
  * Collects discussions from {@link DocumentState} by
  * walking the document and grouping inline discussions by id.
  *
@@ -65,7 +101,8 @@ export interface CollectDiscussionsQuery {
  *
  * Two passes because mention text is unknown until that callback returns,
  * and the callback wants every id in one shot.
- * First we remember the nodes that carry a matching discussion and gather mention ids,
+ * First {@link collectMatchingDiscussableNodes} remembers the nodes that carry
+ * a matching discussion and we gather mention ids,
  * then we resolve text and fold into one {@link DiscussionWithContext} per discussion id.
  *
  * Time is linear in the number of inline nodes plus the (node, discussion) pairs we keep.
@@ -86,7 +123,7 @@ export function collectDiscussions(
   const { resolveMentionsText, query, id } = opts
   const { unresolved = false } = query
 
-  const matches = (discussion: { id: string; resolved: boolean }) => {
+  const matches = (discussion: InlineDiscussion) => {
     if (id !== undefined && discussion.id !== id) {
       return false
     }
@@ -96,29 +133,12 @@ export function collectDiscussions(
     return true
   }
 
-  const nodes: { blockId: BlockId; node: DiscussableInlineNode }[] = []
+  const nodes = collectMatchingDiscussableNodes(state, matches)
   const mentionEntityIds = new Set<string>()
 
-  for (const blockId of state.blockOrderById) {
-    const block = state.blocks.get(blockId)
-    if (!block || !isBlockWithInlineContent(block)) {
-      continue
-    }
-
-    for (const node of block.content) {
-      if (!isDiscussableInlineNode(node) || node.discussions.length === 0) {
-        continue
-      }
-
-      if (!node.discussions.some(matches)) {
-        continue
-      }
-
-      nodes.push({ blockId: block.id, node })
-
-      if (isMentionNode(node)) {
-        mentionEntityIds.add(node.entity.id)
-      }
+  for (const { node } of nodes) {
+    if (isMentionNode(node)) {
+      mentionEntityIds.add(node.entity.id)
     }
   }
 
