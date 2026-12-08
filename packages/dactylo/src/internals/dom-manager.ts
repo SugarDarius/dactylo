@@ -1,4 +1,5 @@
 import { error, warnOnceIf } from './console'
+import { EDITABLE_ATTR_NAME } from './constants'
 import {
   clampNodeOffset,
   findBlockContentEditableFromDOMNode,
@@ -69,10 +70,33 @@ export function getSelectionFromEditable(
 }
 
 /**
+ * Whether document focus is already on this editor, or on nothing.
+ *
+ * External controls (e.g sidebar inputs) must keep focus because
+ * writing a contenteditable selection would steal it.
+ */
+export function isFocusInsideEditor(surface: HTMLElement): boolean {
+  const active = document.activeElement
+  if (!active || active === document.body) {
+    return true
+  }
+
+  const root = surface.hasAttribute(EDITABLE_ATTR_NAME)
+    ? surface
+    : (surface.closest(`[${EDITABLE_ATTR_NAME}]`) ?? surface)
+
+  return root.contains(active)
+}
+
+/**
  * Paints a collapsed caret at cursor position in the DOM
  * and focuses the `editable` element.
  */
 export function paintCaretAt(editable: HTMLElement, cursor: TextCursor): void {
+  if (!isFocusInsideEditor(editable)) {
+    return
+  }
+
   const point = getDOMPointFromTextCursor(editable, cursor)
   if (!point) {
     throw DactyloError.from({
@@ -85,6 +109,7 @@ export function paintCaretAt(editable: HTMLElement, cursor: TextCursor): void {
       },
     })
   }
+
   const clamped = {
     ...point,
     offset: clampNodeOffset(point.node, point.offset),
@@ -125,6 +150,10 @@ export function paintRangeAt(
   editable: HTMLDivElement,
   range: RangeSelection,
 ): void {
+  if (!isFocusInsideEditor(editable)) {
+    return
+  }
+
   const { anchor, focus } = range
 
   const anchorBlockContent = findBlockEditableElement(editable, anchor.blockId)

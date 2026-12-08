@@ -15,7 +15,8 @@ declare global {
     }
 
     InlineDiscussionData: {
-      awaiting: boolean
+      pending: boolean
+      authorId: string
     }
   }
 }

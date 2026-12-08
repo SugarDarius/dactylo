@@ -258,6 +258,55 @@ describe('DOMManager', () => {
     expect(domSelection?.focusOffset).toBe(4)
   })
 
+  test('paintRangeAt does not steal focus from an element outside the editor', async () => {
+    const editable = mountEditable()
+    const input = document.createElement('input')
+    document.body.append(input)
+    input.focus()
+    expect(document.activeElement).toBe(input)
+
+    const manager = new DOMManager({
+      commitSelection: () => {
+        throw new Error('paint must not commit a selection')
+      },
+      getIMEComposingState: () => false,
+      getSelection: () => modelRange(),
+    })
+    manager.attach(editable)
+    manager.paintRangeAt()
+
+    await nextMicrotask()
+
+    expect(document.activeElement).toBe(input)
+  })
+
+  test('paintCaretAt does not steal focus from an element outside the editor', async () => {
+    const editable = mountEditable()
+    const input = document.createElement('input')
+    document.body.append(input)
+    input.focus()
+    expect(document.activeElement).toBe(input)
+
+    const cursor = createCursor({
+      blockId: BLOCK_ID,
+      nodeId: NODE_ID,
+      offset: 5,
+    })
+    const manager = new DOMManager({
+      commitSelection: () => {
+        throw new Error('paint must not commit a selection')
+      },
+      getIMEComposingState: () => false,
+      getSelection: () => cursor,
+    })
+    manager.attach(editable)
+    manager.paintCaretAt()
+
+    await nextMicrotask()
+
+    expect(document.activeElement).toBe(input)
+  })
+
   test('getActiveRange returns a clone matching the DOM range', () => {
     const editable = mountEditable()
     const manager = new DOMManager({

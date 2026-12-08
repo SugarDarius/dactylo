@@ -40,6 +40,7 @@ import {
   useEmojisTrigger,
   useHeadings,
   useHistory,
+  useInlineDiscussions,
   useInlineNodes,
   useMark,
   useMarks,
@@ -97,7 +98,7 @@ import {
   Undo2,
   UserRoundPlus,
 } from 'lucide-react'
-import { Fragment, useCallback, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 
 import { Avatar, AvatarBadge, AvatarFallback } from '~/components/ui/avatar'
@@ -118,6 +119,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '~/components/ui/hover-card'
+import { Input } from '~/components/ui/input'
 import { Kbd } from '~/components/ui/kbd'
 import {
   Popover,
@@ -226,7 +228,76 @@ const THREADS = [
       },
     ],
   },
-] as const
+]
+
+function useAddThread() {
+  const { addDiscussion } = useInlineNodes()
+
+  const addThread = useCallback(() => {
+    const id = `thread-${THREADS.length + 1}`
+    const author = USERS[Math.floor(Math.random() * USERS.length)]
+    if (!author) {
+      return
+    }
+
+    THREADS.push({
+      id,
+      authorId: author.id,
+      resolved: false,
+      comments: [
+        {
+          id: 'comment-1',
+          authorId: author.id,
+          body: '',
+        },
+      ],
+    })
+
+    addDiscussion({
+      discussion: {
+        id,
+        data: {
+          pending: true,
+          authorId: author.id,
+        },
+      },
+    })
+  }, [addDiscussion])
+
+  return addThread
+}
+
+function usePatchThread() {
+  const { patch } = useInlineDiscussions()
+
+  const patchThread = useCallback(
+    (threadId: string, opts: { resolved?: boolean; body: string }) => {
+      const thread = THREADS.find((t) => t.id === threadId)
+      if (!thread) {
+        return
+      }
+
+      const [comment] = thread.comments
+
+      thread.comments[0] = {
+        ...comment,
+        body: opts.body,
+      }
+
+      patch({
+        data: {
+          authorId: thread.authorId,
+          pending: false,
+        },
+        id: threadId,
+        resolved: opts.resolved,
+      })
+    },
+    [patch],
+  )
+
+  return patchThread
+}
 
 function getInitials(fullName: string): string {
   const [first, ...rest] = fullName.split(' ').filter(Boolean)
@@ -898,7 +969,7 @@ export function Toolbar() {
   const commands = useInsertCommands()
   const cursor = useCursorSelection()
   const range = useRangeSelection()
-  const { addDiscussion } = useInlineNodes()
+  const addThread = useAddThread()
   const { read } = useBlocks()
 
   const blockId =
@@ -969,6 +1040,15 @@ export function Toolbar() {
     (event) => {
       event.preventDefault()
       toggle('superscript')
+    },
+    { enableOnContentEditable: true, enabled: canEdit },
+  )
+
+  useHotkeys(
+    'mod+j',
+    (event) => {
+      event.preventDefault()
+      addThread()
     },
     { enableOnContentEditable: true, enabled: canEdit },
   )
@@ -1078,12 +1158,7 @@ export function Toolbar() {
           <ActionButton
             disabled={!canEdit || range === null}
             onClick={() => {
-              addDiscussion({
-                discussion: {
-                  data: { awaiting: false },
-                  id: crypto.randomUUID(),
-                },
-              })
+              addThread()
             }}
             onMouseDown={(event) => {
               event.preventDefault()
@@ -1841,6 +1916,44 @@ export function EmojisTriggerSuggestions() {
   )
 }
 
+function CommentInput({ threadId }: { threadId: string }) {
+  const patchThread = usePatchThread()
+
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.focus()
+    }
+  }, [])
+
+  const handleSubmit = useCallback(
+    (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault()
+      if (!inputRef.current) {
+        return
+      }
+
+      patchThread(threadId, {
+        body: inputRef.current.value,
+      })
+    },
+    [patchThread, threadId],
+  )
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Input
+        ref={inputRef}
+        placeholder='Reply…'
+        className='w-full'
+        autoComplete='off'
+        autoFocus={true}
+      />
+    </form>
+  )
+}
+
 function DiscussionsSidebar() {
   const unresolved = useUnresolvedDiscussions({
     resolveMentionsText: (entityIds) => {
@@ -1909,7 +2022,11 @@ function DiscussionsSidebar() {
                             {commentAuthor.fullName}
                           </div>
                         ) : null}
-                        <p className='text-sm'>{comment.body}</p>
+                        {discussion.data.pending ? (
+                          <CommentInput threadId={thread.id} />
+                        ) : (
+                          <p className='text-sm'>{comment.body}</p>
+                        )}
                       </div>
                     )
                   })}
@@ -1977,7 +2094,8 @@ export function Editor({
                       {
                         id: 'thread-1',
                         data: {
-                          awaiting: false,
+                          pending: false,
+                          authorId: 'aurelien@liveblocks.io',
                         },
                       },
                     ],
