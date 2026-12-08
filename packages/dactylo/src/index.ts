@@ -191,6 +191,7 @@ export type {
   TextNodeJsonOutput,
   InlineDiscussionJsonOutput,
 } from './internals/document-json-output'
+export { isTypingTarget } from './internals/dom-manager'
 export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
 export type { IMECompositionEvent } from './internals/ime-composition-manager'
