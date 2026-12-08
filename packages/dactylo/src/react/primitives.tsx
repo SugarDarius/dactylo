@@ -58,6 +58,7 @@ import {
 } from '../internals/constants'
 import type { DocumentJsonOutput } from '../internals/document-json-output'
 import { paintTextForDOM } from '../internals/dom'
+import { shallow } from '../internals/shallow'
 import {
   ComposerEditableProvider,
   ComposerProvider,
@@ -175,6 +176,7 @@ const ComposerOnChange = memo<React.PropsWithChildren<ComposerOnChangeProps>>(
       getSnapshot: () => editor.getContext().state,
       getValue: () => editor.export.toJSON(),
       emit: stableOnChange,
+      isEqual: shallow,
     })
 
     const docStatus = useDocumentStatus()

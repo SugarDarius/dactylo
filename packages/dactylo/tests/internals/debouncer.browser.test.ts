@@ -31,16 +31,32 @@ function setup<S, V>(opts: {
 }
 
 describe('Debouncer', () => {
-  test('omitted debounceMs emits synchronously on notify', () => {
-    const { debouncer, emit, getValue } = setup({
+  test('uses the constructor snapshot as the equality baseline', () => {
+    const { debouncer, emit, getSnapshot, getValue } = setup({
       snapshot: 'a',
       value: 1,
     })
 
+    expect(getSnapshot).toHaveBeenCalledTimes(1)
+
+    debouncer.notify()
+
+    expect(getValue).not.toHaveBeenCalled()
+    expect(emit).not.toHaveBeenCalled()
+  })
+
+  test('omitted debounceMs emits synchronously on notify', () => {
+    const { current, debouncer, emit, getValue } = setup({
+      snapshot: 'a',
+      value: 1,
+    })
+
+    current.snapshot = 'b'
+    current.value = 2
     debouncer.notify()
 
     expect(getValue).toHaveBeenCalledTimes(1)
-    expect(emit).toHaveBeenCalledExactlyOnceWith(1)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(2)
   })
 
   test('debounceMs 0 emits on each new snapshot', () => {
@@ -50,14 +66,16 @@ describe('Debouncer', () => {
       value: 1,
     })
 
-    debouncer.notify()
     current.snapshot = 'b'
     current.value = 2
     debouncer.notify()
+    current.snapshot = 'c'
+    current.value = 3
+    debouncer.notify()
 
     expect(emit).toHaveBeenCalledTimes(2)
-    expect(emit).toHaveBeenNthCalledWith(1, 1)
-    expect(emit).toHaveBeenNthCalledWith(2, 2)
+    expect(emit).toHaveBeenNthCalledWith(1, 2)
+    expect(emit).toHaveBeenNthCalledWith(2, 3)
   })
 
   test('skips notify when the snapshot is Object.is-equal', () => {
@@ -66,29 +84,39 @@ describe('Debouncer', () => {
       value: 1,
     })
 
-    debouncer.notify()
+    current.snapshot = 'b'
     current.value = 2
+    debouncer.notify()
+    current.value = 3
     debouncer.notify()
 
     expect(getValue).toHaveBeenCalledTimes(1)
-    expect(emit).toHaveBeenCalledExactlyOnceWith(1)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(2)
   })
 
   test('custom isEqual can treat distinct snapshots as unchanged', () => {
-    const first = { id: 'a' }
     const { current, debouncer, emit, getValue } = setup({
       isEqual: (left, right) => left.id === right.id,
-      snapshot: first,
+      snapshot: { id: 'a' },
       value: 1,
     })
 
-    debouncer.notify()
     current.snapshot = { id: 'a' }
     current.value = 2
     debouncer.notify()
 
+    expect(getValue).not.toHaveBeenCalled()
+    expect(emit).not.toHaveBeenCalled()
+
+    current.snapshot = { id: 'b' }
+    current.value = 3
+    debouncer.notify()
+    current.snapshot = { id: 'b' }
+    current.value = 4
+    debouncer.notify()
+
     expect(getValue).toHaveBeenCalledTimes(1)
-    expect(emit).toHaveBeenCalledExactlyOnceWith(1)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(3)
   })
 
   test('debounces a burst and emits the latest getValue', () => {
@@ -99,12 +127,14 @@ describe('Debouncer', () => {
       value: 1,
     })
 
-    debouncer.notify()
     current.snapshot = 'b'
     current.value = 2
     debouncer.notify()
     current.snapshot = 'c'
     current.value = 3
+    debouncer.notify()
+    current.snapshot = 'd'
+    current.value = 4
     debouncer.notify()
 
     expect(emit).not.toHaveBeenCalled()
@@ -113,23 +143,25 @@ describe('Debouncer', () => {
     vi.advanceTimersByTime(300)
 
     expect(getValue).toHaveBeenCalledTimes(1)
-    expect(emit).toHaveBeenCalledExactlyOnceWith(3)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(4)
   })
 
   test('same snapshot during the wait does not reset the timer', () => {
     vi.useFakeTimers()
-    const { debouncer, emit } = setup({
+    const { current, debouncer, emit } = setup({
       debounceMs: 300,
       snapshot: 'a',
       value: 1,
     })
 
+    current.snapshot = 'b'
+    current.value = 2
     debouncer.notify()
     vi.advanceTimersByTime(200)
     debouncer.notify()
     vi.advanceTimersByTime(100)
 
-    expect(emit).toHaveBeenCalledExactlyOnceWith(1)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(2)
   })
 
   test('a later different snapshot resets the timer', () => {
@@ -140,10 +172,12 @@ describe('Debouncer', () => {
       value: 1,
     })
 
-    debouncer.notify()
-    vi.advanceTimersByTime(200)
     current.snapshot = 'b'
     current.value = 2
+    debouncer.notify()
+    vi.advanceTimersByTime(200)
+    current.snapshot = 'c'
+    current.value = 3
     debouncer.notify()
     vi.advanceTimersByTime(200)
 
@@ -151,7 +185,7 @@ describe('Debouncer', () => {
 
     vi.advanceTimersByTime(100)
 
-    expect(emit).toHaveBeenCalledExactlyOnceWith(2)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(3)
   })
 
   test('flush emits a pending value once', () => {
@@ -162,14 +196,16 @@ describe('Debouncer', () => {
       value: 1,
     })
 
-    debouncer.notify()
     current.snapshot = 'b'
     current.value = 2
+    debouncer.notify()
+    current.snapshot = 'c'
+    current.value = 3
     debouncer.notify()
     debouncer.flush()
     debouncer.flush()
 
-    expect(emit).toHaveBeenCalledExactlyOnceWith(2)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(3)
 
     vi.advanceTimersByTime(300)
 
@@ -177,16 +213,18 @@ describe('Debouncer', () => {
   })
 
   test('flush is a no-op when no timer is pending', () => {
-    const { debouncer, emit, getValue } = setup({
+    const { current, debouncer, emit, getValue } = setup({
       snapshot: 'a',
       value: 1,
     })
 
     debouncer.flush()
+    current.snapshot = 'b'
+    current.value = 2
     debouncer.notify()
     debouncer.flush()
 
     expect(getValue).toHaveBeenCalledTimes(1)
-    expect(emit).toHaveBeenCalledExactlyOnceWith(1)
+    expect(emit).toHaveBeenCalledExactlyOnceWith(2)
   })
 })

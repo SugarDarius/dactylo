@@ -81,10 +81,7 @@ export class Debouncer<S, V> {
   #timer: ReturnType<typeof setTimeout> | null
 
   /** Last snapshot. */
-  #lastSnapshot: S | null = null
-
-  /** Whether a snapshot has been set. */
-  #hasSnapshot = false
+  #lastSnapshot: S
 
   constructor(options: DebouncerOptions<S, V>) {
     this.#debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS
@@ -96,20 +93,16 @@ export class Debouncer<S, V> {
     this.#isEqual = options.isEqual ?? Object.is
 
     this.#timer = null
+    this.#lastSnapshot = this.#getSnapshot()
   }
 
   /** Notifies the debouncer of a change.  */
   notify(): void {
     const snapshot = this.#getSnapshot()
-    if (
-      this.#hasSnapshot &&
-      this.#lastSnapshot !== null &&
-      this.#isEqual(snapshot, this.#lastSnapshot)
-    ) {
+    if (this.#isEqual(snapshot, this.#lastSnapshot)) {
       return
     }
 
-    this.#hasSnapshot = true
     this.#lastSnapshot = snapshot
 
     if (this.#debounceMs <= 0) {

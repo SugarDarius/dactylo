@@ -212,6 +212,7 @@ export function useDebouncer<S, V>(options: DebouncerOptions<S, V>) {
       getSnapshot,
       getValue,
       emit,
+      isEqual: options.isEqual,
     }),
   )
 
