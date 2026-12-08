@@ -64,6 +64,7 @@ import {
   BadgeCheck,
   Baseline,
   Bold,
+  Check,
   ChevronDown,
   Code,
   CodeXml,
@@ -94,6 +95,7 @@ import {
   TextAlignEnd,
   TextAlignJustify,
   TextAlignStart,
+  Trash2,
   Underline,
   Undo2,
   UserRoundPlus,
@@ -104,6 +106,7 @@ import { useHotkeys } from 'react-hotkeys-hook'
 import { Avatar, AvatarBadge, AvatarFallback } from '~/components/ui/avatar'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { ButtonGroup } from '~/components/ui/button-group'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
   DropdownMenu,
@@ -297,6 +300,28 @@ function usePatchThread() {
   )
 
   return patchThread
+}
+
+function useResolveThread() {
+  const { patch } = useInlineDiscussions()
+
+  const resolveThread = useCallback(
+    (threadId: string) => {
+      const thread = THREADS.find((t) => t.id === threadId)
+      if (!thread) {
+        return
+      }
+
+      thread.resolved = true
+      patch({
+        id: threadId,
+        resolved: true,
+      })
+    },
+    [patch],
+  )
+
+  return resolveThread
 }
 
 function getInitials(fullName: string): string {
@@ -1955,6 +1980,8 @@ function CommentInput({ threadId }: { threadId: string }) {
 }
 
 function DiscussionsSidebar() {
+  const canEdit = useCanEdit()
+  const resolveThread = useResolveThread()
   const unresolved = useUnresolvedDiscussions({
     resolveMentionsText: (entityIds) => {
       const users = USERS.filter((user) => entityIds.includes(user.id))
@@ -1991,10 +2018,7 @@ function DiscussionsSidebar() {
                 )}
                 key={thread.id}
               >
-                <div className='border-border flex items-center justify-between gap-2 border-b pb-2'>
-                  <p className='text-muted-foreground line-clamp-2 border-l-2 border-amber-400 pl-2 text-xs'>
-                    {discussion.text}
-                  </p>
+                <div className='flex items-center justify-between pb-2'>
                   {threadAuthor ? (
                     <Avatar size='sm'>
                       <AvatarFallback className='bg-violet-100 text-violet-800'>
@@ -2002,6 +2026,32 @@ function DiscussionsSidebar() {
                       </AvatarFallback>
                     </Avatar>
                   ) : null}
+                  <ButtonGroup aria-label='Thread actions' className='self-end'>
+                    <Button
+                      aria-label='Resolve'
+                      disabled={!canEdit}
+                      onClick={() => {
+                        resolveThread(thread.id)
+                      }}
+                      size='icon-xs'
+                      variant='outline'
+                    >
+                      <Check />
+                    </Button>
+                    <Button
+                      aria-label='Delete'
+                      disabled={true}
+                      size='icon-xs'
+                      variant='outline'
+                    >
+                      <Trash2 />
+                    </Button>
+                  </ButtonGroup>
+                </div>
+                <div className='border-border flex items-center justify-between gap-2 border-b pb-2'>
+                  <p className='text-muted-foreground line-clamp-2 border-l-2 border-amber-400 pl-2 text-xs'>
+                    &ldquo;{discussion.text}&rdquo;
+                  </p>
                 </div>
                 <div className='flex min-w-0 flex-1 flex-col gap-2'>
                   {thread.comments.map((comment) => {
