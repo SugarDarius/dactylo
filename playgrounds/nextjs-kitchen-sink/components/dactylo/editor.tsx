@@ -34,6 +34,7 @@ import {
   useCommandTrigger,
   useCursorSelection,
   useDividers,
+  useDomActiveRange,
   useEditableListener,
   useEditorConfig,
   useEmojisTrigger,
@@ -869,6 +870,14 @@ function blockTypeLabel(block: Block): string {
   }
 
   return labels[block.__type]
+}
+
+// @todo: to be tested
+function FloatingToolbar() {
+  const activeRange = useDomActiveRange()
+  console.log('activeRange', activeRange)
+
+  return null
 }
 
 export function Toolbar() {
@@ -2045,6 +2054,7 @@ export function Editor({
               'dark:**:data-[dactylo-discussion-unresolved=true]:bg-amber-500/25',
             )}
           >
+            <FloatingToolbar />
             <MentionSuggestions />
             <CommandTriggerSuggestions />
             <EmojisTriggerSuggestions />

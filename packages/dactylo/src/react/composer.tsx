@@ -661,12 +661,25 @@ export function useComposerInput() {
  * ```
  */
 export function useDomActiveRange(): Range | null {
+  const selectorRef = useRef<() => Range | null>(() =>
+    editor.dom.tools.getActiveRange(),
+  )
   const { editor } = useComposer()
 
-  const subscribe = useStableCallback(editor.subscribe.bind(editor))
-  const getSnapshot = useStableCallback(() => editor.dom.tools.getActiveRange())
+  useIsomorphicLayoutEffect(() => {
+    selectorRef.current = () => editor.dom.tools.getActiveRange()
+  })
 
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() => editor.getContext())
+  const stableSelector = useStableCallback(() => selectorRef.current())
+
+  return useSyncExternalStoreWithSelector(
+    subscribe,
+    getSnapshot,
+    getSnapshot,
+    stableSelector,
+  )
 }
 
 // --- Blocks ------─────────────────────────────────────────--------
