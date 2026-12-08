@@ -1862,7 +1862,10 @@ function DiscussionsSidebar() {
 
             return (
               <li
-                className='bg-muted/50 flex cursor-pointer flex-col gap-1.5 rounded-md p-2'
+                className={cn(
+                  'flex cursor-pointer flex-col gap-1.5 rounded-md p-2',
+                  'bg-muted/50 hover:bg-muted transition-colors duration-200 ease-linear',
+                )}
                 key={thread.id}
               >
                 <div className='border-border flex items-center justify-between gap-2 border-b pb-2'>
@@ -2049,9 +2052,18 @@ export function Editor({
             className={cn(
               'selection:text-accent-foreground relative flex min-w-0 flex-1 flex-col px-6 py-2 whitespace-break-spaces selection:bg-cyan-500',
               '**:[[dactylo-blocks]]:flex **:[[dactylo-blocks]]:flex-col **:[[dactylo-blocks]]:gap-2',
-              '**:data-[dactylo-discussion-unresolved=true]:rounded-sm',
-              '**:data-[dactylo-discussion-unresolved=true]:bg-amber-200/80',
+              '**:data-[dactylo-discussion-unresolved=true]:bg-amber-200/25',
+              '**:data-[dactylo-discussion-unresolved=true]:border-b-amber-200/80',
+              '**:data-[dactylo-discussion-unresolved=true]:hover:bg-amber-200/65',
+              '**:data-[dactylo-discussion-unresolved=true]:hover:border-b-amber-200',
+              '**:data-[dactylo-discussion-unresolved=true]:border-b-2',
+              '**:data-[dactylo-discussion-unresolved=true]:transition-colors',
+              '**:data-[dactylo-discussion-unresolved=true]:ease-linear',
+              '**:data-[dactylo-discussion-unresolved=true]:duration-200',
               'dark:**:data-[dactylo-discussion-unresolved=true]:bg-amber-500/25',
+              'dark:**:data-[dactylo-discussion-unresolved=true]:border-b-amber-500/80',
+              'dark:**:data-[dactylo-discussion-unresolved=true]:hover:bg-amber-500/65',
+              'dark:**:data-[dactylo-discussion-unresolved=true]:hover:border-b-amber-500',
             )}
           >
             <FloatingToolbar />
