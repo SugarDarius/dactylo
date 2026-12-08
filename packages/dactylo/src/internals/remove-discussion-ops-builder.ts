@@ -17,11 +17,8 @@ import {
   withTrailingSelectionOp,
 } from './operations-builder'
 import type { BuilderOpsIntent, OperationRule } from './operations-builder'
-import {
-  areSelectionsEqual,
-  remapAbsorbedNodeSelectionOffsets,
-} from './selection'
-import type { AbsorbedNodeRemapSelectionOffset } from './selection'
+import { isRangeSelection, isSelectionActive } from './selection'
+import type { Selection } from './selection'
 
 /** Situation when the discussion id is missing from the document. */
 export interface RemoveDiscussionOpsNoneSituation {
@@ -75,7 +72,7 @@ export function stripDiscussionId(node: InlineNode, id: string): InlineNode {
 export function buildStripDiscussionAndCoalesceOpsForBlock(
   block: BlockWithInlineContent,
   id: string,
-): { ops: Operation[]; remap: Map<NodeId, AbsorbedNodeRemapSelectionOffset> } {
+): { ops: Operation[]; absorbedIds: Set<NodeId> } {
   const originalById = new Map(
     block.content.map((node) => [node.id, node] as const),
   )
@@ -85,7 +82,7 @@ export function buildStripDiscussionAndCoalesceOpsForBlock(
   const survivorIds = new Set(coalesced.map((node) => node.id))
 
   const ops: Operation[] = []
-  const remap = new Map<NodeId, AbsorbedNodeRemapSelectionOffset>()
+  const absorbedIds = new Set<NodeId>()
 
   let index = 0
 
@@ -132,20 +129,13 @@ export function buildStripDiscussionAndCoalesceOpsForBlock(
     }
 
     if (absorbed.length > 0 && isTextNode(original)) {
-      let extraOffset = 0
-      const extraParts: string[] = []
-
       for (const absorbedNode of absorbed) {
-        remap.set(absorbedNode.id, {
-          extraOffset: original.text.length + extraOffset,
-          nodeId: original.id,
-        })
-
-        extraParts.push(absorbedNode.text)
-        extraOffset += absorbedNode.text.length
+        absorbedIds.add(absorbedNode.id)
       }
 
-      const extraText = extraParts.join('')
+      const extraText = absorbed
+        .map((absorbedNode) => absorbedNode.text)
+        .join('')
       if (extraText.length > 0) {
         ops.push({
           __type: 'insert_text',
@@ -174,7 +164,23 @@ export function buildStripDiscussionAndCoalesceOpsForBlock(
     index = nextIndex
   }
 
-  return { ops, remap }
+  return { absorbedIds, ops }
+}
+
+/** Whether the live selection sits on a node that coalesce is about to remove. */
+function selectionPointsAtAbsorbedNode(
+  selection: Selection | null,
+  absorbedIds: ReadonlySet<NodeId>,
+): boolean {
+  if (!isSelectionActive(selection) || absorbedIds.size === 0) {
+    return false
+  }
+
+  if (absorbedIds.has(selection.anchor.nodeId)) {
+    return true
+  }
+
+  return isRangeSelection(selection) && absorbedIds.has(selection.focus.nodeId)
 }
 
 /** Unique block ids of matching anchors, in document order. */
@@ -216,7 +222,7 @@ export const byIdRules: RemoveDiscussionOpsRule[] = [
 
       const { blockIds } = situation
       const ops: Operation[] = []
-      const remap = new Map<NodeId, AbsorbedNodeRemapSelectionOffset>()
+      const absorbedIds = new Set<NodeId>()
 
       for (const blockId of blockIds) {
         const block = getBlockWithInlineContent(context.state, blockId)
@@ -226,9 +232,8 @@ export const byIdRules: RemoveDiscussionOpsRule[] = [
         )
 
         ops.push(...built.ops)
-
-        for (const [nodeId, target] of built.remap) {
-          remap.set(nodeId, target)
+        for (const nodeId of built.absorbedIds) {
+          absorbedIds.add(nodeId)
         }
       }
 
@@ -236,18 +241,11 @@ export const byIdRules: RemoveDiscussionOpsRule[] = [
         return null
       }
 
-      const nextSelection = remapAbsorbedNodeSelectionOffsets(
-        context.selection,
-        remap,
-      )
-      if (
-        nextSelection === null ||
-        areSelectionsEqual(nextSelection, context.selection)
-      ) {
+      if (!selectionPointsAtAbsorbedNode(context.selection, absorbedIds)) {
         return ops
       }
 
-      return withTrailingSelectionOp(ops, nextSelection, context.selection)
+      return withTrailingSelectionOp(ops, null, context.selection)
     },
     name: 'by-id/remove-discussion',
     when: ({ situation }): boolean => situation.kind === 'by-id',

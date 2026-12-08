@@ -249,7 +249,7 @@ describe('OperationsEngine.buildRemoveDiscussionOps', () => {
     expect(merged.discussions).toEqual([])
   })
 
-  test('caret on an absorbed node moves onto the survivor', () => {
+  test('clears selection when the caret sat on an absorbed node', () => {
     const hel = createTextNode({ text: 'Hel' })
     const loWo = createTextNode({
       discussions: [discussion('thread-1')],
@@ -273,17 +273,46 @@ describe('OperationsEngine.buildRemoveDiscussionOps', () => {
       throw new Error('Expected ops')
     }
 
-    expect(intent.ops.at(-1)?.__type).toBe('set_selection')
-
-    const applied = applyOps(withCaret, intent.ops)
-
-    expect(applied.selection).toEqual(
-      createCursor({
-        blockId: block.id,
-        nodeId: hel.id,
-        offset: 5,
+    expect(intent.ops.at(-1)).toEqual(
+      expect.objectContaining({
+        __type: 'set_selection',
+        next: null,
       }),
     )
+
+    const applied = applyOps(withCaret, intent.ops)
+    expect(applied.selection).toBeNull()
+  })
+
+  test('leaves the caret on a surviving node', () => {
+    const hel = createTextNode({ text: 'Hel' })
+    const loWo = createTextNode({
+      discussions: [discussion('thread-1')],
+      text: 'lo Wo',
+    })
+    const rld = createTextNode({ text: 'rld' })
+    const { block, context } = contextWithContent([hel, loWo, rld])
+    const caret = createCursor({
+      blockId: block.id,
+      nodeId: hel.id,
+      offset: 2,
+    })
+    const withCaret: EditorContext = {
+      ...context,
+      selection: caret,
+    }
+
+    const intent = engine.buildRemoveDiscussionOps(withCaret, {
+      id: 'thread-1',
+    })
+    if (!intent) {
+      throw new Error('Expected ops')
+    }
+
+    expect(intent.ops.some((op) => op.__type === 'set_selection')).toBe(false)
+
+    const applied = applyOps(withCaret, intent.ops)
+    expect(applied.selection).toEqual(caret)
   })
 
   test('pushToHistory true records history', () => {
