@@ -212,6 +212,7 @@ export function Editor() {
 | Emojis inline trigger (`:…`)                     | ✅ **Done**        | Enables built-in inline composition for inserting emojis (configurable)                          |
 | Reference inline trigger (`#…`)                  | 📆 **Planned**     | Enables built-in support for inserting references with a custom character trigger (configurable) |
 | Collaboration                                    | 📆 **Planned**     | Enables collaboration through external providers as adapters                                     |
+| AI Collaboration                                 | 📆 **Planned**     | Enables AI agents as collaborator in the document                                                |
 
 ### Blocks (🚧 **In Progress**)
 
@@ -270,6 +271,8 @@ export function Editor() {
 | Batching transactions        | ✅ **Done**        | Supports for batching big number for transactions (Ai Agent use case)                                       |
 | Table of contents            | 📆 **Planned**     | Build-in table of content based on headings contained in the document                                       |
 | Find & Replace API           | 📆 **Planned**     | Build-in find and replace actions in the document                                                           |
+| Collaboration API            | 📆 **Planned**     | Build-in collaboration API for external providers                                                           |
+| AI Collaboration API         | 📆 **Planned**     | Build-in AI collaboration API (collab caret, …)                                                             |
 
 ### React integration (🚧 **In Progress**)
 
@@ -301,4 +304,4 @@ Allowing inspect, visualize, and troubleshot.
 
 [MIT](https://github.com/SugarDarius/dactylo/blob/main/LICENSE)
 
-Made with ❤️ by [@SugarDarius](https://github.com/SugarDarius)
+Made with ❤️ by [@SugarDarius](https://github.com/SugarDarius) and [@Nicoss54](https://github.com/Nicoss54)
