@@ -11,6 +11,9 @@ export type {
   DactyloComposerApi,
   DactyloComposerCommands,
   DactyloComposerTools,
+  DactyloDiscussionsApi,
+  DactyloDiscussionsCommands,
+  DactyloDiscussionsTools,
   DactyloDomApi,
   DactyloDomCommands,
   DactyloEditableEvent,
@@ -150,7 +153,6 @@ export {
   TEXT_NODE_ATTR_NAME,
 } from './internals/constants'
 export type {
-  CollectDiscussionsQuery,
   DiscussionAnchor,
   DiscussionWithContext,
   ResolveMentionsTextCallback,

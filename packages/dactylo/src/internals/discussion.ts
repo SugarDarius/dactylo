@@ -57,6 +57,8 @@ export interface CollectDiscussionsQuery {
  * This finds those nodes in document order, concatenates their text, and
  * records the anchors.
  *
+ * Pass `id` to keep a single discussion. Missing id → `[]`.
+ *
  * Mentions contribute `''` unless you pass `resolveMentionsText`:
  * 👉🏻 Dactylo does not own mention rendering, so that callback is how names get filled in.
  * It runs at most once, with the distinct entity ids that actually appear on the collected nodes.
@@ -77,10 +79,22 @@ export function collectDiscussions(
   opts: {
     resolveMentionsText?: ResolveMentionsTextCallback
     query: CollectDiscussionsQuery
+    /** When set, only this discussion id is collected. */
+    id?: string
   },
 ): DiscussionWithContext[] {
-  const { resolveMentionsText, query } = opts
+  const { resolveMentionsText, query, id } = opts
   const { unresolved = false } = query
+
+  const matches = (discussion: { id: string; resolved: boolean }) => {
+    if (id !== undefined && discussion.id !== id) {
+      return false
+    }
+    if (unresolved && discussion.resolved) {
+      return false
+    }
+    return true
+  }
 
   const nodes: { blockId: BlockId; node: DiscussableInlineNode }[] = []
   const mentionEntityIds = new Set<string>()
@@ -96,10 +110,7 @@ export function collectDiscussions(
         continue
       }
 
-      if (
-        unresolved &&
-        !node.discussions.some((discussion) => !discussion.resolved)
-      ) {
+      if (!node.discussions.some(matches)) {
         continue
       }
 
@@ -133,7 +144,7 @@ export function collectDiscussions(
     }
 
     for (const discussion of node.discussions) {
-      if (unresolved && discussion.resolved) {
+      if (!matches(discussion)) {
         continue
       }
 

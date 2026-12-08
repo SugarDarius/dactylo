@@ -38,6 +38,11 @@ import {
   DEFAULT_PARAGRAPH_PLACEHOLDER,
   DEFAULT_QUOTE_PLACEHOLDER,
 } from './internals/constants'
+import { collectDiscussions } from './internals/discussion'
+import type {
+  DiscussionWithContext,
+  ResolveMentionsTextCallback,
+} from './internals/discussion'
 import {
   findInlineNodeInBlock,
   getBlockOrNull,
@@ -365,6 +370,10 @@ export type DactyloTool =
   | 'mentions/get-buffered-text'
   | 'mentions/get-pointer'
   | 'mentions/extract'
+
+  /** discussions tools. */
+  | 'discussions/list'
+  | 'discussions/read'
 
   /** Command trigger tools. */
   | 'command-trigger/is-buffering'
@@ -1655,6 +1664,90 @@ export interface DactyloEmojisTriggerCommands {
 export type DactyloEmojisTriggerApi = DactyloAspectApi<
   DactyloEmojisTriggerTools,
   DactyloEmojisTriggerCommands
+>
+
+/** Tools to query discussions in the editor. */
+export interface DactyloDiscussionsTools {
+  /**
+   * Lists discussions from the {@link DocumentState}.
+   *
+   * Returns JSON {@link DiscussionWithContext} snapshots in document order
+   * of first appearance. Dates are ISO strings.
+   *
+   * Mentions contribute `''` unless `resolveMentionsText` is provided.
+   * That callback is invoked at most once with the distinct entity ids
+   * that appear on listed discussion runs.
+   *
+   * Always executable: you can list discussions no matter if the editor
+   * is editable or not.
+   *
+   * @example
+   * ```ts
+   * // list all discussions
+   * const discussions = editor.discussions.tools.list()
+   *
+   * // List only unresolved discussions
+   * const unresolved = editor.discussions.tools.list({
+   *   query: { unresolved: true },
+   * })
+   *
+   * // List only unresolved discussions and resolve mentions text
+   * const unresolved = editor.discussions.tools.list({
+   *   query: { unresolved: true },
+   *   resolveMentionsText: (entityIds) => {
+   *     return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+   *   },
+   * })
+   * ```
+   */
+  readonly list: (opts?: {
+    query?: {
+      /** Whether to include **only** unresolved discussions. */
+      readonly unresolved?: boolean
+    }
+    resolveMentionsText?: ResolveMentionsTextCallback
+  }) => DiscussionWithContext[]
+
+  /**
+   * Reads one discussion from the {@link DocumentState} by id.
+   * Returns `null` if that discussion is not in the document.
+   *
+   * Mentions contribute `''` unless `resolveMentionsText` is provided.
+   * That callback is invoked at most once with the distinct entity ids
+   * that appear on this discussion's anchors.
+   *
+   * Always executable: you can read a discussion no matter if the editor
+   * is editable or not.
+   *
+   * @example
+   * ```ts
+   * // read a discussion by id
+   * const discussion = editor.discussions.tools.read(discussionId)
+   *
+   * // read a discussion by id and resolve mentions text
+   * const discussion = editor.discussions.tools.read(discussionId, {
+   *   resolveMentionsText: (entityIds) => {
+   *     return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+   *   },
+   * })
+   * ```
+   */
+  readonly read: (
+    id: string,
+    opts?: {
+      resolveMentionsText?: ResolveMentionsTextCallback
+    },
+  ) => DiscussionWithContext | null
+}
+
+/** Commands to mutate discussions in the editor. */
+// oxlint-disable-next-line typescript/no-empty-object-type typescript/no-empty-interface
+export interface DactyloDiscussionsCommands {}
+
+/** Api to interact with the discussions {@link DocumentState} of the editor. */
+export type DactyloDiscussionsApi = DactyloAspectApi<
+  DactyloDiscussionsTools,
+  DactyloDiscussionsCommands
 >
 
 /** Api to run actions around editor's commands. */
@@ -3468,6 +3561,84 @@ export class Dactylo {
             () => this.#pipeline.emojisTriggerInlineBuffer.isBuffering,
             negate,
             { clientOnly: true },
+          ),
+      },
+    }
+  }
+
+  /** Returns the api to interact with the discussions {@link DocumentState} of the editor. */
+  get discussions(): DactyloDiscussionsApi {
+    return {
+      commands: {},
+      tools: {
+        /**
+         * Lists discussions from the {@link DocumentState}.
+         *
+         * Returns JSON {@link DiscussionWithContext} snapshots in document order
+         * of first appearance. Dates are ISO strings.
+         *
+         * Mentions contribute `''` unless `resolveMentionsText` is provided.
+         * That callback is invoked at most once with the distinct entity ids
+         * that appear on listed discussion runs.
+         *
+         * Always executable: you can list discussions no matter if the editor
+         * is editable or not.
+         */
+        list: (opts?: {
+          query?: {
+            /** Whether to include **only** unresolved discussions. */
+            readonly unresolved?: boolean
+          }
+          resolveMentionsText?: ResolveMentionsTextCallback
+        }) =>
+          this.#safeExecuteTool(
+            'discussions/list',
+            () =>
+              collectDiscussions(this.#pipeline.context.state, {
+                query: { unresolved: opts?.query?.unresolved },
+                resolveMentionsText: opts?.resolveMentionsText,
+              }),
+            emptyArray<DiscussionWithContext>,
+            { alwaysExecute: true, payload: { query: opts?.query } },
+          ),
+
+        /**
+         * Reads one discussion from the {@link DocumentState} by id.
+         * Returns `null` if that discussion is not in the document.
+         *
+         * Mentions contribute `''` unless `resolveMentionsText` is provided.
+         * That callback is invoked at most once with the distinct entity ids
+         * that appear on this discussion's anchors.
+         *
+         * Always executable: you can read a discussion no matter if the editor
+         * is editable or not.
+         */
+        read: (
+          id: string,
+          opts?: {
+            resolveMentionsText?: ResolveMentionsTextCallback
+          },
+        ) =>
+          this.#safeExecuteTool(
+            'discussions/read',
+            () => {
+              const discussions = collectDiscussions(
+                this.#pipeline.context.state,
+                {
+                  id,
+                  query: {},
+                  resolveMentionsText: opts?.resolveMentionsText,
+                },
+              )
+              const [discussion] = discussions
+
+              return discussion ?? null
+            },
+            nullish,
+            {
+              alwaysExecute: true,
+              payload: { id },
+            },
           ),
       },
     }

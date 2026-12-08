@@ -4604,6 +4604,207 @@ describe('Dactylo blocks.tools.read', () => {
   })
 })
 
+describe('Dactylo discussions.tools', () => {
+  const CREATED_AT = '2026-11-23T00:00:00.000Z'
+
+  function editorWithDiscussions() {
+    return makeEditor({
+      mentions: { enabled: true },
+      initialContent: {
+        blocks: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Hel',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+              {
+                type: 'text',
+                text: 'lo',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+            ],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'done',
+                discussions: [
+                  {
+                    createdAt: CREATED_AT,
+                    id: 'thread-2',
+                    resolved: true,
+                  },
+                ],
+              },
+              {
+                entity: { data: { name: 'Jane' }, id: 'user-jane' },
+                type: 'mention',
+                discussions: [{ createdAt: CREATED_AT, id: 'thread-1' }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+  }
+
+  test('list returns empty when the document has no discussions', () => {
+    expect(makeEditor().discussions.tools.list()).toEqual([])
+  })
+
+  test('list groups one discussion across nodes and concatenates text', () => {
+    const editor = editorWithDiscussions()
+    const first = firstInlineBlock(editor.getContext())
+    const [hello, lo] = first.content
+    const second = nthInlineBlock(editor.getContext(), 1)
+    const [, mention] = second.content
+    if (!hello || !lo || !mention) {
+      throw new Error('Expected discussion anchors')
+    }
+
+    const [thread] = editor.discussions.tools.list()
+    expect(thread).toMatchObject({
+      anchors: [
+        { blockId: first.id, nodeId: hello.id },
+        { blockId: first.id, nodeId: lo.id },
+        { blockId: second.id, nodeId: mention.id },
+      ],
+      createdAt: CREATED_AT,
+      id: 'thread-1',
+      resolved: false,
+      text: 'Hello',
+      updatedAt: null,
+    })
+  })
+
+  test('list query.unresolved keeps only unresolved discussions', () => {
+    const editor = editorWithDiscussions()
+
+    expect(
+      editor.discussions.tools
+        .list({ query: { unresolved: true } })
+        .map((item) => item.id),
+    ).toEqual(['thread-1'])
+    expect(editor.discussions.tools.list().map((item) => item.id)).toEqual([
+      'thread-1',
+      'thread-2',
+    ])
+  })
+
+  test('list resolveMentionsText is called once with distinct entity ids', () => {
+    const editor = editorWithDiscussions()
+    const resolveMentionsText = vi.fn((entityIds: readonly string[]) =>
+      Object.fromEntries(entityIds.map((id) => [id, id.toUpperCase()])),
+    )
+
+    const [thread] = editor.discussions.tools.list({ resolveMentionsText })
+
+    expect(resolveMentionsText).toHaveBeenCalledTimes(1)
+    expect(resolveMentionsText).toHaveBeenCalledWith(['user-jane'])
+    expect(thread?.text).toBe('HelloUSER-JANE')
+  })
+
+  test('list always executes while read-only', () => {
+    const editor = editorWithDiscussions()
+    editor.setEditable(false)
+
+    expect(editor.discussions.tools.list().map((item) => item.id)).toEqual([
+      'thread-1',
+      'thread-2',
+    ])
+  })
+
+  test('list emits a tools event with the list payload', () => {
+    const editor = editorWithDiscussions()
+    const tools: DactyloToolEvent[] = []
+    editor.events.tools.subscribe((event) => {
+      tools.push(event)
+    })
+
+    const query = { unresolved: true }
+    const result = editor.discussions.tools.list({ query })
+
+    expect(tools.at(-1)).toEqual(
+      expect.objectContaining({
+        payload: { query },
+        result,
+        status: 'success',
+        tool: 'discussions/list',
+      }),
+    )
+  })
+
+  test('read returns one discussion by id', () => {
+    const editor = editorWithDiscussions()
+    const listed = editor.discussions.tools.list()
+    const thread = listed.find((item) => item.id === 'thread-1')
+
+    expect(editor.discussions.tools.read('thread-1')).toEqual(thread)
+  })
+
+  test('read returns a resolved discussion and null when missing', () => {
+    const editor = editorWithDiscussions()
+
+    expect(editor.discussions.tools.read('thread-2')?.resolved).toBe(true)
+    expect(editor.discussions.tools.read('missing')).toBeNull()
+  })
+
+  test('read resolveMentionsText only sees this discussion', () => {
+    const editor = editorWithDiscussions()
+    const resolveMentionsText = vi.fn((entityIds: readonly string[]) =>
+      Object.fromEntries(entityIds.map((id) => [id, id.toUpperCase()])),
+    )
+
+    expect(
+      editor.discussions.tools.read('thread-2', { resolveMentionsText })?.text,
+    ).toBe('done')
+    expect(resolveMentionsText).not.toHaveBeenCalled()
+
+    expect(
+      editor.discussions.tools.read('thread-1', { resolveMentionsText })?.text,
+    ).toBe('HelloUSER-JANE')
+    expect(resolveMentionsText).toHaveBeenCalledTimes(1)
+    expect(resolveMentionsText).toHaveBeenCalledWith(['user-jane'])
+  })
+
+  test('read always executes while read-only without emitting errors', () => {
+    const editor = editorWithDiscussions()
+    const errors: DactyloErrorEvent[] = []
+    editor.events.errors.subscribe((event) => {
+      errors.push(event)
+    })
+
+    editor.setEditable(false)
+    expect(editor.discussions.tools.read('thread-1')?.id).toBe('thread-1')
+    expect(editor.discussions.tools.read('missing')).toBeNull()
+    expect(errors).toEqual([])
+  })
+
+  test('read emits a tools event with the read payload', () => {
+    const editor = editorWithDiscussions()
+    const tools: DactyloToolEvent[] = []
+    editor.events.tools.subscribe((event) => {
+      tools.push(event)
+    })
+
+    const result = editor.discussions.tools.read('thread-1')
+
+    expect(tools.at(-1)).toEqual(
+      expect.objectContaining({
+        payload: { id: 'thread-1' },
+        result,
+        status: 'success',
+        tool: 'discussions/read',
+      }),
+    )
+  })
+})
+
 describe('Dactylo read-only mode', () => {
   test('setEditable(false) clears selection and emits editable events', () => {
     const editor = makeTypingEditor()

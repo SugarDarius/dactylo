@@ -200,4 +200,63 @@ describe('collectDiscussions', () => {
       collectDiscussions(state, { query: {} }).map((item) => item.id),
     ).toEqual(['thread-1', 'thread-2'])
   })
+
+  test('id keeps one discussion and skips the rest', () => {
+    const open = createTextNode({
+      discussions: [discussion('open')],
+      text: 'open',
+    })
+    const done = createTextNode({
+      discussions: [discussion('done', { resolved: true })],
+      text: 'done',
+    })
+    const state = documentWith(paragraph([open, done]))
+
+    const [collected] = collectDiscussions(state, {
+      id: 'done',
+      query: {},
+    })
+
+    expect(collectDiscussions(state, { id: 'missing', query: {} })).toEqual([])
+    expect(collected?.id).toBe('done')
+    expect(collected?.text).toBe('done')
+  })
+
+  test('id keeps one discussion when it shares a node with another', () => {
+    const node = createTextNode({
+      discussions: [discussion('thread-a'), discussion('thread-b')],
+      text: 'shared',
+    })
+    const state = documentWith(paragraph([node]))
+
+    const collected = collectDiscussions(state, {
+      id: 'thread-b',
+      query: {},
+    })
+
+    expect(collected.map((item) => item.id)).toEqual(['thread-b'])
+    expect(collected[0]?.text).toBe('shared')
+  })
+
+  test('id does not resolve mentions that only carry other discussions', () => {
+    const other = createMentionNode({
+      discussions: [discussion('other')],
+      entity: { data: { name: 'Jane' }, id: 'user-jane' },
+    })
+    const target = createTextNode({
+      discussions: [discussion('target')],
+      text: 'hello',
+    })
+    const state = documentWith(paragraph([other, target]))
+    const resolveMentionsText = vi.fn(() => ({ 'user-jane': 'Jane' }))
+
+    const [collected] = collectDiscussions(state, {
+      id: 'target',
+      query: {},
+      resolveMentionsText,
+    })
+
+    expect(resolveMentionsText).not.toHaveBeenCalled()
+    expect(collected?.text).toBe('hello')
+  })
 })
