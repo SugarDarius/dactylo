@@ -215,8 +215,11 @@ export {
 } from './internals/inline-nodes'
 export type { MarkKey, Marks } from './internals/marks'
 export type {
+  BlockJsonOutputWithoutDiscussions,
   ExtractMentionQuery,
+  InlineNodeJsonOutputWithoutDiscussions,
   MentionWithContext,
+  NeighborBlockJsonOutputWithoutDiscussions,
 } from './internals/mention'
 export type {
   DeleteBlockOp,

@@ -1448,7 +1448,7 @@ export interface DactyloMentionsTools {
    * Otherwise returns `null` if the mention is not found.
    *
    * 👉🏻 Use this tool if you want to get the mention's content and the context
-   * around it to display in an email notification.
+   * around it to display in an email notification. Discussions are omitted.
    *
    * Always executable: you can extract a mention no matter if the editor is editable or not.
    *
@@ -3433,7 +3433,7 @@ export class Dactylo {
          * Always executable: you can extract a mention no matter if the editor is editable or not.
          *
          * 👉🏻 Use this tool if you want to get the mention's content and the context
-         * around it to display in an email notification.
+         * around it to display in an email notification. Discussions are omitted.
          */
         extract: (nodeId: NodeId, query: ExtractMentionQuery = {}) =>
           this.#safeExecuteTool(

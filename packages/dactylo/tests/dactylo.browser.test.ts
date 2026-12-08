@@ -37,6 +37,10 @@ import {
   DEFAULT_QUOTE_PLACEHOLDER,
 } from '../src/internals/constants'
 import type { DocumentJsonInput } from '../src/internals/document-json-input'
+import type {
+  BlockJsonOutput,
+  InlineNodeJsonOutput,
+} from '../src/internals/document-json-output'
 import { DactyloError } from '../src/internals/errors'
 import type { HistoryEvent } from '../src/internals/history'
 import {
@@ -54,6 +58,7 @@ import type {
   MentionDidCreatedEvent,
   Transaction,
 } from '../src/internals/transaction'
+import { omit } from '../src/internals/utils'
 import {
   composeText,
   deleteBackward,
@@ -132,6 +137,25 @@ function makeMentionsEditor(options: DactyloOptions = {}) {
     ...options,
     mentions: { enabled: true, ...options.mentions },
   })
+}
+
+function omitInlineDiscussions(node: InlineNodeJsonOutput) {
+  if (node.type === 'line_break') {
+    return node
+  }
+
+  return omit(node, ['discussions'])
+}
+
+function omitBlockDiscussions(block: BlockJsonOutput) {
+  if (block.type === 'divider') {
+    return block
+  }
+
+  return {
+    ...block,
+    content: block.content.map(omitInlineDiscussions),
+  }
 }
 
 function typeCommandQuery(
@@ -1875,10 +1899,20 @@ describe('Dactylo mentions', () => {
     const json = editor.export.toJSON()
 
     expect(extracted).not.toHaveProperty('id')
+    expect(extracted).not.toHaveProperty('discussions')
     expect(extracted?.type).toBe('mention')
     expect(extracted?.entity).toEqual(entity)
     expect(extracted?.neighbors).toEqual({ next: [], prev: [] })
-    expect(extracted?.block).toBe(json.blocks[0])
+    const [exportedBlock] = json.blocks
+    if (!exportedBlock) {
+      throw new Error('Expected an exported block')
+    }
+    expect(extracted?.block).toEqual(omitBlockDiscussions(exportedBlock))
+    expect(extracted?.block).not.toBe(exportedBlock)
+    if (exportedBlock.type === 'divider') {
+      throw new Error('Expected a paragraph export')
+    }
+    expect(exportedBlock.content[0]).toHaveProperty('discussions')
 
     editor.setEditable(false)
     expect(editor.mentions.tools.extract(node.id)?.type).toBe('mention')
@@ -1906,8 +1940,16 @@ describe('Dactylo mentions', () => {
 
     expect(extracted?.neighbors.prev).toEqual([])
     expect(extracted?.neighbors.next).toHaveLength(1)
-    expect(extracted?.block).toBe(json.blocks[0])
-    expect(extracted?.neighbors.next[0]).toBe(json.blocks[1])
+    const [exportedBlock, exportedNeighbor] = json.blocks
+    if (!exportedBlock || !exportedNeighbor) {
+      throw new Error('Expected exported mention block and neighbor')
+    }
+    expect(extracted?.block).toEqual(omitBlockDiscussions(exportedBlock))
+    expect(extracted?.block).not.toBe(exportedBlock)
+    expect(extracted?.neighbors.next[0]).toEqual(
+      omitBlockDiscussions(exportedNeighbor),
+    )
+    expect(extracted?.neighbors.next[0]).not.toBe(exportedNeighbor)
   })
 
   test('confirm and dismiss return false when no buffer is active', () => {

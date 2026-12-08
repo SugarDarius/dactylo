@@ -6,11 +6,16 @@ import {
   createParagraphBlockAfter,
 } from '../../src/internals/blocks'
 import { createDocumentState, putBlock } from '../../src/internals/document'
+import type {
+  BlockJsonOutput,
+  InlineNodeJsonOutput,
+} from '../../src/internals/document-json-output'
 import {
   createDocumentJsonExportCache,
   serializeBlockToJson,
   serializeInlineNodeToJson,
 } from '../../src/internals/document-json-output'
+import { createInlineDiscussion } from '../../src/internals/inline-discussions'
 import {
   createMentionNode,
   createTextNode,
@@ -22,6 +27,7 @@ import {
   resolveMentionBlockNeighborsRadii,
 } from '../../src/internals/mention'
 import { after, makeInitialPosition } from '../../src/internals/position'
+import { omit } from '../../src/internals/utils'
 
 function cache() {
   return createDocumentJsonExportCache()
@@ -32,6 +38,35 @@ function mentionNode(id: string) {
     entity: { data: { name: id }, id },
     metadata: { bgColor: 'blue' },
   })
+}
+
+function omitInlineDiscussions(node: InlineNodeJsonOutput) {
+  if (node.type === 'line_break') {
+    return node
+  }
+
+  return omit(node, ['discussions'])
+}
+
+function omitBlockDiscussions(block: BlockJsonOutput) {
+  if (block.type === 'divider') {
+    return block
+  }
+
+  return {
+    ...block,
+    content: block.content.map(omitInlineDiscussions),
+  }
+}
+
+function mentionExtractJson(
+  node: ReturnType<typeof serializeInlineNodeToJson>,
+) {
+  if (node.type !== 'mention') {
+    throw new Error('Expected mention JSON')
+  }
+
+  return omit(node, ['discussions'])
 }
 
 /**
@@ -124,14 +159,15 @@ describe('extractMention', () => {
     const found = extractMention(state, mentionC.id, exportCache)
 
     expect(found).toEqual({
-      ...serializeInlineNodeToJson(mentionC, exportCache),
-      block: serializeBlockToJson(c, exportCache),
+      ...mentionExtractJson(serializeInlineNodeToJson(mentionC, exportCache)),
+      block: omitBlockDiscussions(serializeBlockToJson(c, exportCache)),
       index: 1,
       neighbors: { next: [], prev: [] },
     })
     expect(found).not.toHaveProperty('id')
     expect(found).not.toHaveProperty('__type')
     expect(found).not.toHaveProperty('posKey')
+    expect(found).not.toHaveProperty('discussions')
     expect(found?.block).not.toHaveProperty('id')
     expect(found?.block).not.toHaveProperty('parentId')
     expect(found?.block).not.toHaveProperty('__type')
@@ -145,12 +181,14 @@ describe('extractMention', () => {
     })
 
     expect(found?.neighbors.prev).toEqual([
-      serializeBlockToJson(b, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(b, exportCache)),
     ])
     expect(found?.neighbors.next).toEqual([
-      serializeBlockToJson(divider, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(divider, exportCache)),
     ])
-    expect(found?.block).toEqual(serializeBlockToJson(c, exportCache))
+    expect(found?.block).toEqual(
+      omitBlockDiscussions(serializeBlockToJson(c, exportCache)),
+    )
   })
 
   test('includes two blocks on each side when neighbors is 2', () => {
@@ -161,12 +199,12 @@ describe('extractMention', () => {
     })
 
     expect(found?.neighbors.prev).toEqual([
-      serializeBlockToJson(a, exportCache),
-      serializeBlockToJson(b, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(a, exportCache)),
+      omitBlockDiscussions(serializeBlockToJson(b, exportCache)),
     ])
     expect(found?.neighbors.next).toEqual([
-      serializeBlockToJson(divider, exportCache),
-      serializeBlockToJson(e, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(divider, exportCache)),
+      omitBlockDiscussions(serializeBlockToJson(e, exportCache)),
     ])
   })
 
@@ -178,11 +216,11 @@ describe('extractMention', () => {
     })
 
     expect(found?.neighbors.prev).toEqual([
-      serializeBlockToJson(b, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(b, exportCache)),
     ])
     expect(found?.neighbors.next).toEqual([
-      serializeBlockToJson(divider, exportCache),
-      serializeBlockToJson(e, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(divider, exportCache)),
+      omitBlockDiscussions(serializeBlockToJson(e, exportCache)),
     ])
   })
 
@@ -195,16 +233,16 @@ describe('extractMention', () => {
     })
     expect(first?.neighbors.prev).toEqual([])
     expect(first?.neighbors.next).toEqual([
-      serializeBlockToJson(b, exportCache),
-      serializeBlockToJson(c, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(b, exportCache)),
+      omitBlockDiscussions(serializeBlockToJson(c, exportCache)),
     ])
 
     const last = extractMention(state, mentionE.id, exportCache, {
       neighbors: { prev: 2 },
     })
     expect(last?.neighbors.prev).toEqual([
-      serializeBlockToJson(c, exportCache),
-      serializeBlockToJson(divider, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(c, exportCache)),
+      omitBlockDiscussions(serializeBlockToJson(divider, exportCache)),
     ])
     expect(last?.neighbors.next).toEqual([])
   })
@@ -217,12 +255,12 @@ describe('extractMention', () => {
     })
 
     expect(found?.neighbors.prev).toEqual([
-      serializeBlockToJson(divider, exportCache),
+      omitBlockDiscussions(serializeBlockToJson(divider, exportCache)),
     ])
     expect(found?.type).toBe('mention')
   })
 
-  test('reuses JSON objects from the given export cache', () => {
+  test('projects off the export cache without mutating cached JSON', () => {
     const { b, c, divider, mentionC, state } = mentionDocument()
     const exportCache = cache()
     const blockJson = serializeBlockToJson(c, exportCache)
@@ -233,8 +271,65 @@ describe('extractMention', () => {
       neighbors: 1,
     })
 
-    expect(found?.block).toBe(blockJson)
-    expect(found?.neighbors.prev[0]).toBe(prevJson)
+    expect(found?.block).toEqual(omitBlockDiscussions(blockJson))
+    expect(found?.block).not.toBe(blockJson)
+    expect(found?.neighbors.prev[0]).toEqual(omitBlockDiscussions(prevJson))
+    expect(found?.neighbors.prev[0]).not.toBe(prevJson)
     expect(found?.neighbors.next[0]).toBe(nextJson)
+  })
+
+  test('omits discussions from the mention, owning block, and neighbors', () => {
+    const discussion = createInlineDiscussion({ id: 'd1' })
+    const mention = createMentionNode({
+      discussions: [discussion],
+      entity: { data: { name: 'c' }, id: 'c' },
+      metadata: { bgColor: 'blue' },
+    })
+    const neighborText = createTextNode({
+      discussions: [discussion],
+      text: 'B',
+    })
+
+    const prev = createParagraphBlock({
+      content: [neighborText],
+      posKey: makeInitialPosition(),
+    })
+    let state = putBlock(createDocumentState(), prev)
+    const owning = createParagraphBlockAfter(prev, [
+      createTextNode({ text: 'hi ' }),
+      mention,
+    ])
+    state = putBlock(state, owning)
+
+    const exportCache = cache()
+    const found = extractMention(state, mention.id, exportCache, {
+      neighbors: 1,
+    })
+
+    expect(found).not.toHaveProperty('discussions')
+    for (const node of found?.block.content ?? []) {
+      expect(node).not.toHaveProperty('discussions')
+    }
+    const [prevNeighbor] = found?.neighbors.prev ?? []
+    if (!prevNeighbor || prevNeighbor.type === 'divider') {
+      throw new Error('Expected a paragraph neighbor')
+    }
+    for (const node of prevNeighbor.content) {
+      expect(node).not.toHaveProperty('discussions')
+    }
+
+    const cachedMention = serializeInlineNodeToJson(mention, exportCache)
+    expect(cachedMention).toMatchObject({
+      discussions: [{ id: 'd1' }],
+      type: 'mention',
+    })
+    const cachedPrev = serializeBlockToJson(prev, exportCache)
+    if (cachedPrev.type === 'divider') {
+      throw new Error('Expected a paragraph neighbor in the cache')
+    }
+    expect(cachedPrev.content[0]).toMatchObject({
+      discussions: [{ id: 'd1' }],
+      type: 'text',
+    })
   })
 })
