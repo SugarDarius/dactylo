@@ -153,6 +153,7 @@ export type {
   CollectDiscussionsQuery,
   DiscussionAnchor,
   DiscussionWithContext,
+  ResolveMentionsTextCallback,
 } from './internals/discussion'
 export type { DocumentState, DocumentStatus } from './internals/document'
 export type {

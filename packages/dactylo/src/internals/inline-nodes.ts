@@ -256,6 +256,21 @@ export function isDiscussableInlineNode(
   return isTextNode(node) || isLinkNode(node) || isMentionNode(node)
 }
 
+/**
+ * Gets the text of a {@link DiscussableInlineNode}.
+ * For {@link MentionNode}, the text is resolved from resolvers
+ * provided by the developers
+ */
+export function getDiscussableInlineNodeText(
+  node: DiscussableInlineNode,
+  resolvedMentionsTexts: Readonly<Record<string, string>>,
+): string {
+  if (isMentionNode(node)) {
+    return resolvedMentionsTexts[node.entity.id] ?? ''
+  }
+  return node.text
+}
+
 /** Clones an inline node by copying properties and creating a new identity. */
 export function cloneInlineNode(node: InlineNode): InlineNode {
   return {

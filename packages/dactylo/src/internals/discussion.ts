@@ -3,49 +3,17 @@ import type { BlockId } from './blocks'
 import type { DocumentState } from './document'
 import { serializeInlineDiscussionToJson } from './document-json-output'
 import type { InlineDiscussionJsonOutput } from './document-json-output'
-import type { InlineDiscussion } from './inline-discussions'
-import { isDiscussableInlineNode, isMentionNode } from './inline-nodes'
+import {
+  getDiscussableInlineNodeText,
+  isDiscussableInlineNode,
+  isMentionNode,
+} from './inline-nodes'
 import type { DiscussableInlineNode, NodeId } from './inline-nodes'
-
-/** A run of collecting discussions from a {@link DiscussableInlineNode}. */
-export interface CollectedDiscussionRun {
-  /** The {@link Block} that owns the {@link DiscussableInlineNode}. */
-  readonly blockId: BlockId
-
-  /** The {@link DiscussableInlineNode} that carries the discussions. */
-  readonly node: DiscussableInlineNode
-
-  /** The discussions carried by the {@link DiscussableInlineNode}. */
-  readonly discussions: readonly InlineDiscussion[]
-}
-
-/** Accumulator for collected discussions. */
-export interface CollectedDiscussionAccumulator {
-  /** The JSON snapshot of the {@link DiscussableInlineNode} that carries the discussions. */
-  readonly snapshot: InlineDiscussionJsonOutput
-
-  /** The text of the {@link DiscussableInlineNode} that carries the discussions. */
-  readonly texts: string[]
-
-  /** The anchors that carry the discussions. */
-  readonly anchors: DiscussionAnchor[]
-}
 
 /** Callback to resolve the text of mentions by entity id. */
 export type ResolveMentionsTextCallback = (
   entityIds: readonly string[],
 ) => Readonly<Record<string, string>>
-
-/** Gets the text of a {@link DiscussableInlineNode} with mentions resolved. */
-export function getNodeText(
-  node: DiscussableInlineNode,
-  mentionsTexts: Readonly<Record<string, string>>,
-): string {
-  if (isMentionNode(node)) {
-    return mentionsTexts[node.entity.id] ?? ''
-  }
-  return node.text
-}
 
 /** {@link DiscussableInlineNode} carrying a discussion. */
 export interface DiscussionAnchor {
@@ -82,13 +50,27 @@ export interface CollectDiscussionsQuery {
 }
 
 /**
- * Collects discussions from {@link DocumentState}
- * and gets the anchors that carry the discussions.
+ * Collects discussions from {@link DocumentState} by
+ * walking the document and grouping inline discussions by id.
  *
- * Resolves the text of anchored `text` / `link` nodes, in document order.
- * Mentions' texts resolve through the `resolveMentionsText` function provided by developers.
+ * One discussion can sit on several consecutive nodes: a range highlight text.
+ * This finds those nodes in document order, concatenates their text, and
+ * records the anchors.
  *
- * Returns a JSON {@link DiscussionWithContext} as index by discussion id.
+ * Mentions contribute `''` unless you pass `resolveMentionsText`:
+ * 👉🏻 Dactylo does not own mention rendering, so that callback is how names get filled in.
+ * It runs at most once, with the distinct entity ids that actually appear on the collected nodes.
+ *
+ * Two passes because mention text is unknown until that callback returns,
+ * and the callback wants every id in one shot.
+ * First we remember the nodes that carry a matching discussion and gather mention ids,
+ * then we resolve text and fold into one {@link DiscussionWithContext} per discussion id.
+ *
+ * Time is linear in the number of inline nodes plus the (node, discussion) pairs we keep.
+ * That full scan is required: there is no live discussion index.
+ * Unique discussions come out in order of first appearance.
+ *
+ * Returns an array of {@link DiscussionWithContext}.
  */
 export function collectDiscussions(
   state: DocumentState,
@@ -96,14 +78,12 @@ export function collectDiscussions(
     resolveMentionsText?: ResolveMentionsTextCallback
     query: CollectDiscussionsQuery
   },
-): Map<string, DiscussionWithContext> {
+): DiscussionWithContext[] {
   const { resolveMentionsText, query } = opts
   const { unresolved = false } = query
 
-  const runs: CollectedDiscussionRun[] = []
+  const nodes: { blockId: BlockId; node: DiscussableInlineNode }[] = []
   const mentionEntityIds = new Set<string>()
-
-  const indexById = new Map<string, DiscussionWithContext>()
 
   for (const blockId of state.blockOrderById) {
     const block = state.blocks.get(blockId)
@@ -112,18 +92,18 @@ export function collectDiscussions(
     }
 
     for (const node of block.content) {
-      if (!isDiscussableInlineNode(node) || node.discussions.length <= 0) {
+      if (!isDiscussableInlineNode(node) || node.discussions.length === 0) {
         continue
       }
 
-      const discussions = unresolved
-        ? node.discussions.filter((discussion) => !discussion.resolved)
-        : node.discussions
-      if (discussions.length <= 0) {
+      if (
+        unresolved &&
+        !node.discussions.some((discussion) => !discussion.resolved)
+      ) {
         continue
       }
 
-      runs.push({ blockId: block.id, discussions, node })
+      nodes.push({ blockId: block.id, node })
 
       if (isMentionNode(node)) {
         mentionEntityIds.add(node.entity.id)
@@ -136,19 +116,30 @@ export function collectDiscussions(
       ? resolveMentionsText([...mentionEntityIds])
       : {}
 
-  const accumulatorsById = new Map<string, CollectedDiscussionAccumulator>()
+  const indexById = new Map<
+    string,
+    {
+      snapshot: InlineDiscussionJsonOutput
+      texts: string[]
+      anchors: DiscussionAnchor[]
+    }
+  >()
 
-  for (const run of runs) {
-    const text = getNodeText(run.node, mentionsTexts)
+  for (const { blockId, node } of nodes) {
+    const text = getDiscussableInlineNodeText(node, mentionsTexts)
     const anchor: DiscussionAnchor = {
-      blockId: run.blockId,
-      nodeId: run.node.id,
+      blockId,
+      nodeId: node.id,
     }
 
-    for (const discussion of run.discussions) {
-      const existing = accumulatorsById.get(discussion.id)
+    for (const discussion of node.discussions) {
+      if (unresolved && discussion.resolved) {
+        continue
+      }
+
+      const existing = indexById.get(discussion.id)
       if (!existing) {
-        accumulatorsById.set(discussion.id, {
+        indexById.set(discussion.id, {
           anchors: [anchor],
           snapshot: serializeInlineDiscussionToJson(discussion),
           texts: [text],
@@ -161,13 +152,14 @@ export function collectDiscussions(
     }
   }
 
-  for (const accumulator of accumulatorsById.values()) {
-    indexById.set(accumulator.snapshot.id, {
-      ...accumulator.snapshot,
-      text: accumulator.texts.join(''),
-      anchors: accumulator.anchors,
+  const discussionsWithContext: DiscussionWithContext[] = []
+  for (const { snapshot, texts, anchors } of indexById.values()) {
+    discussionsWithContext.push({
+      ...snapshot,
+      text: texts.join(''),
+      anchors,
     })
   }
 
-  return indexById
+  return discussionsWithContext
 }

@@ -1,0 +1,203 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  createParagraphBlock,
+  createParagraphBlockAfter,
+} from '../../src/internals/blocks'
+import type { Block } from '../../src/internals/blocks'
+import { collectDiscussions } from '../../src/internals/discussion'
+import { createDocumentState, putBlocks } from '../../src/internals/document'
+import { createInlineDiscussion } from '../../src/internals/inline-discussions'
+import type { InlineDiscussion } from '../../src/internals/inline-discussions'
+import {
+  createLineBreakNode,
+  createLinkNode,
+  createMentionNode,
+  createTextNode,
+} from '../../src/internals/inline-nodes'
+import type { InlineNode } from '../../src/internals/inline-nodes'
+import { makeInitialPosition } from '../../src/internals/position'
+
+const CREATED_AT = '2026-11-23T00:00:00.000Z'
+const createdAt = new Date(CREATED_AT)
+
+function discussion(
+  id: string,
+  opts: { resolved?: boolean } = {},
+): InlineDiscussion {
+  return createInlineDiscussion({
+    createdAt,
+    id,
+    resolved: opts.resolved,
+  })
+}
+
+function documentWith(...blocks: Block[]) {
+  return putBlocks(createDocumentState(), blocks)
+}
+
+function paragraph(content: InlineNode[]) {
+  return createParagraphBlock({
+    content,
+    posKey: makeInitialPosition(),
+  })
+}
+
+describe('collectDiscussions', () => {
+  test('returns empty when the document has no discussions', () => {
+    const state = documentWith(
+      paragraph([createTextNode({ text: 'Hello' }), createLineBreakNode()]),
+    )
+
+    expect(collectDiscussions(state, { query: {} })).toEqual([])
+  })
+
+  test('groups one discussion across nodes and concatenates text in document order', () => {
+    const hello = createTextNode({
+      discussions: [discussion('thread-1')],
+      text: 'Hel',
+    })
+    const world = createLinkNode({
+      discussions: [discussion('thread-1')],
+      text: 'lo',
+      url: { href: 'https://example.com', title: '' },
+    })
+    const block = paragraph([hello, createLineBreakNode(), world])
+    const state = documentWith(block)
+
+    expect(collectDiscussions(state, { query: {} })).toEqual([
+      {
+        anchors: [
+          { blockId: block.id, nodeId: hello.id },
+          { blockId: block.id, nodeId: world.id },
+        ],
+        createdAt: CREATED_AT,
+        data: {},
+        id: 'thread-1',
+        resolved: false,
+        text: 'Hello',
+        updatedAt: null,
+      },
+    ])
+  })
+
+  test('returns unique discussions in order of first appearance', () => {
+    const first = createTextNode({
+      discussions: [discussion('thread-b'), discussion('thread-a')],
+      text: 'ab',
+    })
+    const second = createTextNode({
+      discussions: [discussion('thread-a')],
+      text: 'c',
+    })
+    const block = paragraph([first, second])
+    const state = documentWith(block)
+
+    const collected = collectDiscussions(state, { query: {} })
+
+    expect(collected.map((item) => item.id)).toEqual(['thread-b', 'thread-a'])
+    expect(collected[1]?.text).toBe('abc')
+  })
+
+  test('query.unresolved keeps only unresolved discussions', () => {
+    const node = createTextNode({
+      discussions: [
+        discussion('open', { resolved: false }),
+        discussion('done', { resolved: true }),
+      ],
+      text: 'note',
+    })
+    const state = documentWith(paragraph([node]))
+
+    const unresolved = collectDiscussions(state, {
+      query: { unresolved: true },
+    })
+    const all = collectDiscussions(state, { query: {} })
+
+    expect(unresolved.map((item) => item.id)).toEqual(['open'])
+    expect(all.map((item) => item.id)).toEqual(['open', 'done'])
+  })
+
+  test('mentions contribute empty text unless resolveMentionsText is provided', () => {
+    const mention = createMentionNode({
+      discussions: [discussion('thread-1')],
+      entity: { data: { name: 'Jane' }, id: 'user-jane' },
+    })
+    const after = createTextNode({
+      discussions: [discussion('thread-1')],
+      text: ' hello',
+    })
+    const state = documentWith(paragraph([mention, after]))
+
+    expect(collectDiscussions(state, { query: {} })[0]?.text).toBe(' hello')
+  })
+
+  test('resolveMentionsText is called once with distinct entity ids', () => {
+    const jane = createMentionNode({
+      discussions: [discussion('thread-1')],
+      entity: { data: { name: 'Jane' }, id: 'user-jane' },
+    })
+    const janeAgain = createMentionNode({
+      discussions: [discussion('thread-1')],
+      entity: { data: { name: 'Jane' }, id: 'user-jane' },
+    })
+    const bob = createMentionNode({
+      discussions: [discussion('thread-1')],
+      entity: { data: { name: 'Bob' }, id: 'user-bob' },
+    })
+    const state = documentWith(paragraph([jane, janeAgain, bob]))
+    const resolveMentionsText = vi.fn((entityIds: readonly string[]) =>
+      Object.fromEntries(entityIds.map((id) => [id, id.toUpperCase()])),
+    )
+
+    const [collected] = collectDiscussions(state, {
+      query: {},
+      resolveMentionsText,
+    })
+
+    expect(resolveMentionsText).toHaveBeenCalledTimes(1)
+    expect(resolveMentionsText).toHaveBeenCalledWith(['user-jane', 'user-bob'])
+    expect(collected?.text).toBe('USER-JANEUSER-JANEUSER-BOB')
+  })
+
+  test('unresolved collect does not resolve mentions that only carry resolved discussions', () => {
+    const resolvedMention = createMentionNode({
+      discussions: [discussion('done', { resolved: true })],
+      entity: { data: { name: 'Jane' }, id: 'user-jane' },
+    })
+    const open = createTextNode({
+      discussions: [discussion('open')],
+      text: 'open',
+    })
+    const state = documentWith(paragraph([resolvedMention, open]))
+    const resolveMentionsText = vi.fn(() => ({ 'user-jane': 'Jane' }))
+
+    const collected = collectDiscussions(state, {
+      query: { unresolved: true },
+      resolveMentionsText,
+    })
+
+    expect(resolveMentionsText).not.toHaveBeenCalled()
+    expect(collected.map((item) => item.id)).toEqual(['open'])
+  })
+
+  test('collects discussions across blocks in document order', () => {
+    const firstNode = createTextNode({
+      discussions: [discussion('thread-1')],
+      text: 'one',
+    })
+    const firstBlock = paragraph([firstNode])
+    const secondNode = createTextNode({
+      discussions: [discussion('thread-2')],
+      text: 'two',
+    })
+    const state = documentWith(
+      firstBlock,
+      createParagraphBlockAfter(firstBlock, [secondNode]),
+    )
+
+    expect(
+      collectDiscussions(state, { query: {} }).map((item) => item.id),
+    ).toEqual(['thread-1', 'thread-2'])
+  })
+})
