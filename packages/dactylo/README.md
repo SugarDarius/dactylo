@@ -191,7 +191,7 @@ export function Editor() {
 | Context subscriptions                            | ✅ **Done**        | Subscribe and listen to context changes natively                                                 |
 | Command & tool events                            | ✅ **Done**        | Subscribe and listen to dactylo aspect changes natively                                          |
 | Marks                                            | ✅ **Done**        | Apply marks in the editor (bold, code, italic, strikethrough, underline, subscript, superscript) |
-| Inline discussions                               | 🚧 **In Progress** | Store discussions data on `InlineNode`s to display as inline content in the UI                   |
+| Inline discussions                               | ✅ **Done**        | Store discussions data on `InlineNode`s to display as inline content in the UI                   |
 | Markdown inline shortcuts                        | 🚧 **In Progress** | Use Build-in markdown inline shortcuts for headings, divider, links, lists and marks             |
 | Autolink detection                               | ✅ **Done**        | Automatically transform links from pastes into inline nodes (configurable)                       |
 | Mentions (`@…`)                                  | ✅ **Done**        | Enables build-in inline composition for inserting mentions (configurable)                        |
@@ -255,7 +255,7 @@ export function Editor() {
 | Tools API                    | 🚧 **In Progress** | Exposes tools api to read document state                                                                    |
 | Commands API                 | 🚧 **In Progress** | Exposes commands api to mutate document state                                                               |
 | Marks API                    | ✅ **Done**        | Apply marks on eligible inline nodes                                                                        |
-| Discussions API              | 🚧 **In Progress** | Reads and mutate inline discussions data on `InlineNode`s                                                   |
+| Discussions API              | ✅ **Done**        | Reads and mutate inline discussions data on `InlineNode`s                                                   |
 | Document API                 | 🚧 **In Progress** | Init (with JSON ✅ or Markdown), replace, and reset document state                                          |
 | History API                  | ✅ **Done**        | Work with build-in history                                                                                  |
 | Composer API                 | 🚧 **In Progress** | Sends and reads composing events                                                                            |
@@ -264,6 +264,7 @@ export function Editor() {
 | Blocks API                   | ✅ **Done**        | Mutate and reads blocks                                                                                     |
 | Inline nodes API             | 🚧 **In Progress** | Mutate and reads inline nodes                                                                               |
 | Insert text API              | ✅ **Done**        | Insert text anywhere you can                                                                                |
+| Insert link API              | 🚧 **In Progress** | Insert link anywhere you can                                                                                |
 | Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                             |
 | Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                            |
 | Export JSON and Markdown API | 🚧 **In Progress** | Export document state as JSON (✅) and Markdown                                                             |
