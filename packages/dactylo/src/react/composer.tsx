@@ -42,6 +42,7 @@ import {
   EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME,
   EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME,
 } from '../internals/constants'
+import type { ResolveMentionsTextCallback } from '../internals/discussion'
 import type { DocumentState, DocumentStatus } from '../internals/document'
 import type { InlineNodeJsonInput } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
@@ -1718,6 +1719,141 @@ export function useEmojisTrigger() {
     dismiss,
     isBuffering,
   } as const
+}
+/**
+ * Returns {@link DiscussableInlineNode}s shared commands and tools.
+ *
+ * @example
+ * ```tsx
+ * const { list, read } = useInlineDiscussions()
+ *
+ * // tools
+ * const discussions = list()
+ * console.log(discussions)
+ *
+ * const unresolvedDiscussions = list({ query: { unresolved: true } })
+ * const discussionsWithMentionsText = list({ resolveMentionsText: (entityIds) => {
+ *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+ * } })
+ *
+ *
+ * const discussion = read('discussion-1')
+ * console.log(discussion)
+ *
+ * const discussion = read('discussion-1', { resolveMentionsText: (entityIds) => {
+ *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+ * } })
+ * ```
+ */
+export function useInlineDiscussions() {
+  const { editor } = useComposer()
+
+  const list = useStableCallback(
+    (opts?: {
+      query?: {
+        unresolved?: boolean
+      }
+      resolveMentionsText?: ResolveMentionsTextCallback
+    }) => editor.discussions.tools.list(opts),
+  )
+
+  const read = useStableCallback(
+    (
+      id: string,
+      opts?: {
+        resolveMentionsText?: ResolveMentionsTextCallback
+      },
+    ) => editor.discussions.tools.read(id, opts),
+  )
+
+  return { list, read } as const
+}
+
+/**
+ * Returns unresolved discussions.
+ *
+ * @example
+ * ```tsx
+ * const unresolvedDiscussions = useUnresolvedDiscussions()
+ * console.log(unresolvedDiscussions)
+ *
+ * const unresolvedDiscussions = useUnresolvedDiscussions({ resolveMentionsText: (entityIds) => {
+ *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+ * } })
+ * console.log(unresolvedDiscussions)
+ * ```
+ */
+export function useUnresolvedDiscussions(opts?: {
+  resolveMentionsText?: ResolveMentionsTextCallback
+}) {
+  const { editor } = useComposer()
+
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() =>
+    editor.discussions.tools.list({
+      query: { unresolved: true },
+      resolveMentionsText: opts?.resolveMentionsText,
+    }),
+  )
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+/**
+ * Returns discussions.
+ *
+ * @example
+ * ```tsx
+ * const discussions = useDiscussions()
+ * console.log(discussions)
+ *
+ * const discussions = useDiscussions({ resolveMentionsText: (entityIds) => {
+ *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+ * } })
+ * console.log(discussions)
+ * ```
+ */
+export function useDiscussions(opts?: {
+  resolveMentionsText?: ResolveMentionsTextCallback
+}) {
+  const { editor } = useComposer()
+
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() =>
+    editor.discussions.tools.list(opts),
+  )
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+/**
+ * Returns a discussion by id.
+ *
+ * @example
+ * ```tsx
+ * const discussion = useDiscussion('discussion-1')
+ * console.log(discussion)
+ *
+ * const discussion = useDiscussion('discussion-1', { resolveMentionsText: (entityIds) => {
+ *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+ * } })
+ * console.log(discussion)
+ * ```
+ */
+export function useDiscussion(
+  id: string,
+  opts?: {
+    resolveMentionsText?: ResolveMentionsTextCallback
+  },
+) {
+  const { editor } = useComposer()
+
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() =>
+    editor.discussions.tools.read(id, opts),
+  )
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 // --- History ------─────────────────────────────────────────-------

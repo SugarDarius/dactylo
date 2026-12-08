@@ -13,6 +13,8 @@ export {
   useComposer,
   useComposerInput,
   useCursorSelection,
+  useDiscussion,
+  useDiscussions,
   useDividers,
   useDocumentErrorListener,
   useDocumentStatus,
@@ -31,6 +33,7 @@ export {
   useHeadings,
   useHistory,
   useIMECompositionListener,
+  useInlineDiscussions,
   useInlineNodes,
   useIsBlockWithInlineContentEmpty,
   useIsCommandTriggerBuffering,
@@ -55,6 +58,7 @@ export {
   useToolsListener,
   useTransactionDidApplyListener,
   useTransactionDidRejectListener,
+  useUnresolvedDiscussions,
 } from './composer'
 export * as Composer from './primitives'
 export type {
