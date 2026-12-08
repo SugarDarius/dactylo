@@ -70,6 +70,42 @@ export function getSelectionFromEditable(
 }
 
 /**
+ * Whether this event target is a field that must receive DOM focus.
+ *
+ * Sidebar reply inputs, textareas, selects, text `<input>`s, and nested
+ * `contentEditable surfaces: yes.
+ *
+ * Toolbar buttons and submit/reset inputs: no.
+ *
+ * Those should not steal the editor's caret or the native range highlight.
+ */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  if (!element) {
+    return false
+  }
+
+  if (element instanceof HTMLTextAreaElement) {
+    return true
+  }
+
+  if (element instanceof HTMLSelectElement) {
+    return true
+  }
+
+  if (element instanceof HTMLInputElement) {
+    return element.type !== 'button' && element.type !== 'submit'
+  }
+
+  return element instanceof HTMLElement && element.isContentEditable
+}
+
+/**
  * Whether document focus is already on this editor, or on nothing.
  *
  * External controls (e.g sidebar inputs) must keep focus because

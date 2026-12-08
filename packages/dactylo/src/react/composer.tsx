@@ -41,11 +41,13 @@ import {
   EDITABLE_NODE_SUBSCRIPT_MARK_DATA_NAME,
   EDITABLE_NODE_SUPERSCRIPT_MARK_DATA_NAME,
   EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME,
+  ROOT_ATTR_NAME,
 } from '../internals/constants'
 import type { ResolveMentionsTextCallback } from '../internals/discussion'
 import type { DocumentState, DocumentStatus } from '../internals/document'
 import type { InlineNodeJsonInput } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
+import { isTypingTarget } from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import type { InlineDiscussion } from '../internals/inline-discussions'
@@ -1979,12 +1981,33 @@ export const {
  * Binds `<Composer.Editable />` to {@link Dactylo} selection and events.
  *  - DOM → model: `pointerup` on the editable element + `selectionchange` events.
  *  - Model → DOM: paint caret/range from layout effect (microtask, cancelable).
+ *
+ * Focus is four events, in this order on a click:
+ *  1. `pointerdown` → remember this is a click (runs before focus/focusout).
+ *  2. `focusout` → blur the model only if focus left composer surrounding shell.
+ *     Toolbar / sidebar clicks start `pointerdown` inside the root, so we keep
+ *     the range even when `relatedTarget` is a portaled control.
+ *  3. `focus` → Tab onto the outer editable plants a caret at document end.
+ *     A click must not: that caret would flash the trailing empty block, then
+ *     `pointerup` would move it to the click.
+ *  4. `pointerup` → drop the click flag. Sync the DOM caret only if the
+ *     gesture started in the editable (not the toolbar).
+ *
+ * Paint focusing a nested block re-enters `focus`. Keep the existing
+ * model selection (isolate, marks, toolbar `at`, …).
+ *
  * Mount once on `<Composer.Editable />`, do not mount per block.
  *
  * @private
  */
 export function useEditable() {
   const editableRef = useRef<HTMLDivElement>(null)
+  const pointerSelectingRef = useRef(false)
+
+  /** Where the active `pointerdown` landed: editable, composer surrounding shell, or outside. */
+  const pointerDownAtRef = useRef<'composer' | 'editable' | 'outside'>(
+    'outside',
+  )
 
   const { link } = useEditorConfig()
   const { editor } = useComposer()
@@ -1996,7 +2019,7 @@ export function useEditable() {
   const cursorSelection = useCursorSelection()
   const rangeSelection = useRangeSelection()
 
-  const { focus } = useFocus()
+  const { focus, blur } = useFocus()
   const { sendInput, sendKeydown } = useComposerInput()
 
   const isReady = docStatus === 'ready'
@@ -2031,28 +2054,124 @@ export function useEditable() {
     sendKeydown(event)
   })
 
-  const onFocus = useStableCallback(() => {
-    /**
-     * Painting a caret/range focuses the block content. That re-enters here.
-     * `selection.commands.focus()` puts the caret at document end — keep an
-     * existing model selection (isolate, marks, toolbar `at`, …).
-     */
+  /**
+   * Tab onto the outer editable: plant a caret at document end.
+   * Skip when a click is in flight (`pointerdown`) because `pointerup` will sync the caret.
+   * And when paint focused a nested block (`target !== currentTarget`).
+   */
+  const onFocus = useStableCallback((event: FocusEvent) => {
     if (editor.selection.tools.isFocused()) {
+      return
+    }
+
+    if (pointerSelectingRef.current) {
+      return
+    }
+
+    if (event.target !== event.currentTarget) {
       return
     }
 
     focus()
   })
 
+  /**
+   * Drop the model selection only when focus left the composer (not another
+   * block, not toolbar / sidebar). A surrounding shell click often focuses a control
+   * whose `relatedTarget` is a portal, so `pointerdown` inside the root
+   * wins over `relatedTarget`.
+   */
+  const onFocusOut = useStableCallback((event: FocusEvent) => {
+    const current = event.currentTarget
+
+    if (!(current instanceof HTMLElement)) {
+      return
+    }
+
+    if (pointerDownAtRef.current !== 'outside') {
+      return
+    }
+
+    const next = event.relatedTarget
+    if (next instanceof Node && current.contains(next)) {
+      return
+    }
+
+    const root = current.closest(`[${ROOT_ATTR_NAME}]`)
+    if (next instanceof Node && root?.contains(next)) {
+      return
+    }
+
+    blur()
+  })
+
+  /**
+   * Marks the coming `focus` / `focusout` as a click, not Tab / a real leave.
+   * Remembers whether the gesture started in the editable, composer chrome
+   * (toolbar, sidebar), or outside.
+   *
+   * Toolbar buttons `preventDefault` so the editable keeps DOM focus and the
+   * native range highlight. Typing targets (sidebar inputs) still take focus.
+   */
+  const onPointerDown = useStableCallback((event: PointerEvent) => {
+    pointerSelectingRef.current = true
+
+    const { target } = event
+    const editable = editableRef.current
+    if (!(target instanceof Node) || !editable) {
+      pointerDownAtRef.current = 'outside'
+      return
+    }
+
+    if (editable.contains(target)) {
+      pointerDownAtRef.current = 'editable'
+      return
+    }
+
+    const root = editable.closest(`[${ROOT_ATTR_NAME}]`)
+    pointerDownAtRef.current = root?.contains(target) ? 'composer' : 'outside'
+
+    if (pointerDownAtRef.current === 'composer' && !isTypingTarget(target)) {
+      event.preventDefault()
+    }
+  })
+
+  /**
+   * Clears the click flag. Sync the DOM caret only when the gesture started
+   * in the editable — a toolbar click must not read a collapsed window
+   * selection back into the model and wipe a range.
+   */
   const onPointerUp = useStableCallback((event: PointerEvent) => {
-    if (event.defaultPrevented) {
+    const startedInEditable = pointerDownAtRef.current === 'editable'
+    pointerSelectingRef.current = false
+    pointerDownAtRef.current = 'outside'
+
+    if (event.defaultPrevented || !startedInEditable) {
       return
     }
 
     editor.dom.commands.syncSelection()
   })
 
+  /**
+   * Safari applies focus on `mousedown`, not `pointerdown`. Same chrome rule:
+   * don't let toolbar buttons steal the editable's selection.
+   */
+  const onMouseDown = useStableCallback((event: MouseEvent) => {
+    if (
+      pointerDownAtRef.current === 'composer' &&
+      !isTypingTarget(event.target)
+    ) {
+      event.preventDefault()
+    }
+  })
+
   const onSelectionChange = useStableCallback(() => {
+    /** A toolbar click must not collapse a range into a caret. */
+    if (pointerDownAtRef.current === 'composer') {
+      return
+    }
+
     editor.dom.commands.syncSelection(true)
   })
 
@@ -2095,8 +2214,13 @@ export function useEditable() {
 
     editor.dom.commands.attach(editable)
 
-    /** Listen to global pointerup and selectionchange events. */
+    /**
+     * Listen to global pointer / selection events.
+     * Capture so surrounding shell `preventDefault` runs before the control takes focus.
+     */
     document.addEventListener('pointerup', onPointerUp)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('selectionchange', onSelectionChange)
 
     /**
@@ -2112,7 +2236,10 @@ export function useEditable() {
     /** Listen to `focus` event on the editable element. */
     editable.addEventListener('focus', onFocus)
 
-    /** Listen to `compositionstart` and `compositionend` events on the editable element. */
+    /** Listen to `focusout` event on the editable element. */
+    editable.addEventListener('focusout', onFocusOut)
+
+    /** Listen to `compositionstart`, `compositionupdate`, and `compositionend` events on the editable element. */
     editable.addEventListener('compositionstart', onCompositionStart)
     editable.addEventListener('compositionupdate', onCompositionUpdate)
     editable.addEventListener('compositionend', onCompositionEnd)
@@ -2124,6 +2251,8 @@ export function useEditable() {
       editor.dom.commands.detach()
 
       document.removeEventListener('pointerup', onPointerUp)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('selectionchange', onSelectionChange)
 
       editable.removeEventListener('beforeinput', onBeforeInput)
@@ -2131,6 +2260,7 @@ export function useEditable() {
       editable.removeEventListener('keydown', onKeydown)
 
       editable.removeEventListener('focus', onFocus)
+      editable.removeEventListener('focusout', onFocusOut)
 
       editable.removeEventListener('compositionstart', onCompositionStart)
       editable.removeEventListener('compositionupdate', onCompositionUpdate)
@@ -2144,6 +2274,9 @@ export function useEditable() {
     onBeforeInput,
     onKeydown,
     onFocus,
+    onFocusOut,
+    onPointerDown,
+    onMouseDown,
     onPointerUp,
     onSelectionChange,
     onCompositionStart,
