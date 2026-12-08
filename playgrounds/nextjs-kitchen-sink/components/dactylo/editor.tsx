@@ -47,6 +47,8 @@ import {
   useMention,
   useMentionDidCreatedListener,
   useNumberedLists,
+  useOnRedoCallback,
+  useOnUndoCallback,
   useParagraphs,
   useQuotes,
   useRangeSelection,
@@ -361,6 +363,25 @@ export function EditableListener() {
   return null
 }
 
+export function OnUndoCallback() {
+  useOnUndoCallback(() => {
+    toast.add({
+      title: 'Undo was applied.',
+      type: 'info',
+    })
+  })
+  return null
+}
+
+export function OnRedoCallback() {
+  useOnRedoCallback(() => {
+    toast.add({
+      title: 'Redo was applied.',
+      type: 'info',
+    })
+  })
+  return null
+}
 export function MentionDidCreatedListener() {
   useMentionDidCreatedListener(({ entity }) => {
     toast.add({
@@ -2234,6 +2255,8 @@ export function Editor({
       >
         <Toolbar />
         <EditableListener />
+        <OnUndoCallback />
+        <OnRedoCallback />
         <MentionDidCreatedListener />
         <div className='flex min-h-0 flex-row'>
           <Composer.Editable

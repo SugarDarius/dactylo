@@ -1967,6 +1967,60 @@ export function useHistory() {
   return { canRedo, canUndo, clear, redo, undo } as const
 }
 
+/**
+ * Run a callback when an `undo` transaction was applied.
+ *
+ * @example
+ * ```tsx
+ * useOnUndoCallback(() => {
+ *   console.log('undo was applied')
+ * })
+ * ```
+ */
+export function useOnUndoCallback(callback: () => void) {
+  const { editor } = useComposer()
+  const stableCallback = useStableCallback(callback)
+
+  useEffect(
+    () =>
+      editor.events.transactionDidApply.subscribe(
+        (transaction: Transaction) => {
+          if (transaction.policy?.source === 'undo') {
+            stableCallback()
+          }
+        },
+      ),
+    [editor, stableCallback],
+  )
+}
+
+/**
+ * Run a callback when a `redo` transaction was applied.
+ *
+ * @example
+ * ```tsx
+ * useOnRedoCallback(() => {
+ *   console.log('redo was applied')
+ * })
+ * ```
+ */
+export function useOnRedoCallback(callback: () => void) {
+  const { editor } = useComposer()
+  const stableCallback = useStableCallback(callback)
+
+  useEffect(
+    () =>
+      editor.events.transactionDidApply.subscribe(
+        (transaction: Transaction) => {
+          if (transaction.policy?.source === 'redo') {
+            stableCallback()
+          }
+        },
+      ),
+    [editor, stableCallback],
+  )
+}
+
 // --- Editable ------─────────────────────────────────────────------
 
 /** Provider and consumer for `<Composer.Editable />`. */

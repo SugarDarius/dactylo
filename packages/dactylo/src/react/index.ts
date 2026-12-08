@@ -50,6 +50,8 @@ export {
   useMentionDidCreatedListener,
   useMentionPointer,
   useNumberedLists,
+  useOnUndoCallback,
+  useOnRedoCallback,
   useParagraphs,
   useQuotes,
   useRangeSelection,
