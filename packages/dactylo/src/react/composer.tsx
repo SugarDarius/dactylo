@@ -196,6 +196,36 @@ export function useEditorContextStore<S>(
   )
 }
 
+/**
+ * Subscribe to the {@link DocumentState} and re-render only when
+ * the query result changes (referentially or per `isEqual`).
+ *
+ * @private
+ */
+export function useDocumentStateQueryStore<T>(
+  query: () => T,
+  isEqual: (a: T, b: T) => boolean,
+): T {
+  const selectorRef = useRef(() => query())
+  const { editor } = useComposer()
+
+  useIsomorphicLayoutEffect(() => {
+    selectorRef.current = () => query()
+  })
+
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() => editor.getContext().state)
+  const stableSelector = useStableCallback(() => selectorRef.current())
+
+  return useSyncExternalStoreWithSelector(
+    subscribe,
+    getSnapshot,
+    getSnapshot,
+    stableSelector,
+    isEqual,
+  )
+}
+
 // --- Editor ─────────────────────────────────────────--------------
 
 /**
@@ -622,7 +652,7 @@ export function useComposerInput() {
 // --- DOM ------─────────────────────────────────────────-----------
 
 /**
- * Returns the active range from the {@link EditorContext}.
+ * Returns the DOM active range from {@link EditorContext}.
  *
  * @example
  * ```tsx
@@ -1788,15 +1818,14 @@ export function useUnresolvedDiscussions(opts?: {
 }) {
   const { editor } = useComposer()
 
-  const subscribe = useStableCallback(editor.subscribe.bind(editor))
-  const getSnapshot = useStableCallback(() =>
-    editor.discussions.tools.list({
-      query: { unresolved: true },
-      resolveMentionsText: opts?.resolveMentionsText,
-    }),
+  return useDocumentStateQueryStore(
+    () =>
+      editor.discussions.tools.list({
+        query: { unresolved: true },
+        resolveMentionsText: opts?.resolveMentionsText,
+      }),
+    shallow,
   )
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 /**
@@ -1818,12 +1847,10 @@ export function useDiscussions(opts?: {
 }) {
   const { editor } = useComposer()
 
-  const subscribe = useStableCallback(editor.subscribe.bind(editor))
-  const getSnapshot = useStableCallback(() =>
-    editor.discussions.tools.list(opts),
+  return useDocumentStateQueryStore(
+    () => editor.discussions.tools.list(opts),
+    shallow,
   )
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 /**
@@ -1848,12 +1875,10 @@ export function useDiscussion(
 ) {
   const { editor } = useComposer()
 
-  const subscribe = useStableCallback(editor.subscribe.bind(editor))
-  const getSnapshot = useStableCallback(() =>
-    editor.discussions.tools.read(id, opts),
+  return useDocumentStateQueryStore(
+    () => editor.discussions.tools.read(id, opts),
+    shallow,
   )
-
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 // --- History ------─────────────────────────────────────────-------

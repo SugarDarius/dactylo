@@ -3,14 +3,11 @@
 import type {
   Block,
   BlockId,
-  Dactylo,
   DocumentJsonInput,
-  InlineNode,
   MarkKey,
   RangeSelection,
   Selection,
 } from '@sugardarius/dactylo'
-import { isLinkNode, isMentionNode, isTextNode } from '@sugardarius/dactylo'
 import type {
   ComposerBulletListItemBlockMarkerDotProps,
   ComposerBulletListItemBlockProps,
@@ -35,7 +32,6 @@ import {
   useCanEdit,
   useCheckboxLists,
   useCommandTrigger,
-  useComposer,
   useCursorSelection,
   useDividers,
   useEditableListener,
@@ -54,7 +50,7 @@ import {
   useRangeSelection,
   useSelection,
   useSetEditable,
-  useTransactionDidApplyListener,
+  useUnresolvedDiscussions,
 } from '@sugardarius/dactylo/react'
 import type {
   EmojiPickerListCategoryHeaderProps,
@@ -206,64 +202,20 @@ const USERS = [
   },
 ] as const
 
-const DISCUSSIONS = [
+const THREADS = [
   {
-    id: 'discussion-1',
+    id: 'thread-1',
     authorId: 'aurelien@liveblocks.io',
-    body: 'This intro is a good place to try discussions.',
+    resolved: false,
+    comments: [
+      {
+        id: 'comment-1',
+        authorId: 'aurelien@liveblocks.io',
+        body: 'This intro is a good place to try discussions.',
+      },
+    ],
   },
 ] as const
-
-type UnresolvedDiscussionItem = {
-  id: string
-  quote: string
-}
-
-function quoteFromNode(node: InlineNode): string {
-  if (isTextNode(node) || isLinkNode(node)) {
-    return node.text
-  }
-  if (isMentionNode(node)) {
-    return node.entity.data.fullName
-  }
-  return ''
-}
-
-// @todo: move this as a first class citizen api inside Dactylo
-function collectUnresolvedDiscussions(
-  editor: Dactylo,
-): UnresolvedDiscussionItem[] {
-  const { state } = editor.getContext()
-  const byId = new Map<string, UnresolvedDiscussionItem>()
-
-  for (const blockId of state.blockOrderById) {
-    const block = state.blocks.get(blockId)
-    if (!block || !('content' in block)) {
-      continue
-    }
-
-    for (const node of block.content) {
-      if (!('discussions' in node)) {
-        continue
-      }
-
-      const quote = quoteFromNode(node)
-      for (const discussion of node.discussions) {
-        if (discussion.resolved) {
-          continue
-        }
-
-        const existing = byId.get(discussion.id)
-        byId.set(discussion.id, {
-          id: discussion.id,
-          quote: existing ? `${existing.quote}${quote}` : quote,
-        })
-      }
-    }
-  }
-
-  return [...byId.values()]
-}
 
 function getInitials(fullName: string): string {
   const [first, ...rest] = fullName.split(' ').filter(Boolean)
@@ -1871,11 +1823,11 @@ export function EmojisTriggerSuggestions() {
 }
 
 function DiscussionsSidebar() {
-  const { editor } = useComposer()
-  const [items, setItems] = useState(() => collectUnresolvedDiscussions(editor))
-
-  useTransactionDidApplyListener(() => {
-    setItems(collectUnresolvedDiscussions(editor))
+  const unresolved = useUnresolvedDiscussions({
+    resolveMentionsText: (entityIds) => {
+      const users = USERS.filter((user) => entityIds.includes(user.id))
+      return Object.fromEntries(users.map((user) => [user.id, user.fullName]))
+    },
   })
 
   return (
@@ -1883,48 +1835,56 @@ function DiscussionsSidebar() {
       <div className='text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase'>
         Unresolved discussions
       </div>
-      {items.length === 0 ? (
+      {unresolved.length === 0 ? (
         <p className='text-muted-foreground text-sm'>
           No unresolved discussions
         </p>
       ) : (
         <ul className='flex flex-col gap-2 overflow-y-auto'>
-          {items.map((item) => {
-            const catalog = DISCUSSIONS.find(
-              (discussion) => discussion.id === item.id,
+          {unresolved.map((discussion) => {
+            const thread = THREADS.find((d) => discussion.id === d.id)
+            if (!thread) {
+              return null
+            }
+
+            const threadAuthor = USERS.find(
+              (user) => user.id === thread.authorId,
             )
-            const author = catalog
-              ? USERS.find((user) => user.id === catalog.authorId)
-              : undefined
 
             return (
               <li
-                className='bg-muted/50 flex flex-col gap-1.5 rounded-md p-2'
-                key={item.id}
+                className='bg-muted/50 flex cursor-pointer flex-col gap-1.5 rounded-md p-2'
+                key={thread.id}
               >
-                {item.quote ? (
+                <div className='border-border flex items-center justify-between gap-2 border-b pb-2'>
                   <p className='text-muted-foreground line-clamp-2 border-l-2 border-amber-400 pl-2 text-xs'>
-                    {item.quote}
+                    {discussion.text}
                   </p>
-                ) : null}
-                <div className='flex items-start gap-2'>
-                  {author ? (
+                  {threadAuthor ? (
                     <Avatar size='sm'>
                       <AvatarFallback className='bg-violet-100 text-violet-800'>
-                        {getInitials(author.fullName)}
+                        {getInitials(threadAuthor.fullName)}
                       </AvatarFallback>
                     </Avatar>
                   ) : null}
-                  <div className='min-w-0 flex-1'>
-                    {author ? (
-                      <div className='truncate text-xs font-medium'>
-                        {author.fullName}
+                </div>
+                <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                  {thread.comments.map((comment) => {
+                    const commentAuthor = USERS.find(
+                      (user) => user.id === comment.authorId,
+                    )
+
+                    return (
+                      <div key={comment.id} className='flex flex-col'>
+                        {commentAuthor ? (
+                          <div className='truncate text-xs font-medium'>
+                            {commentAuthor.fullName}
+                          </div>
+                        ) : null}
+                        <p className='text-sm'>{comment.body}</p>
                       </div>
-                    ) : null}
-                    <p className='text-sm'>
-                      {catalog?.body ?? 'New discussion'}
-                    </p>
-                  </div>
+                    )
+                  })}
                 </div>
               </li>
             )
@@ -1987,7 +1947,7 @@ export function Editor({
                     type: 'text',
                     discussions: [
                       {
-                        id: 'discussion-1',
+                        id: 'thread-1',
                         data: {
                           awaiting: false,
                         },
