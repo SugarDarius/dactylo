@@ -324,6 +324,20 @@ function useResolveThread() {
   return resolveThread
 }
 
+function useRemoveThread() {
+  const { remove } = useInlineDiscussions()
+
+  const removeThread = useCallback(
+    (threadId: string) => {
+      THREADS.filter((t) => t.id !== threadId)
+      remove({ id: threadId })
+    },
+    [remove],
+  )
+
+  return removeThread
+}
+
 function getInitials(fullName: string): string {
   const [first, ...rest] = fullName.split(' ').filter(Boolean)
   if (!first) {
@@ -1982,6 +1996,7 @@ function CommentInput({ threadId }: { threadId: string }) {
 function DiscussionsSidebar() {
   const canEdit = useCanEdit()
   const resolveThread = useResolveThread()
+  const removeThread = useRemoveThread()
   const unresolved = useUnresolvedDiscussions({
     resolveMentionsText: (entityIds) => {
       const users = USERS.filter((user) => entityIds.includes(user.id))
@@ -2040,9 +2055,11 @@ function DiscussionsSidebar() {
                     </Button>
                     <Button
                       aria-label='Delete'
-                      disabled={true}
                       size='icon-xs'
                       variant='outline'
+                      onClick={() => {
+                        removeThread(thread.id)
+                      }}
                     >
                       <Trash2 />
                     </Button>
