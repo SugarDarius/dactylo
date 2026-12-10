@@ -97,10 +97,10 @@ pnpm --filter @sugardarius/dactylo test        # unit + structural + local CPU g
 
 ## Packages
 
-| Import                       | What it is               |
-| ---------------------------- | ------------------------ |
-| `@sugardarius/dactylo`       | Editor runtime           |
-| `@sugardarius/dactylo/react` | React composer and hooks |
+| Import                       | What it is                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `@sugardarius/dactylo`       | Editor runtime                                                                 |
+| `@sugardarius/dactylo/react` | React composer (`<Composer.Root />`) and hook for DOM management and rendering |
 
 React 19 is an optional peer dependency, required only for the React entry.
 
