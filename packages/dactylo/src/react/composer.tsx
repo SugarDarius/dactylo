@@ -2525,10 +2525,10 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
  *
  * @example
  * ```tsx
- * const { toJSON } = useExport()
- * console.log(toJSON())
+ * const { toJSON, toMarkdown } = useExport()
  *
  * // JSON output:
+ * console.log(toJSON())
  *    {
  *      blocks: [
  *        {
@@ -2559,15 +2559,24 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
  *        …
  *      ],
  *    }
+ *
+ * // CommonMark output:
+ * console.log(toMarkdown())
+ * // Hello, world!
  * ```
  */
 export function useExport() {
   const { editor } = useComposer()
 
   const toJSON = useStableCallback(() => editor.export.toJSON())
+  const toMarkdown = useStableCallback(
+    (opts?: { resolveMentionsText?: ResolveMentionsTextCallback }) =>
+      editor.export.toMarkdown(opts),
+  )
 
   return {
     toJSON,
+    toMarkdown,
   } as const
 }
 

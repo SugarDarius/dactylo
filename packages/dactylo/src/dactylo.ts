@@ -57,6 +57,11 @@ import type {
   DocumentJsonExportCache,
   DocumentJsonOutput,
 } from './internals/document-json-output'
+import {
+  createDocumentMarkdownExportCache,
+  serializeDocumentToMarkdown,
+} from './internals/document-markdown-output'
+import type { DocumentMarkdownExportCache } from './internals/document-markdown-output'
 import { DOMManager } from './internals/dom-manager'
 import { isMarkActiveInContext } from './internals/editor-context'
 import type { EditorContext } from './internals/editor-context'
@@ -385,6 +390,7 @@ export type DactyloTool =
 
   /** Export tools. */
   | 'export/to-json'
+  | 'export/to-markdown'
 
 /** Discriminated union of commands that can be executed by the user/ai-agent. */
 export type DactyloCommand =
@@ -1894,6 +1900,38 @@ export interface DactyloExportApi {
    * ```
    */
   readonly toJSON: () => DocumentJsonOutput
+
+  /**
+   * Snapshot of the document as a CommonMark string.
+   * Always executable.
+   *
+   * Lossy vs {@link toJSON}: drops ids, metadata, discussions, and mention
+   * display text unless `resolveMentionsText` is provided.
+   * Marks without a CommonMark form (`underline`, `subscript`, `superscript`)
+   * are emitted as HTML tags.
+   *
+   * Mentions contribute `''` unless `resolveMentionsText` is provided.
+   * That callback is invoked at most once with the distinct entity ids
+   * that appear in the document.
+   *
+   * An empty document serializes to `''`.
+   *
+   * @example
+   * ```ts
+   * // without resolved mentions text
+   * const markdown = editor.export.toMarkdown()
+   *
+   * // with resolved mentions text
+   * const markdown = editor.export.toMarkdown({
+   *   resolveMentionsText: (entityIds) => {
+   *     return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+   *   },
+   * })
+   * ```
+   */
+  readonly toMarkdown: (opts?: {
+    resolveMentionsText?: ResolveMentionsTextCallback
+  }) => string
 }
 
 /** Base options for constructing a {@link Dactylo} instance. */
@@ -2217,6 +2255,9 @@ export class Dactylo {
   /** Identity cache when serializing the document to {@link DocumentJsonOutput}. */
   readonly #documentJsonExportCache: DocumentJsonExportCache
 
+  /** Identity cache when serializing the document to {@link DocumentMarkdownOutput}. */
+  readonly #documentMarkdownExportCache: DocumentMarkdownExportCache
+
   constructor(
     ...args: OptionalTupleUnless<
       [options: DactyloOptions],
@@ -2405,6 +2446,7 @@ export class Dactylo {
     }
 
     this.#documentJsonExportCache = createDocumentJsonExportCache()
+    this.#documentMarkdownExportCache = createDocumentMarkdownExportCache()
   }
 
   /**
@@ -3832,6 +3874,36 @@ export class Dactylo {
             ),
           () => ({ blocks: [] }),
           { alwaysExecute: true },
+        ),
+
+      /**
+       * Snapshot of the document as a CommonMark string.
+       * Always executable.
+       *
+       * Lossy vs {@link toJSON}: drops ids, metadata, discussions, and mention
+       * display text unless `resolveMentionsText` is provided.
+       * Marks without a CommonMark form (`underline`, `subscript`, `superscript`)
+       * are emitted as HTML tags.
+       *
+       * Mentions contribute `''` unless `resolveMentionsText` is provided.
+       * That callback is invoked at most once with the distinct entity ids
+       * that appear in the document.
+       *
+       * An empty document serializes to `''`.
+       */
+      toMarkdown: (opts?: {
+        resolveMentionsText?: ResolveMentionsTextCallback
+      }) =>
+        this.#safeExecuteTool(
+          'export/to-markdown',
+          () =>
+            serializeDocumentToMarkdown(
+              this.#pipeline.context.state,
+              this.#documentMarkdownExportCache,
+              opts,
+            ),
+          () => '',
+          { alwaysExecute: true, payload: { opts } },
         ),
     }
   }

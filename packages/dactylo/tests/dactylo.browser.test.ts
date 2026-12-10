@@ -6205,4 +6205,125 @@ describe('Dactylo export', () => {
     expect(afterJson.blocks[0]).toBe(before.blocks[0])
     expect(afterJson.blocks[1]).not.toBe(before.blocks[1])
   })
+
+  test('toMarkdown snapshots the empty editor as an empty string', () => {
+    const editor = makeEditor()
+    expect(editor.export.toMarkdown()).toBe('')
+  })
+
+  test('toMarkdown maps blocks and inlines to CommonMark', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            ...exportBlockBase(),
+            content: [exportTextNode('Title')],
+            level: 2,
+            type: 'heading',
+          },
+          {
+            ...exportBlockBase(),
+            content: [
+              exportTextNode('Hello'),
+              {
+                ...exportNodeBase(),
+                entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+                type: 'mention',
+              },
+            ],
+            type: 'paragraph',
+          },
+          {
+            ...exportBlockBase(),
+            type: 'divider',
+          },
+        ],
+      },
+    })
+
+    expect(editor.export.toMarkdown()).toBe('## Title\n\nHello\n\n---')
+    expect(
+      editor.export.toMarkdown({
+        resolveMentionsText: () => ({ user_1: 'Jane' }),
+      }),
+    ).toBe('## Title\n\nHelloJane\n\n---')
+  })
+
+  test('toMarkdown is always executable while read-only', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    editor.setEditable(false)
+
+    expect(editor.export.toMarkdown()).toBe('Hello')
+  })
+
+  test('toMarkdown emits export/to-markdown tool events', () => {
+    const editor = makeEditor()
+    const tools: DactyloToolEvent[] = []
+    editor.events.tools.subscribe((event) => {
+      tools.push(event)
+    })
+
+    const markdown = editor.export.toMarkdown()
+
+    expect(tools).toEqual([
+      expect.objectContaining({
+        result: markdown,
+        status: 'success',
+        tool: 'export/to-markdown',
+      }),
+    ])
+  })
+
+  test('toMarkdown reuses the same string until the document changes', () => {
+    const editor = makeTypingEditor()
+    const first = editor.export.toMarkdown()
+    const second = editor.export.toMarkdown()
+
+    expect(second).toBe(first)
+
+    editor.selection.commands.focus()
+    expect(editor.export.toMarkdown()).toBe(first)
+
+    typeText(editor, 'Hi')
+    const afterType = editor.export.toMarkdown()
+    expect(afterType).not.toBe(first)
+    expect(afterType).toBe('Hi')
+  })
+
+  test('toMarkdown named export does not poison the nameless cache', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            ...exportBlockBase(),
+            content: [
+              exportTextNode('Hello '),
+              {
+                ...exportNodeBase(),
+                entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+                type: 'mention',
+              },
+            ],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+
+    const nameless = editor.export.toMarkdown()
+    const named = editor.export.toMarkdown({
+      resolveMentionsText: () => ({ user_1: 'Jane' }),
+    })
+
+    expect(nameless).toBe('Hello ')
+    expect(named).toBe('Hello Jane')
+    expect(editor.export.toMarkdown()).toBe(nameless)
+    expect(
+      editor.export.toMarkdown({
+        resolveMentionsText: () => ({ user_1: 'Janet' }),
+      }),
+    ).toBe('Hello Janet')
+  })
 })
