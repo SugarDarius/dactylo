@@ -305,7 +305,7 @@ export class OperationsEngine {
 
   /**
    * Builds operations to initialize a document from a {@link DocumentJsonInput}.
-   * When blocks from json schema are empty, we build an empty document.
+   * When the JSON input is empty, we return a `null` intent.
    *
    * Nested blocks are not supported yet.
    */
