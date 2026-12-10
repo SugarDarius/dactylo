@@ -142,6 +142,8 @@ import {
 } from '~/components/ui/tooltip'
 import { cn } from '~/lib/utils'
 
+import { MarkdownExportButton } from './markdown-export-dialog'
+
 const USERS = [
   {
     fullName: 'Aurélien',
@@ -1311,12 +1313,25 @@ export function Toolbar() {
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
+          <MarkdownExportButton
+            resolveMentionsText={(entityIds) => {
+              const users = USERS.filter((user) => entityIds.includes(user.id))
+              return Object.fromEntries(
+                users.map((user) => [user.id, `@${user.fullName}`]),
+              )
+            }}
+          />
+        </div>
+        <Separator orientation='vertical' />
+        <div className='flex items-center'>
           {block ? (
             <Badge variant='secondary'>{blockTypeLabel(block)}</Badge>
           ) : null}
         </div>
       </div>
-      <ThemeSwitcher />
+      <div className='flex items-center gap-1.5'>
+        <ThemeSwitcher />
+      </div>
     </div>
   )
 }
@@ -2021,7 +2036,9 @@ function DiscussionsSidebar() {
   const unresolved = useUnresolvedDiscussions({
     resolveMentionsText: (entityIds) => {
       const users = USERS.filter((user) => entityIds.includes(user.id))
-      return Object.fromEntries(users.map((user) => [user.id, user.fullName]))
+      return Object.fromEntries(
+        users.map((user) => [user.id, `@${user.fullName}`]),
+      )
     },
   })
 

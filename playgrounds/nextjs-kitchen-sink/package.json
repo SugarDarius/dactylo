@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@comark/react": "^0.10.0",
     "@sugardarius/dactylo": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
