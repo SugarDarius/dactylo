@@ -39,10 +39,7 @@ import {
   DEFAULT_QUOTE_PLACEHOLDER,
 } from './internals/constants'
 import { collectDiscussions } from './internals/discussion'
-import type {
-  DiscussionWithContext,
-  ResolveMentionsTextCallback,
-} from './internals/discussion'
+import type { DiscussionWithContext } from './internals/discussion'
 import {
   findInlineNodeInBlock,
   getBlockOrNull,
@@ -87,6 +84,7 @@ import type {
   PatchBlockSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
+import type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'
 import {
   isBlockWithActiveCursor,
   isBlockWithActiveRange,
