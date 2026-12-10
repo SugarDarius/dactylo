@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     exclude: ['**/node_modules/**', '**/dist/**'],
     globals: true,
+    isolate: false,
     projects: [
       'packages/*',
       {
