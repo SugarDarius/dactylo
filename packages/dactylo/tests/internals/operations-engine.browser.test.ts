@@ -183,11 +183,11 @@ describe('OperationsEngine.buildInitialEmptyDocumentOps', () => {
   })
 })
 
-describe('OperationsEngine.buildInitialDocumentOps', () => {
+describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
   test('falls back to an empty document when JSON has no blocks', () => {
     const engine = makeEngine()
     const empty = engine.buildInitialEmptyDocumentOps()
-    const fromJson = engine.buildInitialDocumentOps({ blocks: [] })
+    const fromJson = engine.buildInitialDocumentOpsFromJsonInput({ blocks: [] })
 
     expect(fromJson.label).toBe(empty.label)
     expect(fromJson.ops).toHaveLength(empty.ops.length)
@@ -196,7 +196,7 @@ describe('OperationsEngine.buildInitialDocumentOps', () => {
 
   test('emits one insert_block per JSON block, chained in order', () => {
     const { label, ops } =
-      makeEngine().buildInitialDocumentOps(coveringDocument())
+      makeEngine().buildInitialDocumentOpsFromJsonInput(coveringDocument())
 
     expect(label).toBe('initialize-document-from-json')
     expectInsertBlockOps(ops)
@@ -246,7 +246,7 @@ describe('OperationsEngine.buildInitialDocumentOps', () => {
   })
 
   test('fills omitted JSON metadata from engine initialMetadata', () => {
-    const { ops } = makeEngine().buildInitialDocumentOps({
+    const { ops } = makeEngine().buildInitialDocumentOpsFromJsonInput({
       blocks: [
         {
           content: [{ text: 'Hello', type: 'text' }],

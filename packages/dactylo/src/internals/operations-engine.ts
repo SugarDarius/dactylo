@@ -309,14 +309,16 @@ export class OperationsEngine {
    *
    * Nested blocks are not supported yet.
    */
-  buildInitialDocumentOps(input: DocumentJsonInput): BuilderOpsIntent {
+  buildInitialDocumentOpsFromJsonInput(
+    input: DocumentJsonInput,
+  ): BuilderOpsIntent {
     const { blocks } = input
 
     if (blocks.length <= 0) {
       warnIf(
         this.#debug,
         'Initial document from JSON schema is empty.',
-        'OperationsEngine/buildInitialDocumentOps',
+        'OperationsEngine/buildInitialDocumentOpsFromJsonInput',
       )
       return this.buildInitialEmptyDocumentOps()
     }

@@ -1369,7 +1369,8 @@ export class TransactionPipeline {
         } else if (isJsonObject(input)) {
           validateDocumentJsonInput(input)
 
-          intent = this.#operationsEngine.buildInitialDocumentOps(input)
+          intent =
+            this.#operationsEngine.buildInitialDocumentOpsFromJsonInput(input)
           source = 'import'
         }
       }

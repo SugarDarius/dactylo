@@ -143,7 +143,7 @@ export type BlockJsonInput =
  * validateDocumentJsonInput()     ← shape check, throws on bad JSON
  *        │
  *        ▼
- * buildInitialDocumentOps()
+ * buildInitialDocumentOpsFromJsonInput()
  *   createBlockFromJsonInput()    ← mints id, posKey, Date
  *   insert_block, insert_block, …
  *        │
