@@ -311,7 +311,7 @@ export class OperationsEngine {
    */
   buildInitialDocumentOpsFromJsonInput(
     input: DocumentJsonInput,
-  ): BuilderOpsIntent {
+  ): BuilderOpsIntent | null {
     const { blocks } = input
 
     if (blocks.length <= 0) {
@@ -320,7 +320,7 @@ export class OperationsEngine {
         'Initial document from JSON schema is empty.',
         'OperationsEngine/buildInitialDocumentOpsFromJsonInput',
       )
-      return this.buildInitialEmptyDocumentOps()
+      return null
     }
 
     const ops: Operation[] = []

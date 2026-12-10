@@ -184,20 +184,23 @@ describe('OperationsEngine.buildInitialEmptyDocumentOps', () => {
 })
 
 describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
-  test('falls back to an empty document when JSON has no blocks', () => {
+  test('returns null when JSON has no blocks', () => {
     const engine = makeEngine()
-    const empty = engine.buildInitialEmptyDocumentOps()
     const fromJson = engine.buildInitialDocumentOpsFromJsonInput({ blocks: [] })
 
-    expect(fromJson.label).toBe(empty.label)
-    expect(fromJson.ops).toHaveLength(empty.ops.length)
-    expect(fromJson.ops[0]?.__type).toBe('insert_block')
+    expect(fromJson).toBeNull()
   })
 
   test('emits one insert_block per JSON block, chained in order', () => {
-    const { label, ops } =
+    const intent =
       makeEngine().buildInitialDocumentOpsFromJsonInput(coveringDocument())
 
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { label, ops } = intent
     expect(label).toBe('initialize-document-from-json')
     expectInsertBlockOps(ops)
     expect(ops).toHaveLength(7)
@@ -246,7 +249,7 @@ describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
   })
 
   test('fills omitted JSON metadata from engine initialMetadata', () => {
-    const { ops } = makeEngine().buildInitialDocumentOpsFromJsonInput({
+    const intent = makeEngine().buildInitialDocumentOpsFromJsonInput({
       blocks: [
         {
           content: [{ text: 'Hello', type: 'text' }],
@@ -255,6 +258,12 @@ describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
       ],
     })
 
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { ops } = intent
     expectInsertBlockOps(ops)
     const [op] = ops
     if (op === undefined) {
