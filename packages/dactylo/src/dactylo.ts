@@ -401,6 +401,7 @@ export type DactyloCommand =
   /** Composer commands. */
   | 'composer/send-input'
   | 'composer/send-keydown'
+  | 'composer/send-clipboard'
   | 'composer/set-ime-composing'
 
   /** Selection commands. */
@@ -838,6 +839,31 @@ export interface DactyloComposerCommands {
    * ```
    */
   readonly sendKeydown: (event: KeyboardEvent) => boolean
+
+  /**
+   * Sends a clipboard event to the editor and returns a boolean indicating whether the event was processed or not.
+   * Clipboard events are triggered by user actions such as copy, cut and paste.
+   *
+   * Use it to handle `copy`, `cut` and `paste` events so the clipboard content
+   * is derived from the document, not from the rendered DOM:
+   *  - copy/cut the range selection as Dactylo data, HTML and plain text
+   *  - paste Dactylo data or plain text at the selection
+   *
+   * Client only.
+   *
+   * @example
+   * ```ts
+   * const handleClipboard = (event: ClipboardEvent) => {
+   *  editor.composer.commands.sendClipboard(event)
+   * }
+   *
+   * const editable = document.getElementById('editable')
+   * editable?.addEventListener('copy', handleClipboard)
+   * editable?.addEventListener('cut', handleClipboard)
+   * editable?.addEventListener('paste', handleClipboard)
+   * ```
+   */
+  readonly sendClipboard: (event: ClipboardEvent) => boolean
 
   /**
    * Sets the IME composing state.
@@ -2813,6 +2839,20 @@ export class Dactylo {
           this.#safeExecuteCommand(
             'composer/send-keydown',
             () => this.#pipeline.digestKeydownEvent(event),
+            negate,
+            { clientOnly: true, payload: { event } },
+          ),
+
+        /**
+         * Sends a clipboard event to the editor and returns a boolean indicating whether the event was processed or not.
+         * Clipboard events are triggered by user actions such as copy, cut and paste.
+         *
+         * Client only.
+         */
+        sendClipboard: (event: ClipboardEvent): boolean =>
+          this.#safeExecuteCommand(
+            'composer/send-clipboard',
+            () => this.#pipeline.digestClipboardEvent(event),
             negate,
             { clientOnly: true, payload: { event } },
           ),

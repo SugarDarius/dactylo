@@ -46,6 +46,7 @@ import {
   createInlineContentFromJsonInput,
   validateInlineContent,
 } from './document-json-input'
+import { createDocumentSliceFromJson } from './document-slice'
 import type { EditorContext } from './editor-context'
 import { ExitCodeMarkOpsBuilder } from './exit-code-mark-ops-builder'
 import { GraphemeOffsetCaret } from './grapheme'
@@ -78,6 +79,7 @@ import type { Operation } from './operations'
 import {
   buildError,
   buildReindexAfterRemovedNumberedItemOps,
+  buildReindexNumberedListItemsOps,
   buildReindexNumberedListRunsOps,
   buildReindexNumberedListSuffixOps,
   buildUpdateDiscussableNodeOp,
@@ -95,6 +97,11 @@ import type {
 } from './operations-builder'
 import { makeOperationsRuntime } from './operations-runtime'
 import type { OperationsRuntime } from './operations-runtime'
+import {
+  buildPasteDocumentSliceOpsAtCaret,
+  resolvePasteDocumentSliceCaret,
+} from './paste-document-slice-ops-builder'
+import type { PastedMention } from './paste-document-slice-ops-builder'
 import { PastePlainTextOpsBuilder } from './paste-plain-text-ops-builder'
 import { makeInitialPosition, makePosition } from './position'
 import { RemoveDiscussionOpsBuilder } from './remove-discussion-ops-builder'
@@ -110,7 +117,7 @@ import {
 } from './selection'
 import type { Selection } from './selection'
 import { SoftBreakOpsBuilder } from './soft-break-ops-builder'
-import type { TextPlainData } from './transferred-data'
+import type { DactyloData, TextPlainData } from './transferred-data'
 import { assertNever } from './utils'
 
 /** Warns about a mutate operation being a no-op. */
@@ -789,6 +796,72 @@ export class OperationsEngine {
     data: TextPlainData,
   ): BuilderOpsIntent | null {
     return this.#pastePlainTextOpsBuilder.build(context, { data })
+  }
+
+  /** Applies ops to a draft context, so follow-up ops are built against the post-apply document. */
+  #applyDraftOps(
+    context: EditorContext,
+    ops: readonly Operation[],
+  ): EditorContext {
+    return ops.reduce(
+      (draft, op) => this.#opsRuntime.applyOp(draft, op),
+      context,
+    )
+  }
+
+  /**
+   * Builds operations to paste the {@link DocumentSlice} of {@link DactyloData} at the selection.
+   *
+   * A range selection is deleted first, as when typing over it, then the slice is pasted
+   * at the resulting caret. Numbered lists are re-indexed after the paste.
+   *
+   * Returns the intent and the pasted mentions.
+   */
+  buildPasteDocumentSliceOps(
+    context: EditorContext,
+    /** Dactylo data holding the document slice to paste. */
+    data: DactyloData,
+  ): [BuilderOpsIntent, PastedMention[]] | null {
+    const { selection } = context
+    if (!isSelectionActive(selection)) {
+      return null
+    }
+
+    const deleteIntent = isRangeSelection(selection)
+      ? this.buildDeleteContentOps(context)
+      : null
+    if (isRangeSelection(selection) && deleteIntent === null) {
+      return null
+    }
+
+    const deleteOps = deleteIntent?.ops ?? []
+    const draft = this.#applyDraftOps(context, deleteOps)
+
+    const pasted = buildPasteDocumentSliceOpsAtCaret(
+      draft.state,
+      createDocumentSliceFromJson(data.data, this.#initialMetadata),
+      resolvePasteDocumentSliceCaret(draft),
+      this.#initialMetadata,
+    )
+
+    const reindexOps = buildReindexNumberedListItemsOps(
+      this.#applyDraftOps(draft, pasted.ops).state,
+    )
+
+    /** Only one trailing selection op: undo must restore the selection from before the paste. */
+    const ops = [
+      ...deleteOps.filter((op) => op.__type !== 'set_selection'),
+      ...pasted.ops,
+      ...reindexOps,
+    ]
+
+    return [
+      {
+        label: 'paste-document-slice',
+        ops: withTrailingSelectionOp(ops, pasted.next, selection),
+      },
+      pasted.mentions,
+    ]
   }
 
   /** Builds ops to exit an inline code run by inserting a trailing space. */
