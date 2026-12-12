@@ -9,6 +9,7 @@ export type PlatformShortcut =
   | 'redo'
   | 'copy'
   | 'paste'
+  | 'paste-as-plain-text'
   | 'cut'
   | 'select-all'
   | 'escape'
@@ -25,6 +26,7 @@ export type PlatformShortcut =
  * | Redo       | `Mod+Y`       | `redo`                       |
  * | Copy       | `Mod+C`       | `copy`                       |
  * | Paste      | `Mod+V`       | `paste`                      |
+ * | Paste text | `Mod+Shift+V` | `paste-as-plain-text`        |
  * | Cut        | `Mod+X`       | `cut`                        |
  * | Select all | `Mode+A`      | `select-all`                 |
  * | Escape     | `Escape`      | `escape`                     |
@@ -57,7 +59,7 @@ export function detectPlatformShortcut(
         return 'copy'
       }
       case 'KeyV': {
-        return 'paste'
+        return event.shiftKey ? 'paste-as-plain-text' : 'paste'
       }
       case 'KeyX': {
         return 'cut'

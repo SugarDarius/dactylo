@@ -1,4 +1,13 @@
+import { warn } from './console'
 import { TRANSFERRED_DATA_TYPE_NAME } from './constants'
+import {
+  DOCUMENT_SLICE_HTML_ATTRIBUTE,
+  serializeDocumentSliceToHtml,
+  serializeDocumentSliceToJson,
+  serializeDocumentSliceToPlainText,
+  validateDocumentSliceJson,
+} from './document-slice'
+import type { DocumentSlice, DocumentSliceJson } from './document-slice'
 import type { Relax } from './types'
 
 /** Data type for plain text from transferred data. */
@@ -21,47 +30,132 @@ export interface TextHtmlData {
 export interface DactyloData {
   readonly __type: 'dactylo'
 
-  /** The data extracted from transferred data. */
-  // @todo: handle structured dactylo data
-  readonly data: Record<string, unknown>
+  /** The document slice extracted from transferred data. */
+  readonly data: DocumentSliceJson
 }
 
+/** Transferred data handled by {@link Dactylo}, keyed by MIME type. */
+export interface TransferredDataByMimeType {
+  readonly [TRANSFERRED_DATA_TYPE_NAME]: DactyloData
+  readonly 'text/html': TextHtmlData
+  readonly 'text/plain': TextPlainData
+}
+
+/** MIME types of transferred data handled by {@link Dactylo}. */
+export type TransferredDataMimeType = keyof TransferredDataByMimeType
+
 /** Discriminated union of all possible transferred data types handled by {@link Dactylo}. */
-export type TransferredData = Relax<TextPlainData | TextHtmlData | DactyloData>
+export type TransferredData = Relax<
+  TransferredDataByMimeType[TransferredDataMimeType]
+>
 
 /**
- * Reads payload from a data transfer object.
- * Returns `null` if the data transfer object is not available or not handled.
+ * Reads the raw {@link DocumentSliceJson} from its MIME type,
+ * or from the {@link DOCUMENT_SLICE_HTML_ATTRIBUTE} embedded in `text/html`.
+ * The HTML is parsed as an inert document: it's never inserted in the DOM.
  */
-export function readTransferredData(
+function readRawDocumentSliceJson(dataTransfer: DataTransfer): string | null {
+  if (dataTransfer.types.includes(TRANSFERRED_DATA_TYPE_NAME)) {
+    return dataTransfer.getData(TRANSFERRED_DATA_TYPE_NAME)
+  }
+
+  if (!dataTransfer.types.includes('text/html')) {
+    return null
+  }
+
+  return (
+    new DOMParser()
+      .parseFromString(dataTransfer.getData('text/html'), 'text/html')
+      .querySelector(`[${DOCUMENT_SLICE_HTML_ATTRIBUTE}]`)
+      ?.getAttribute(DOCUMENT_SLICE_HTML_ATTRIBUTE) ?? null
+  )
+}
+
+/** Reads {@link DactyloData}, or `null` when absent or malformed. */
+function readDactyloData(dataTransfer: DataTransfer): DactyloData | null {
+  const raw = readRawDocumentSliceJson(dataTransfer)
+  if (!raw) {
+    return null
+  }
+
+  try {
+    const data: unknown = JSON.parse(raw)
+    validateDocumentSliceJson(data)
+
+    return { __type: 'dactylo', data }
+  } catch {
+    warn('Malformed Dactylo transferred data is ignored.')
+    return null
+  }
+}
+
+/** Readers of each handled MIME type, returning `null` when the data is absent. */
+const TRANSFERRED_DATA_READERS: {
+  readonly [M in TransferredDataMimeType]: (
+    dataTransfer: DataTransfer,
+  ) => TransferredDataByMimeType[M] | null
+} = {
+  [TRANSFERRED_DATA_TYPE_NAME]: readDactyloData,
+  'text/html': (dataTransfer) =>
+    dataTransfer.types.includes('text/html')
+      ? { __type: 'text/html', content: dataTransfer.getData('text/html') }
+      : null,
+  'text/plain': (dataTransfer) =>
+    dataTransfer.types.includes('text/plain')
+      ? { __type: 'text/plain', text: dataTransfer.getData('text/plain') }
+      : null,
+}
+
+/**
+ * Reads the first available payload from a data transfer object,
+ * trying the accepted MIME types in priority order.
+ *
+ * Returns `null` if the data transfer object is not available or none of the accepted types is.
+ *
+ * @example
+ * ```ts
+ * readTransferredData(dataTransfer, [TRANSFERRED_DATA_TYPE_NAME, 'text/plain'])
+ * // → DactyloData | TextPlainData | null
+ * ```
+ */
+export function readTransferredData<M extends TransferredDataMimeType>(
   dataTransfer: DataTransfer | null,
-): TransferredData | null {
+  accept: readonly M[],
+): TransferredDataByMimeType[M] | null {
   if (!dataTransfer) {
     return null
   }
 
-  const { types } = dataTransfer
-  if (types.includes('text/plain')) {
-    return {
-      __type: 'text/plain',
-      text: dataTransfer.getData('text/plain'),
-    }
-  }
-
-  if (types.includes('text/html')) {
-    return {
-      __type: 'text/html',
-      content: dataTransfer.getData('text/html'),
-    }
-  }
-
-  if (types.includes(TRANSFERRED_DATA_TYPE_NAME)) {
-    return {
-      __type: 'dactylo',
-      // @todo: handle structured dactylo data
-      data: JSON.parse(dataTransfer.getData(TRANSFERRED_DATA_TYPE_NAME)),
+  for (const mimeType of accept) {
+    const data = TRANSFERRED_DATA_READERS[mimeType](dataTransfer)
+    if (data !== null) {
+      return data
     }
   }
 
   return null
+}
+
+/**
+ * Writes a {@link DocumentSlice} to a data transfer object as:
+ *  - `application/x-dactylo-data` → lossless {@link DocumentSliceJson} for Dactylo editors.
+ *  - `text/html` → semantic HTML for other rich-text apps, embedding the {@link DocumentSliceJson}.
+ *  - `text/plain` → raw text, one line per block.
+ */
+export function writeTransferredDocumentSlice(
+  dataTransfer: DataTransfer,
+  slice: DocumentSlice,
+  mentionCharacter: string,
+): void {
+  const json = JSON.stringify(serializeDocumentSliceToJson(slice))
+
+  dataTransfer.setData(TRANSFERRED_DATA_TYPE_NAME, json)
+  dataTransfer.setData(
+    'text/html',
+    serializeDocumentSliceToHtml(slice, json, mentionCharacter),
+  )
+  dataTransfer.setData(
+    'text/plain',
+    serializeDocumentSliceToPlainText(slice, mentionCharacter),
+  )
 }

@@ -18,10 +18,12 @@ import { error, logOnceIf, warn, warnIf, warnOnceIf } from './console'
 import {
   DEFAULT_MAX_TRANSACTION_BATCH_MAX_DEPTH,
   INLINE_DETECTOR_TRIGGER_CHARACTER,
+  TRANSFERRED_DATA_TYPE_NAME,
 } from './constants'
 import type { DocumentStatus } from './document'
 import { validateDocumentJsonInput } from './document-json-input'
 import type { DocumentJsonInput } from './document-json-input'
+import { sliceDocumentRange } from './document-slice'
 import {
   createEditorContext,
   findInlineBufferPointerAtCursor,
@@ -55,10 +57,15 @@ import type {
 } from './operations-builder'
 import { OperationsEngine } from './operations-engine'
 import type { OperationsEngineOptions } from './operations-engine'
+import { splitPlainText } from './plain-text'
+import { isRangeSelection } from './selection'
 import type { RangeSelection, Selection } from './selection'
-import { readTransferredData } from './transferred-data'
+import {
+  readTransferredData,
+  writeTransferredDocumentSlice,
+} from './transferred-data'
 import type { Awaitable, Relax } from './types'
-import { isJsonObject, isPromise } from './utils'
+import { assertNever, isJsonObject, isPromise } from './utils'
 
 /** The source of a transaction. */
 export type TransactionSource =
@@ -619,6 +626,7 @@ export interface MentionDidCreatedEvent {
     | 'insert-block'
     | 'patch-block'
     | 'duplicate-block'
+    | 'paste'
 
   /** Who/what created the mention. */
   readonly source: Extract<TransactionSource, 'user' | 'ai-agent'>
@@ -954,6 +962,12 @@ export class TransactionPipeline {
 
   /** Events emitted by the pipeline */
   readonly #eventSources: TransactionPipelineEventSources
+
+  /**
+   * Whether the next `paste` comes from `Mod+Shift+V` and pastes plain text only.
+   * Clipboard events carry no modifier keys, so the intent is captured on keydown.
+   */
+  #pasteAsPlainText = false
 
   constructor(options: TransactionPipelineOptions) {
     this.#debug = options.debug ?? false
@@ -2042,61 +2056,15 @@ export class TransactionPipeline {
         return false
       }
 
-      /** Using `mod+v` keyboard shortcut or paste command to paste content from clipboard. */
+      /**
+       * Using `mod+v` keyboard shortcut or paste command to paste content from clipboard.
+       * Fallback when the `paste` clipboard event is not sent to {@link digestClipboardEvent}.
+       */
       case 'insertFromPaste': {
         /** In any case we prevent native browser behavior as we want full control over paste. */
         prevent()
 
-        /**
-         * Invariant UX (debatable):
-         * When pasting content from clipboard, we don't allow it
-         * when a mention or command trigger buffer is active.
-         */
-        if (
-          this.#mentionBuffer.isBuffering ||
-          this.#commandTriggerBuffer.isBuffering ||
-          this.#emojisTriggerBuffer.isBuffering
-        ) {
-          return false
-        }
-
-        const transferredData = readTransferredData(event.dataTransfer)
-        if (transferredData !== null) {
-          // @todo: handle other clipboard data types
-          const type = transferredData.__type
-          switch (type) {
-            case 'text/plain': {
-              const intent = this.#operationsEngine.buildPlainTextPasteOps(
-                this.#context,
-                transferredData,
-              )
-
-              if (intent === null) {
-                return false
-              }
-
-              const { ops, label, coalesce, skipHistory } = intent
-              this.#commit(ops, {
-                coalesce,
-                label: transactionPolicyLabel('input', 'digest-event', label),
-                pushToHistory: !skipHistory,
-                source: 'user',
-              })
-
-              return true
-            }
-            case 'text/html':
-            case 'dactylo': {
-              warn(`Clipboard data type \`${type}\` is not implemented yet.`)
-              return false
-            }
-            default: {
-              return false
-            }
-          }
-        }
-
-        return false
+        return this.#paste(event.dataTransfer, 'input')
       }
 
       /** `shift+Enter` is considered as a soft break. */
@@ -2204,16 +2172,11 @@ export class TransactionPipeline {
         /** In any case we prevent native browser behavior as we want full control over text input. */
         prevent()
 
-        let text: string | null = null
-        if (inputType === 'insertReplacementText') {
-          const transferredData = readTransferredData(event.dataTransfer)
-          if (transferredData && transferredData.__type === 'text/plain') {
-            // oxlint-disable-next-line prefer-destructuring
-            text = transferredData.text
-          }
-        } else {
-          text = event.data
-        }
+        const text =
+          inputType === 'insertReplacementText'
+            ? (readTransferredData(event.dataTransfer, ['text/plain'])?.text ??
+              null)
+            : event.data
 
         /**
          * If the last flushed composition text is not null, we check if the current data is a duplicate.
@@ -2478,6 +2441,9 @@ export class TransactionPipeline {
    * Returns a boolean indicating whether the event was handled or not.
    */
   digestKeydownEvent(event: KeyboardEvent): boolean {
+    /** Any key press ends a pending `Mod+Shift+V`: its `paste` event follows its own keydown. */
+    this.#pasteAsPlainText = false
+
     /**
      * When the event is already prevented, do not process it
      * as it's a no-op at transaction level.
@@ -2559,10 +2525,12 @@ export class TransactionPipeline {
 
           return true
         }
-        // @todo: handle copy with native clipboard event (→ digestClipboardEvent)
-        case 'copy': {
-          prevent()
-          warn('`copy` shortcut is not implemented yet.')
+        /**
+         * Not prevented: the native `paste` event must follow to read the clipboard.
+         * See {@link digestClipboardEvent}.
+         */
+        case 'paste-as-plain-text': {
+          this.#pasteAsPlainText = true
           return false
         }
         case 'exit-right': {
@@ -2596,6 +2564,201 @@ export class TransactionPipeline {
     }
 
     return false
+  }
+
+  // --- Clipboard operations ─────────────────────────────────────────
+
+  /**
+   * Pastes transferred data at the selection.
+   *
+   * Enforces core constraints invariants:
+   *  - While an inline buffer is active, only plain text is pasted, on one line and without
+   *    autolink or markdown transformations, so it lands in the buffer query.
+   *  - After `Mod+Shift+V`, only plain text is pasted, even when Dactylo data is available.
+   *  - Otherwise Dactylo data is pasted as a document slice, falling back to plain text.
+   *  - The paste is pushed to the {@link HistoryStack} as one entry.
+   *
+   * Returns a boolean indicating whether the paste was handled or not.
+   */
+  #paste(
+    dataTransfer: DataTransfer | null,
+    from: 'input' | 'clipboard',
+  ): boolean {
+    const pasteAsPlainText = this.#pasteAsPlainText
+    this.#pasteAsPlainText = false
+
+    if (
+      this.#mentionBuffer.isBuffering ||
+      this.#commandTriggerBuffer.isBuffering ||
+      this.#emojisTriggerBuffer.isBuffering
+    ) {
+      const data = readTransferredData(dataTransfer, ['text/plain'])
+      const intent = data
+        ? this.#operationsEngine.buildInsertTextOps(
+            this.#context,
+            splitPlainText(data.text).join(' '),
+          )
+        : null
+
+      if (intent === null) {
+        return false
+      }
+
+      const { ops, label } = intent
+      this.#commit(ops, {
+        label: transactionPolicyLabel(from, 'paste', 'inline-buffer', label),
+        pushToHistory: true,
+        source: 'user',
+      })
+
+      return true
+    }
+
+    const data = readTransferredData(
+      dataTransfer,
+      pasteAsPlainText
+        ? ['text/plain']
+        : [TRANSFERRED_DATA_TYPE_NAME, 'text/plain'],
+    )
+
+    if (data === null) {
+      return false
+    }
+
+    const type = data.__type
+    switch (type) {
+      case 'dactylo': {
+        const tuple = this.#operationsEngine.buildPasteDocumentSliceOps(
+          this.#context,
+          data,
+        )
+        if (tuple === null) {
+          return false
+        }
+
+        const [{ ops, label }, mentions] = tuple
+        this.#commit(ops, {
+          label: transactionPolicyLabel(from, 'paste', label),
+          pushToHistory: true,
+          source: 'user',
+        })
+
+        for (const { blockId, mention } of mentions) {
+          this.#notifyMentions(blockId, [mention], 'paste', 'user')
+        }
+
+        return true
+      }
+      case 'text/plain': {
+        const intent = this.#operationsEngine.buildPlainTextPasteOps(
+          this.#context,
+          data,
+        )
+        if (intent === null) {
+          return false
+        }
+
+        const { ops, label, coalesce, skipHistory } = intent
+        this.#commit(ops, {
+          coalesce,
+          label: transactionPolicyLabel(from, 'paste', label),
+          pushToHistory: !skipHistory,
+          source: 'user',
+        })
+
+        return true
+      }
+      default: {
+        assertNever(type, { hint: 'TransactionPipeline/paste' })
+      }
+    }
+  }
+
+  /**
+   * Digests and translates a clipboard event into operations.
+   *
+   * The clipboard content is derived from the {@link DocumentState}, never from the rendered DOM:
+   *  - `copy` → writes the range selection as a document slice (Dactylo data, HTML, plain text).
+   *  - `cut` → same as `copy`, then deletes the range selection as one history entry.
+   *  - `paste` → reads the clipboard and pastes it at the selection.
+   *
+   * ```md
+   * Clipboard → context → operations
+   * ClipboardEvent
+   *      |
+   *      ▼
+   * Dactylo.composer.commands.sendClipboard(event)
+   *      |
+   *      ▼
+   * TransactionPipeline.digestClipboardEvent(event)
+   *      |
+   *      ├ ─ copy  → write clipboard data
+   *      ├ ─ cut   → write clipboard data → builds delete operations → #commit
+   *      ├ ─ paste → read clipboard data → builds paste operations → #commit
+   *      |
+   *      ▼
+   * EventSources.context.notify(context)
+   * ```
+   *
+   * By design, clipboard events are prevented: a cursor selection copies nothing.
+   * Preventing `cut` and `paste` also cancels their `beforeinput` counterparts
+   * (`deleteByCut`, `insertFromPaste`), so they are never digested twice.
+   *
+   * Returns a boolean indicating whether the event was handled or not.
+   */
+  digestClipboardEvent(event: ClipboardEvent): boolean {
+    /**
+     * When the event is already prevented, do not process it
+     * as it's a no-op at transaction level.
+     */
+    if (event.defaultPrevented || this.#imeCompositionManager.isComposing) {
+      return false
+    }
+
+    const { type } = event
+    if (type !== 'copy' && type !== 'cut' && type !== 'paste') {
+      return false
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (type === 'paste') {
+      return this.#paste(event.clipboardData, 'clipboard')
+    }
+
+    const { selection, state } = this.#context
+    const slice = isRangeSelection(selection)
+      ? sliceDocumentRange(state, selection)
+      : null
+
+    if (slice === null || event.clipboardData === null) {
+      return false
+    }
+
+    writeTransferredDocumentSlice(
+      event.clipboardData,
+      slice,
+      this.#mentions.character,
+    )
+
+    if (type === 'copy') {
+      return true
+    }
+
+    const intent = this.#operationsEngine.buildDeleteContentOps(this.#context)
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('clipboard', 'cut', label),
+      pushToHistory: true,
+      source: 'user',
+    })
+
+    return true
   }
 
   // --- Selection operations ─────────────────────────────────────────

@@ -758,7 +758,7 @@ describe('Dactylo keyboard shortcuts', () => {
     expect(requireCursor(editor.getContext()).offset).toBe(1)
   })
 
-  test('Mod+C is not implemented and does not throw', () => {
+  test('Mod+C keydown is left to the native copy event', () => {
     const editor = makeTypingEditor()
     editor.selection.commands.focus()
     typeText(editor, 'Hello')
@@ -766,6 +766,27 @@ describe('Dactylo keyboard shortcuts', () => {
 
     expect(pressShortcut(editor, 'KeyC', { meta: true })).toBe(false)
     expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('sendClipboard copies the range selection', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    pressShortcut(editor, 'KeyA', { meta: true })
+
+    const data = new Map<string, string>()
+    const handled = editor.composer.commands.sendClipboard({
+      clipboardData: {
+        setData: (type: string, value: string) => data.set(type, value),
+      },
+      defaultPrevented: false,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      type: 'copy',
+    } as unknown as ClipboardEvent)
+
+    expect(handled).toBe(true)
+    expect(data.get('text/plain')).toBe('Hello')
   })
 })
 

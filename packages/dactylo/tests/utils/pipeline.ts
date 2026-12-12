@@ -86,6 +86,7 @@ export function makePipeline(
   opts: {
     markdown?: boolean
     autolink?: boolean
+    mentions?: boolean
     initialContent?: DocumentJsonInput | string
   } = {},
 ): TransactionPipeline {
@@ -107,7 +108,7 @@ export function makePipeline(
     markdown: { enabled: opts.markdown ?? true },
     mentions: {
       character: '@',
-      enabled: false,
+      enabled: opts.mentions ?? false,
       abortOnConsecutiveSpaces: false,
     },
   })
