@@ -81,6 +81,8 @@ export interface ComposerRootProps
    *
    * Do not fires neither after the transactions applied for `initialContent` prop are made.
    *
+   * @param json - The {@link DocumentJsonOutput} of the document.
+   *
    * @example
    * ```tsx
    * <Composer.Root

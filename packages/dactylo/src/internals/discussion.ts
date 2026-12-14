@@ -7,14 +7,10 @@ import type { InlineDiscussion } from './inline-discussions'
 import {
   getDiscussableInlineNodeText,
   isDiscussableInlineNode,
-  isMentionNode,
 } from './inline-nodes'
 import type { DiscussableInlineNode, NodeId } from './inline-nodes'
-
-/** Callback to resolve the text of mentions by entity id. */
-export type ResolveMentionsTextCallback = (
-  entityIds: readonly string[],
-) => Readonly<Record<string, string>>
+import { mentionsTextResolver } from './resolve-mentions-text'
+import type { ResolveMentionsTextCallback } from './resolve-mentions-text'
 
 /** {@link DiscussableInlineNode} carrying a discussion. */
 export interface DiscussionAnchor {
@@ -133,19 +129,11 @@ export function collectDiscussions(
     return true
   }
 
-  const nodes = collectMatchingDiscussableNodes(state, matches)
-  const mentionEntityIds = new Set<string>()
-
-  for (const { node } of nodes) {
-    if (isMentionNode(node)) {
-      mentionEntityIds.add(node.entity.id)
-    }
-  }
-
-  const mentionsTexts =
-    mentionEntityIds.size > 0 && resolveMentionsText
-      ? resolveMentionsText([...mentionEntityIds])
-      : {}
+  const matching = collectMatchingDiscussableNodes(state, matches)
+  const mentionsTexts = mentionsTextResolver(
+    matching.map(({ node }) => node),
+    resolveMentionsText,
+  )
 
   const indexById = new Map<
     string,
@@ -156,7 +144,7 @@ export function collectDiscussions(
     }
   >()
 
-  for (const { blockId, node } of nodes) {
+  for (const { blockId, node } of matching) {
     const text = getDiscussableInlineNodeText(node, mentionsTexts)
     const anchor: DiscussionAnchor = {
       blockId,

@@ -183,21 +183,24 @@ describe('OperationsEngine.buildInitialEmptyDocumentOps', () => {
   })
 })
 
-describe('OperationsEngine.buildInitialDocumentOps', () => {
-  test('falls back to an empty document when JSON has no blocks', () => {
+describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
+  test('returns null when JSON has no blocks', () => {
     const engine = makeEngine()
-    const empty = engine.buildInitialEmptyDocumentOps()
-    const fromJson = engine.buildInitialDocumentOps({ blocks: [] })
+    const fromJson = engine.buildInitialDocumentOpsFromJsonInput({ blocks: [] })
 
-    expect(fromJson.label).toBe(empty.label)
-    expect(fromJson.ops).toHaveLength(empty.ops.length)
-    expect(fromJson.ops[0]?.__type).toBe('insert_block')
+    expect(fromJson).toBeNull()
   })
 
   test('emits one insert_block per JSON block, chained in order', () => {
-    const { label, ops } =
-      makeEngine().buildInitialDocumentOps(coveringDocument())
+    const intent =
+      makeEngine().buildInitialDocumentOpsFromJsonInput(coveringDocument())
 
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { label, ops } = intent
     expect(label).toBe('initialize-document-from-json')
     expectInsertBlockOps(ops)
     expect(ops).toHaveLength(7)
@@ -246,7 +249,7 @@ describe('OperationsEngine.buildInitialDocumentOps', () => {
   })
 
   test('fills omitted JSON metadata from engine initialMetadata', () => {
-    const { ops } = makeEngine().buildInitialDocumentOps({
+    const intent = makeEngine().buildInitialDocumentOpsFromJsonInput({
       blocks: [
         {
           content: [{ text: 'Hello', type: 'text' }],
@@ -255,6 +258,12 @@ describe('OperationsEngine.buildInitialDocumentOps', () => {
       ],
     })
 
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { ops } = intent
     expectInsertBlockOps(ops)
     const [op] = ops
     if (op === undefined) {

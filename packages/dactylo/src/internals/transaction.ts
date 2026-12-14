@@ -1383,12 +1383,13 @@ export class TransactionPipeline {
         } else if (isJsonObject(input)) {
           validateDocumentJsonInput(input)
 
-          intent = this.#operationsEngine.buildInitialDocumentOps(input)
+          intent =
+            this.#operationsEngine.buildInitialDocumentOpsFromJsonInput(input)
           source = 'import'
         }
       }
 
-      if (intent === null) {
+      if (intent === null || intent.ops.length <= 0) {
         intent = this.#operationsEngine.buildInitialEmptyDocumentOps()
         source = 'editor'
       }
@@ -1400,16 +1401,18 @@ export class TransactionPipeline {
         source,
       })
 
-      const reindexOps = buildReindexNumberedListItemsOps(this.#context.state)
-      if (reindexOps.length > 0) {
-        this.#commit(reindexOps, {
-          label: transactionPolicyLabel(
-            'editor-context',
-            'reindex-numbered-list-items',
-          ),
-          pushToHistory: false,
-          source,
-        })
+      if (source === 'import') {
+        const reindexOps = buildReindexNumberedListItemsOps(this.#context.state)
+        if (reindexOps.length > 0) {
+          this.#commit(reindexOps, {
+            label: transactionPolicyLabel(
+              'editor-context',
+              'reindex-numbered-list-items',
+            ),
+            pushToHistory: false,
+            source,
+          })
+        }
       }
 
       const durationMs = Date.now() - startedAt

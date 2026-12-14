@@ -43,7 +43,6 @@ import {
   EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME,
   ROOT_ATTR_NAME,
 } from '../internals/constants'
-import type { ResolveMentionsTextCallback } from '../internals/discussion'
 import type { DocumentState, DocumentStatus } from '../internals/document'
 import type { InlineNodeJsonInput } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
@@ -62,6 +61,7 @@ import type {
   MutateBlockSpec,
   PatchMetadataPolicy,
 } from '../internals/operations-builder'
+import type { ResolveMentionsTextCallback } from '../internals/resolve-mentions-text'
 import { isCursorSelection, isRangeSelection } from '../internals/selection'
 import type {
   CursorSelection,
@@ -2545,10 +2545,10 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
  *
  * @example
  * ```tsx
- * const { toJSON } = useExport()
- * console.log(toJSON())
+ * const { toJSON, toMarkdown } = useExport()
  *
  * // JSON output:
+ * console.log(toJSON())
  *    {
  *      blocks: [
  *        {
@@ -2579,15 +2579,24 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
  *        …
  *      ],
  *    }
+ *
+ * // CommonMark output:
+ * console.log(toMarkdown())
+ * // Hello, world!
  * ```
  */
 export function useExport() {
   const { editor } = useComposer()
 
   const toJSON = useStableCallback(() => editor.export.toJSON())
+  const toMarkdown = useStableCallback(
+    (opts?: { resolveMentionsText?: ResolveMentionsTextCallback }) =>
+      editor.export.toMarkdown(opts),
+  )
 
   return {
     toJSON,
+    toMarkdown,
   } as const
 }
 

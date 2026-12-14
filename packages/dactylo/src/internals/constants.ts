@@ -562,3 +562,18 @@ export const ROMAN_TABLE = [
   [4, 'iv'],
   [1, 'i'],
 ] as const
+
+/** Inline punctuation that would start emphasis, code, links, or ATX headings. */
+export const MARKDOWN_INLINE_ESCAPE_PATTERN = /[\\`*_[\]~#]/gu
+
+/**
+ * Paragraph line starts that `CommonMark` would parse as a different block.
+ * `#` is already escaped inline; this covers markers we do not escape globally.
+ */
+export const MARKDOWN_PARAGRAPH_LINE_START_PATTERN = /^(?:[-+>] |\d+[.)] )/u
+
+/**
+ * `CommonMark` hard line break: backslash before the newline.
+ * @see https://spec.commonmark.org/0.31.2/#hard-line-breaks
+ */
+export const MARKDOWN_HARD_LINE_BREAK = '\\\n' as const

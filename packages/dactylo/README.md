@@ -97,10 +97,10 @@ pnpm --filter @sugardarius/dactylo test        # unit + structural + local CPU g
 
 ## Packages
 
-| Import                       | What it is               |
-| ---------------------------- | ------------------------ |
-| `@sugardarius/dactylo`       | Editor runtime           |
-| `@sugardarius/dactylo/react` | React composer and hooks |
+| Import                       | What it is                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `@sugardarius/dactylo`       | Editor runtime                                                                 |
+| `@sugardarius/dactylo/react` | React composer (`<Composer.Root />`) and hook for DOM management and rendering |
 
 React 19 is an optional peer dependency, required only for the React entry.
 
@@ -267,7 +267,7 @@ export function Editor() {
 | Insert link API              | 🚧 **In Progress** | Insert link anywhere you can                                                                                |
 | Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                             |
 | Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                            |
-| Export JSON and Markdown API | 🚧 **In Progress** | Export document state as JSON (✅) and Markdown                                                             |
+| Export JSON and Markdown API | ✅ **Done**        | Export document state as JSON and Markdown                                                                  |
 | Stats API                    | 📆 **Planned**     | Provides stats like total text length, # of blocks, # number of nodes, # of words & chars, last modified, … |
 | Batching transactions        | ✅ **Done**        | Supports for batching big number for transactions (Ai Agent use case)                                       |
 | Table of contents            | 📆 **Planned**     | Build-in table of content based on headings contained in the document                                       |

@@ -155,7 +155,6 @@ export {
 export type {
   DiscussionAnchor,
   DiscussionWithContext,
-  ResolveMentionsTextCallback,
 } from './internals/discussion'
 export type { DocumentState, DocumentStatus } from './internals/document'
 export type {
@@ -246,6 +245,7 @@ export type {
   PatchBlockSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
+export type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'
 export type {
   CursorSelection,
   RangeSelection,

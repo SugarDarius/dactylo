@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import type { BlockId } from '../../src/internals/blocks'
 import { isNumberedListItemBlock } from '../../src/internals/blocks'
@@ -9,6 +9,8 @@ import type {
 import { DactyloError } from '../../src/internals/errors'
 import { isLineBreakNode, isTextNode } from '../../src/internals/inline-nodes'
 import type { MutateBlockSpec } from '../../src/internals/operations-builder'
+import * as operationsBuilder from '../../src/internals/operations-builder'
+import { OperationsEngine } from '../../src/internals/operations-engine'
 import {
   assertUndoRedo,
   blockTexts,
@@ -41,6 +43,63 @@ describe('TransactionPipeline initialization', () => {
     expect(pipeline.canRedo()).toBe(false)
     expect(blockTexts(pipeline.context)).toEqual([''])
     expect(blockId).toBeDefined()
+  })
+
+  test('falls back to an empty document when JSON init ops are empty', () => {
+    const spy = vi
+      .spyOn(OperationsEngine.prototype, 'buildInitialDocumentOpsFromJsonInput')
+      .mockReturnValue({ label: 'initialize-document-from-json', ops: [] })
+
+    try {
+      const pipeline = makePipeline({ initialContent: { blocks: [] } })
+
+      expect(pipeline.documentStatus).toBe('ready')
+      expect(pipeline.context.state.blockOrderById).toHaveLength(1)
+      expect(blockTexts(pipeline.context)).toEqual([''])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('reindexes gapped numbered-list markers when init source is import', () => {
+    const pipeline = makePipeline({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'one', type: 'text' }],
+            markerNumbering: '1.',
+            type: 'numbered_list_item',
+            variant: 'default',
+          },
+          {
+            content: [{ text: 'two', type: 'text' }],
+            markerNumbering: '9.',
+            type: 'numbered_list_item',
+            variant: 'default',
+          },
+        ],
+      },
+    })
+
+    expect(
+      pipeline.context.state.blockOrderById.map((id) => {
+        const block = pipeline.context.state.blocks.get(id)
+        return block && isNumberedListItemBlock(block)
+          ? block.markerNumbering
+          : ''
+      }),
+    ).toEqual(['1.', '2.'])
+  })
+
+  test('does not reindex numbered-list markers when init source is editor', () => {
+    const spy = vi.spyOn(operationsBuilder, 'buildReindexNumberedListItemsOps')
+
+    try {
+      makePipeline()
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   test('empty pipeline is ready after construction', () => {
