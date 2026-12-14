@@ -45,7 +45,10 @@ import {
   ROOT_ATTR_NAME,
 } from '../internals/constants'
 import type { DocumentState, DocumentStatus } from '../internals/document'
-import type { InlineNodeJsonInput } from '../internals/document-json-input'
+import type {
+  DocumentJsonInput,
+  InlineNodeJsonInput,
+} from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
 import { isTypingTarget } from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
@@ -337,7 +340,7 @@ export function useIsDocumentEmpty(): boolean {
  *
  * @example
  * ```tsx
- * const { isEmpty, clear } = useDocument()
+ * const { isEmpty, clear, replace } = useDocument()
  *
  * // tools
  * const empty = isEmpty()
@@ -346,7 +349,17 @@ export function useIsDocumentEmpty(): boolean {
  * // commands
  * clear()
  * clear('ai-agent')
- * console.log(isEmpty())
+ *
+ * // with markdown string
+ * replace('# Hello')
+ * replace('# Hello', 'ai-agent')
+ *
+ * // with structured JSON input
+ * replace({
+ *   blocks: [
+ *     { type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] },
+ *   ],
+ * })
  * ```
  */
 export function useDocument() {
@@ -359,7 +372,14 @@ export function useDocument() {
       editor.document.commands.clear(source),
   )
 
-  return { isEmpty, clear } as const
+  const replace = useStableCallback(
+    (
+      content: DocumentJsonInput | string,
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.document.commands.replace(content, source),
+  )
+
+  return { isEmpty, clear, replace } as const
 }
 
 /**

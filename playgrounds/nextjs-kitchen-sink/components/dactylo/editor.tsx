@@ -91,6 +91,7 @@ import {
   Plus,
   Quote,
   Redo2,
+  Replace,
   Smile,
   SquareCheck,
   Strikethrough,
@@ -1013,7 +1014,7 @@ export function Toolbar() {
   const canEdit = useCanEdit()
   const setEditable = useSetEditable()
 
-  const { clear } = useDocument()
+  const { clear, replace } = useDocument()
   const isDocumentEmpty = useIsDocumentEmpty()
   const { canUndo, canRedo, undo, redo } = useHistory()
   const commands = useInsertCommands()
@@ -1302,6 +1303,40 @@ export function Toolbar() {
               )
             }}
           />
+          <ActionButton
+            disabled={!canEdit}
+            onClick={() =>
+              replace({
+                blocks: [
+                  {
+                    type: 'heading',
+                    level: 1,
+                    content: [
+                      {
+                        type: 'text',
+                        text: 'Congrats 🎉 Document replaced!',
+                      },
+                    ],
+                  },
+                  {
+                    type: 'divider',
+                  },
+                  {
+                    content: [
+                      {
+                        text: '',
+                        type: 'text',
+                      },
+                    ],
+                    type: 'paragraph',
+                  },
+                ],
+              })
+            }
+            tooltipContent='Replace document'
+          >
+            <Replace className='size-3.5' />
+          </ActionButton>
           <ActionButton
             disabled={!canEdit || isDocumentEmpty}
             onMouseDown={(event) => {
@@ -2168,7 +2203,6 @@ export function Editor({
                 level: 1,
                 type: 'heading',
               },
-
               {
                 type: 'quote',
                 content: [
