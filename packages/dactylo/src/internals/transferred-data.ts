@@ -1,14 +1,15 @@
 import { warn } from './console'
-import { TRANSFERRED_DATA_TYPE_NAME } from './constants'
 import {
   DOCUMENT_SLICE_HTML_ATTRIBUTE,
+  TRANSFERRED_DATA_TYPE_NAME,
+} from './constants'
+import {
   serializeDocumentSliceToHtml,
   serializeDocumentSliceToJson,
   serializeDocumentSliceToPlainText,
   validateDocumentSliceJson,
 } from './document-slice'
 import type { DocumentSlice, DocumentSliceJson } from './document-slice'
-import type { Relax } from './types'
 
 /** Data type for plain text from transferred data. */
 export interface TextPlainData {
@@ -45,9 +46,7 @@ export interface TransferredDataByMimeType {
 export type TransferredDataMimeType = keyof TransferredDataByMimeType
 
 /** Discriminated union of all possible transferred data types handled by {@link Dactylo}. */
-export type TransferredData = Relax<
-  TransferredDataByMimeType[TransferredDataMimeType]
->
+export type TransferredData = TransferredDataByMimeType[TransferredDataMimeType]
 
 /**
  * Reads the raw {@link DocumentSliceJson} from its MIME type,

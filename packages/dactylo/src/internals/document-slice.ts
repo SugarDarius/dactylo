@@ -1,5 +1,6 @@
 import { cloneBlock, isBlockWithInlineContent } from './blocks'
 import type { Block, BlockWithInlineContent } from './blocks'
+import { DOCUMENT_SLICE_HTML_ATTRIBUTE } from './constants'
 import {
   getBlockSelectionCoverageTopology,
   getInlineNodeSelectionCoverageTopologyInRange,
@@ -67,9 +68,6 @@ const MARK_HTML_TAGS = [
   ['italic', 'em'],
   ['bold', 'strong'],
 ] as const satisfies readonly (readonly [MarkKey, string])[]
-
-/** HTML attribute carrying the {@link DocumentSliceJson} inside `text/html`. */
-export const DOCUMENT_SLICE_HTML_ATTRIBUTE = 'data-dactylo' as const
 
 /**
  * Trims a block inline content to the range bounds.
@@ -264,13 +262,14 @@ export function serializeDocumentSliceToPlainText(
     .join('\n')
 }
 
-/** Escapes a string for an HTML text node or a double-quoted attribute value. */
+/** Escapes a string for an HTML text node or a quoted attribute value. */
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 }
 
 /** Wraps an escaped HTML text run with the tags of its enabled marks. */
