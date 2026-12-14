@@ -256,7 +256,7 @@ export function Editor() {
 | Commands API                 | 🚧 **In Progress** | Exposes commands api to mutate document state                                                               |
 | Marks API                    | ✅ **Done**        | Apply marks on eligible inline nodes                                                                        |
 | Discussions API              | ✅ **Done**        | Reads and mutate inline discussions data on `InlineNode`s                                                   |
-| Document API                 | 🚧 **In Progress** | Init (with JSON ✅ or Markdown), replace, and reset document state                                          |
+| Document API                 | 🚧 **In Progress** | Init (with JSON ✅ or Markdown ✅), replace, and reset document state                                       |
 | History API                  | ✅ **Done**        | Work with build-in history                                                                                  |
 | Composer API                 | 🚧 **In Progress** | Sends and reads composing events                                                                            |
 | Selection API                | 🚧 **In Progress** | Mutate and reads Dactylo's selection                                                                        |
