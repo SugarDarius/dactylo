@@ -9,7 +9,11 @@ import {
   serializeDocumentSliceToPlainText,
   validateDocumentSliceJson,
 } from './document-slice'
-import type { DocumentSlice, DocumentSliceJson } from './document-slice'
+import type {
+  DocumentSlice,
+  DocumentSliceJson,
+  DocumentSliceMentionText,
+} from './document-slice'
 
 /** Data type for plain text from transferred data. */
 export interface TextPlainData {
@@ -58,13 +62,15 @@ function readRawDocumentSliceJson(dataTransfer: DataTransfer): string | null {
     return dataTransfer.getData(TRANSFERRED_DATA_TYPE_NAME)
   }
 
-  if (!dataTransfer.types.includes('text/html')) {
+  /** Skips parsing HTML from other apps, which can be large (e.g. Google Docs, Word). */
+  const html = dataTransfer.getData('text/html')
+  if (!html.includes(DOCUMENT_SLICE_HTML_ATTRIBUTE)) {
     return null
   }
 
   return (
     new DOMParser()
-      .parseFromString(dataTransfer.getData('text/html'), 'text/html')
+      .parseFromString(html, 'text/html')
       .querySelector(`[${DOCUMENT_SLICE_HTML_ATTRIBUTE}]`)
       ?.getAttribute(DOCUMENT_SLICE_HTML_ATTRIBUTE) ?? null
   )
@@ -144,17 +150,17 @@ export function readTransferredData<M extends TransferredDataMimeType>(
 export function writeTransferredDocumentSlice(
   dataTransfer: DataTransfer,
   slice: DocumentSlice,
-  mentionCharacter: string,
+  mentionText: DocumentSliceMentionText,
 ): void {
   const json = JSON.stringify(serializeDocumentSliceToJson(slice))
 
   dataTransfer.setData(TRANSFERRED_DATA_TYPE_NAME, json)
   dataTransfer.setData(
     'text/html',
-    serializeDocumentSliceToHtml(slice, json, mentionCharacter),
+    serializeDocumentSliceToHtml(slice, json, mentionText),
   )
   dataTransfer.setData(
     'text/plain',
-    serializeDocumentSliceToPlainText(slice, mentionCharacter),
+    serializeDocumentSliceToPlainText(slice, mentionText),
   )
 }

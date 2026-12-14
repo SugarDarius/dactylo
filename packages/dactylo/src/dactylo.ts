@@ -335,6 +335,9 @@ export interface DactyloStaticConfig {
      * Defaults to `{}`
      */
     readonly initialMetadata: MNM
+
+    /** Resolves the text of copied mentions, by entity id. */
+    readonly resolveText?: ResolveMentionsTextCallback
   }
 }
 
@@ -2213,6 +2216,24 @@ export type DactyloOptions = DactyloBaseOptions &
        * Defaults to `false`
        */
       readonly abortOnConsecutiveSpaces?: boolean
+
+      /**
+       * Resolves the text of copied mentions written to the clipboard as `text/plain` and `text/html`.
+       * Called once per copy with the distinct entity ids of the copied content.
+       * Unresolved mentions fall back to the mention character followed by the entity id.
+       *
+       * @example
+       * ```ts
+       * const editor = new Dactylo({
+       *   mentions: {
+       *     enabled: true,
+       *     resolveText: (entityIds) =>
+       *       Object.fromEntries(entityIds.map((id) => [id, users[id]?.name ?? ''])),
+       *   },
+       * })
+       * ```
+       */
+      readonly resolveText?: ResolveMentionsTextCallback
     },
     'initialMetadata',
     MNM
@@ -2388,6 +2409,7 @@ export class Dactylo {
         character: options.mentions?.character ?? DEFAULT_MENTION_CHARACTER,
         enabled: options.mentions?.enabled ?? DEFAULT_MENTIONS_ENABLED,
         initialMetadata: options.mentions?.initialMetadata ?? ({} as MNM),
+        resolveText: options.mentions?.resolveText,
       },
       numberedList: {
         initialMetadata: options.numberedList?.initialMetadata ?? ({} as NBM),
@@ -2457,6 +2479,7 @@ export class Dactylo {
           this.#config.mentions.abortOnConsecutiveSpaces,
         character: this.#config.mentions.character,
         enabled: this.#config.mentions.enabled,
+        resolveText: this.#config.mentions.resolveText,
       },
     })
 

@@ -23,7 +23,10 @@ import {
 import type { DocumentStatus } from './document'
 import { validateDocumentJsonInput } from './document-json-input'
 import type { DocumentJsonInput } from './document-json-input'
-import { sliceDocumentRange } from './document-slice'
+import {
+  createDocumentSliceMentionText,
+  sliceDocumentRange,
+} from './document-slice'
 import {
   createEditorContext,
   findInlineBufferPointerAtCursor,
@@ -58,6 +61,7 @@ import type {
 import { OperationsEngine } from './operations-engine'
 import type { OperationsEngineOptions } from './operations-engine'
 import { splitPlainText } from './plain-text'
+import type { ResolveMentionsTextCallback } from './resolve-mentions-text'
 import { isRangeSelection } from './selection'
 import type { RangeSelection, Selection } from './selection'
 import {
@@ -772,6 +776,9 @@ export interface TransactionPipelineOptions {
 
     /** Whether to abort the mention inline buffer if user types two (2) consecutive spaces. */
     readonly abortOnConsecutiveSpaces: boolean
+
+    /** Resolves the text of copied mentions, by entity id. */
+    readonly resolveText?: ResolveMentionsTextCallback
   }
 
   /** Configuration for command trigger. */
@@ -827,6 +834,9 @@ export interface TransactionPipelineMentionsConfig {
 
   /** Whether to abort the mention inline buffer if user types two (2) consecutive spaces. */
   readonly abortOnConsecutiveSpaces: boolean
+
+  /** Resolves the text of copied mentions, by entity id. */
+  readonly resolveText?: ResolveMentionsTextCallback
 }
 
 /** Configuration for command trigger. */
@@ -2741,7 +2751,11 @@ export class TransactionPipeline {
     writeTransferredDocumentSlice(
       event.clipboardData,
       slice,
-      this.#mentions.character,
+      createDocumentSliceMentionText(
+        slice,
+        this.#mentions.character,
+        this.#mentions.resolveText,
+      ),
     )
 
     if (type === 'copy') {

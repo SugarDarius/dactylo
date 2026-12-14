@@ -174,6 +174,16 @@ describe('readTransferredData', () => {
     })
   })
 
+  test('does not parse text/html without embedded Dactylo data', () => {
+    const parseFromString = vi.spyOn(DOMParser.prototype, 'parseFromString')
+    const dataTransfer = createDataTransfer({ 'text/html': '<p>Rich</p>' })
+
+    expect(readTransferredData(dataTransfer, [DACTYLO_MIME_TYPE])).toBeNull()
+    expect(parseFromString).not.toHaveBeenCalled()
+
+    parseFromString.mockRestore()
+  })
+
   test('ignores malformed Dactylo data and falls back to the next type', () => {
     const dataTransfer = createDataTransfer({
       [DACTYLO_MIME_TYPE]: '{ not json',
@@ -208,6 +218,46 @@ describe('TransactionPipeline clipboard copy and cut', () => {
       openStart: true,
     })
     expect(snapshot(pipeline.context)).toEqual(before)
+  })
+
+  test('resolves copied mentions text, unresolved ones fall back to the entity id', () => {
+    const resolveMentionsText = vi.fn(() => ({ 'user-1': 'Jane' }))
+    const pipeline = makePipeline({
+      initialContent: {
+        blocks: [
+          {
+            content: [
+              { text: 'Hi ', type: 'text' },
+              { entity: { data: {}, id: 'user-1' }, type: 'mention' },
+              { text: ' and ', type: 'text' },
+              { entity: { data: {}, id: 'user-2' }, type: 'mention' },
+              { text: ' !', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        ],
+      },
+      resolveMentionsText,
+    })
+    selectRange(
+      pipeline,
+      startOfBlock(nthInlineBlock(pipeline.context, 0)),
+      endOfBlock(nthInlineBlock(pipeline.context, 0)),
+    )
+
+    const clipboardData = copy(pipeline)
+
+    expect(resolveMentionsText).toHaveBeenCalledExactlyOnceWith([
+      'user-1',
+      'user-2',
+    ])
+    expect(clipboardData.getData('text/plain')).toBe('Hi Jane and @user-2 !')
+    expect(clipboardData.getData('text/html')).toContain(
+      '<span data-mention="user-1">Jane</span>',
+    )
+    expect(clipboardData.getData(DACTYLO_MIME_TYPE)).toContain(
+      '"entity":{"id":"user-1","data":{}}',
+    )
   })
 
   test('closes the ends of fully covered blocks', () => {

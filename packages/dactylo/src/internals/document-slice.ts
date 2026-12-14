@@ -1,5 +1,5 @@
 import { cloneBlock, isBlockWithInlineContent } from './blocks'
-import type { Block, BlockWithInlineContent } from './blocks'
+import type { BlockWithInlineContent, UnpositionedBlock } from './blocks'
 import { DOCUMENT_SLICE_HTML_ATTRIBUTE } from './constants'
 import {
   getBlockSelectionCoverageTopology,
@@ -13,18 +13,17 @@ import {
   validateDocumentJsonInput,
 } from './document-json-input'
 import type { DocumentJsonInput } from './document-json-input'
-import {
-  createDocumentJsonExportCache,
-  serializeBlockToJson,
-} from './document-json-output'
+import { serializeBlockToJson } from './document-json-output'
 import {
   isDiscussableInlineNode,
   isInlineNodeWithEditableText,
 } from './inline-nodes'
-import type { InlineNode } from './inline-nodes'
+import type { InlineNode, MentionNode } from './inline-nodes'
 import type { MarkKey, Marks } from './marks'
 import type { OperationsBuilderInitialMetadata } from './operations-builder'
 import { makeInitialPosition } from './position'
+import { mentionsTextResolver } from './resolve-mentions-text'
+import type { ResolveMentionsTextCallback } from './resolve-mentions-text'
 import { sanitizeLinkHref } from './sanitize-link'
 import type { RangeSelection } from './selection'
 import { assertNever, isPlainObject } from './utils'
@@ -39,8 +38,11 @@ import { assertNever, isPlainObject } from './utils'
  * ```
  */
 export interface DocumentSlice {
-  /** Covered blocks in document order, inline content trimmed to the range bounds. */
-  readonly blocks: readonly Block[]
+  /**
+   * Covered blocks in document order, inline content trimmed to the range bounds.
+   * They are unpositioned: their `posKey` is assigned when they're pasted.
+   */
+  readonly blocks: readonly UnpositionedBlock[]
 
   /** Whether the first block was partially covered by the range. */
   readonly openStart: boolean
@@ -125,7 +127,7 @@ export function sliceDocumentRange(
     return null
   }
 
-  const blocks: Block[] = []
+  const blocks: UnpositionedBlock[] = []
   let openStart = false
   let openEnd = false
 
@@ -159,10 +161,8 @@ export function sliceDocumentRange(
 export function serializeDocumentSliceToJson(
   slice: DocumentSlice,
 ): DocumentSliceJson {
-  const cache = createDocumentJsonExportCache()
-
   return {
-    blocks: slice.blocks.map((block) => serializeBlockToJson(block, cache)),
+    blocks: slice.blocks.map((block) => serializeBlockToJson(block)),
     openEnd: slice.openEnd,
     openStart: slice.openStart,
   }
@@ -194,7 +194,7 @@ export function validateDocumentSliceJson(
  *
  * Blocks and inline nodes are minted with a fresh identity and fresh dates:
  * pasted content is new content, like a duplicated block.
- * `posKey`s are placeholders, assigned when the blocks are inserted.
+ * Blocks are created unpositioned, the block factories' `posKey` is dropped right away.
  */
 export function createDocumentSliceFromJson(
   json: DocumentSliceJson,
@@ -203,21 +203,45 @@ export function createDocumentSliceFromJson(
   const posKey = makeInitialPosition()
 
   return {
-    blocks: json.blocks.map((jsonBlock) =>
-      cloneBlock(
+    blocks: json.blocks.map((jsonBlock) => {
+      const { posKey: _posKey, ...block } = cloneBlock(
         createBlockFromJsonInput(jsonBlock, posKey, { initialMetadata }),
         posKey,
-      ),
-    ),
+      )
+      return block
+    }),
     openEnd: json.openEnd,
     openStart: json.openStart,
   }
 }
 
+/** Resolves the text of a copied {@link MentionNode} for `text/plain` and `text/html`. */
+export type DocumentSliceMentionText = (mention: MentionNode) => string
+
+/**
+ * Creates the {@link DocumentSliceMentionText} of a {@link DocumentSlice}.
+ * `resolveText` is called once with the distinct entity ids of the slice,
+ * unresolved mentions fall back to the mention character followed by the entity id.
+ */
+export function createDocumentSliceMentionText(
+  slice: DocumentSlice,
+  character: string,
+  resolveText?: ResolveMentionsTextCallback,
+): DocumentSliceMentionText {
+  const texts = mentionsTextResolver(
+    slice.blocks.flatMap((block) =>
+      isBlockWithInlineContent(block) ? block.content : [],
+    ),
+    resolveText,
+  )
+
+  return ({ entity }) => texts[entity.id] ?? `${character}${entity.id}`
+}
+
 /** Serializes inline content to plain text. */
 function serializeInlineContentToPlainText(
   content: readonly InlineNode[],
-  mentionCharacter: string,
+  mentionText: DocumentSliceMentionText,
 ): string {
   let text = ''
 
@@ -234,7 +258,7 @@ function serializeInlineContentToPlainText(
         break
       }
       case 'mention': {
-        text += `${mentionCharacter}${node.entity.id}`
+        text += mentionText(node)
         break
       }
       default: {
@@ -252,12 +276,12 @@ function serializeInlineContentToPlainText(
  */
 export function serializeDocumentSliceToPlainText(
   slice: DocumentSlice,
-  mentionCharacter: string,
+  mentionText: DocumentSliceMentionText,
 ): string {
   return slice.blocks
     .filter(isBlockWithInlineContent)
     .map((block) =>
-      serializeInlineContentToPlainText(block.content, mentionCharacter),
+      serializeInlineContentToPlainText(block.content, mentionText),
     )
     .join('\n')
 }
@@ -284,7 +308,7 @@ function wrapWithMarkTags(html: string, marks: Readonly<Marks>): string {
 /** Serializes inline content to semantic HTML. */
 function serializeInlineContentToHtml(
   content: readonly InlineNode[],
-  mentionCharacter: string,
+  mentionText: DocumentSliceMentionText,
 ): string {
   let html = ''
 
@@ -306,8 +330,7 @@ function serializeInlineContentToHtml(
         break
       }
       case 'mention': {
-        const { id } = node.entity
-        html += `<span data-mention="${escapeHtml(id)}">${escapeHtml(`${mentionCharacter}${id}`)}</span>`
+        html += `<span data-mention="${escapeHtml(node.entity.id)}">${escapeHtml(mentionText(node))}</span>`
         break
       }
       default: {
@@ -320,28 +343,31 @@ function serializeInlineContentToHtml(
 }
 
 /** Serializes a block to semantic HTML, without its list container. */
-function serializeBlockToHtml(block: Block, mentionCharacter: string): string {
+function serializeBlockToHtml(
+  block: UnpositionedBlock,
+  mentionText: DocumentSliceMentionText,
+): string {
   const type = block.__type
   switch (type) {
     case 'divider': {
       return '<hr>'
     }
     case 'paragraph': {
-      return `<p>${serializeInlineContentToHtml(block.content, mentionCharacter)}</p>`
+      return `<p>${serializeInlineContentToHtml(block.content, mentionText)}</p>`
     }
     case 'heading': {
-      return `<h${block.level}>${serializeInlineContentToHtml(block.content, mentionCharacter)}</h${block.level}>`
+      return `<h${block.level}>${serializeInlineContentToHtml(block.content, mentionText)}</h${block.level}>`
     }
     case 'quote': {
-      return `<blockquote>${serializeInlineContentToHtml(block.content, mentionCharacter)}</blockquote>`
+      return `<blockquote>${serializeInlineContentToHtml(block.content, mentionText)}</blockquote>`
     }
     case 'bullet_list_item':
     case 'numbered_list_item': {
-      return `<li>${serializeInlineContentToHtml(block.content, mentionCharacter)}</li>`
+      return `<li>${serializeInlineContentToHtml(block.content, mentionText)}</li>`
     }
     case 'checkbox_list_item': {
       const checked = block.checked ? ' checked' : ''
-      return `<li><input type="checkbox" disabled${checked}>${serializeInlineContentToHtml(block.content, mentionCharacter)}</li>`
+      return `<li><input type="checkbox" disabled${checked}>${serializeInlineContentToHtml(block.content, mentionText)}</li>`
     }
     default: {
       assertNever(type, { hint: 'DocumentSlice/serializeBlockToHtml' })
@@ -350,7 +376,7 @@ function serializeBlockToHtml(block: Block, mentionCharacter: string): string {
 }
 
 /** List container tag of a block, or `null` when it's not a list item. */
-function listTagOf(block: Block): 'ul' | 'ol' | null {
+function listTagOf(block: UnpositionedBlock): 'ul' | 'ol' | null {
   if (block.__type === 'numbered_list_item') {
     return 'ol'
   }
@@ -371,7 +397,7 @@ function listTagOf(block: Block): 'ul' | 'ol' | null {
 export function serializeDocumentSliceToHtml(
   slice: DocumentSlice,
   json: string,
-  mentionCharacter: string,
+  mentionText: DocumentSliceMentionText,
 ): string {
   let html = ''
   let openList: 'ul' | 'ol' | null = null
@@ -383,7 +409,7 @@ export function serializeDocumentSliceToHtml(
       openList = listTag
     }
 
-    html += serializeBlockToHtml(block, mentionCharacter)
+    html += serializeBlockToHtml(block, mentionText)
   }
 
   html += openList ? `</${openList}>` : ''

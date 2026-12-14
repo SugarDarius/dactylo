@@ -29,6 +29,7 @@ import {
   isTextNode,
 } from '../../src/internals/inline-nodes'
 import type { Marks } from '../../src/internals/marks'
+import type { ResolveMentionsTextCallback } from '../../src/internals/resolve-mentions-text'
 import {
   createCursor,
   createRange,
@@ -87,6 +88,7 @@ export function makePipeline(
     markdown?: boolean
     autolink?: boolean
     mentions?: boolean
+    resolveMentionsText?: ResolveMentionsTextCallback
     initialContent?: DocumentJsonInput | string
   } = {},
 ): TransactionPipeline {
@@ -110,6 +112,7 @@ export function makePipeline(
       character: '@',
       enabled: opts.mentions ?? false,
       abortOnConsecutiveSpaces: false,
+      resolveText: opts.resolveMentionsText,
     },
   })
 }

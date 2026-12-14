@@ -16,7 +16,7 @@ import type { InlineNode, NodeId } from './inline-nodes'
 import { after, comparePositions } from './position'
 import type { PosKey } from './position'
 import { generateRandomId } from './random-id'
-import type { Brand, Metadata } from './types'
+import type { Brand, DistributiveOmit, Metadata } from './types'
 import { assertNever } from './utils'
 
 /**
@@ -150,6 +150,9 @@ export type BlockWithInlineContent =
   | BulletListItemBlock
   | NumberedListItemBlock
   | CheckboxListItemBlock
+
+/** {@link Block} not placed in a document yet: its `posKey` is assigned when it's inserted. */
+export type UnpositionedBlock = DistributiveOmit<Block, 'posKey'>
 
 /** Emptiness of a block with inline content. */
 export type BlockWithInlineContentEmptiness =
@@ -389,16 +392,17 @@ export function isDividerBlock(block: Block): block is DividerBlock {
 }
 
 /** Whether the block is allowed to have inline content. */
-export function isBlockWithInlineContent(
-  block: Block,
-): block is BlockWithInlineContent {
+export function isBlockWithInlineContent<B extends UnpositionedBlock>(
+  block: B,
+): block is Extract<B, { readonly __type: BlockWithInlineContent['__type'] }> {
+  const type = block.__type
   return (
-    isHeadingBlock(block) ||
-    isParagraphBlock(block) ||
-    isQuoteBlock(block) ||
-    isBulletListItemBlock(block) ||
-    isNumberedListItemBlock(block) ||
-    isCheckboxListItemBlock(block)
+    type === 'heading' ||
+    type === 'paragraph' ||
+    type === 'quote' ||
+    type === 'bullet_list_item' ||
+    type === 'numbered_list_item' ||
+    type === 'checkbox_list_item'
   )
 }
 
@@ -519,7 +523,7 @@ export function findNodeInBlockWithInlineContent(
 
 /** Finds the first inline node in a block. */
 export function findFirstInlineNodeInBlock(
-  block: BlockWithInlineContent,
+  block: Pick<BlockWithInlineContent, 'content'>,
 ): InlineNode {
   const [first] = block.content
   if (!first) {
@@ -536,7 +540,7 @@ export function findFirstInlineNodeInBlock(
 
 /** Finds the last inline node in a block. */
 export function findLastInlineNodeInBlock(
-  block: BlockWithInlineContent,
+  block: Pick<BlockWithInlineContent, 'content'>,
 ): InlineNode {
   const last = block.content[block.content.length - 1]
   if (!last) {

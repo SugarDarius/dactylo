@@ -3,7 +3,11 @@ import {
   isBlockWithInlineContent,
   touchBlock,
 } from './blocks'
-import type { Block, BlockId, BlockWithInlineContent } from './blocks'
+import type {
+  BlockId,
+  BlockWithInlineContent,
+  UnpositionedBlock,
+} from './blocks'
 import {
   getBlock,
   getBlockNeighbors,
@@ -145,8 +149,8 @@ function joinAtSeam(
 
 /** Collects the mentions of `placed` blocks that come from the pasted blocks. */
 function collectPastedMentions(
-  pasted: readonly Block[],
-  placed: readonly Block[],
+  pasted: readonly UnpositionedBlock[],
+  placed: readonly UnpositionedBlock[],
 ): PastedMention[] {
   const pastedIds = new Set(
     pasted
@@ -177,7 +181,7 @@ function collectPastedMentions(
 function buildPlaceBlocksOps(
   state: DocumentState,
   source: BlockWithInlineContent,
-  placed: readonly Block[],
+  placed: readonly UnpositionedBlock[],
 ): Operation[] {
   const { prev, next } = getBlockNeighbors(state, source.id)
   const prevPosKey = prev ? getBlock(state, prev).posKey : undefined
@@ -192,7 +196,11 @@ function buildPlaceBlocksOps(
   const ops: Operation[] = []
   for (const [index, block] of placed.entries()) {
     if (block.id === source.id) {
-      ops.push({ __type: 'update_block', patch: block, snapshot: source })
+      ops.push({
+        __type: 'update_block',
+        patch: { ...block, posKey: source.posKey },
+        snapshot: source,
+      })
       lo = source.posKey
     } else {
       const posKey = makePosition(
@@ -263,8 +271,8 @@ export function buildPasteDocumentSliceOpsAtCaret(
     pasted.length > 1 && slice.openEnd && isBlockWithInlineContent(last)
 
   /** The caret block identity holds the first piece of its own content, others get a new block. */
-  const placed: Block[] = []
-  const holder = (content: InlineNode[]): Block =>
+  const placed: UnpositionedBlock[] = []
+  const holder = (content: InlineNode[]): UnpositionedBlock =>
     placed.some((placedBlock) => placedBlock.id === block.id)
       ? createBlockAfterHardBreak(block, content, block.posKey, initialMetadata)
       : touchBlock({ ...block, content })

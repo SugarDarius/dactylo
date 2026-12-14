@@ -53,6 +53,11 @@ export type Autocomplete<U extends T, T = string> =
   | U
   | (T & Record<never, never>)
 
+/** Omits the keys `K` from each member of the union `T`, keeping it discriminated. */
+export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never
+
 /** Returns a type with the keys of `K` and `ExtraKey` merged, unless `M` is empty. */
 export type WithUnless<K extends string, Inner, ExtraKey extends string, M> =
   Record<string, never> extends M
