@@ -454,6 +454,7 @@ export type DactyloCommand =
   | 'emojis-trigger/dismiss'
 
   /** Document commands. */
+  | 'document/replace'
   | 'document/clear'
 
 /** Event emitted when a command is executed. */
@@ -1882,6 +1883,39 @@ export interface DactyloDocumentCommands {
    * ```
    */
   readonly clear: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Replaces the document with {@link DocumentJsonInput} or a markdown string.
+   *
+   * Same inbound contract as `initialContent` option.
+   * A string is markdown. Use JSON to round-trip mentions, discussions,
+   * and metadata. Re-importing mints new ids and posKeys.
+   *
+   * Empty JSON (`{ blocks: [] }`) or empty markdown does not replace the current document.
+   *
+   * Returns a boolean indicating whether the document was replaced or not.
+   *
+   * @example
+   * ```ts
+   * // with structured JSON input
+   * editor.document.commands.replace({
+   *   blocks: [
+   *     {
+   *       type: 'paragraph',
+   *       content: [{ type: 'text', text: 'Hello' }],
+   *     },
+   *   ],
+   * })
+   *
+   * // with markdown string
+   * editor.document.commands.replace('# Hello')
+   * editor.document.commands.replace('# Hello', 'ai-agent')
+   * ```
+   */
+  readonly replace: (
+    content: DocumentJsonInput | string,
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
 }
@@ -3904,6 +3938,30 @@ export class Dactylo {
             () => this.#pipeline.clearDocument(source),
             negate,
             { payload: { source } },
+          ),
+
+        /**
+         * Replaces the document with {@link DocumentJsonInput} or a markdown string.
+         *
+         * Same inbound contract as `initialContent` option.
+         * A string is markdown. Use JSON to round-trip mentions, discussions,
+         * and metadata. Re-importing mints new ids and posKeys.
+         *
+         * Empty JSON (`{ blocks: [] }`) or empty markdown does not replace the current document.
+         *
+         * Returns a boolean indicating whether the document was replaced or not.
+         */
+        replace: (
+          content: DocumentJsonInput | string,
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'document/replace',
+            () => this.#pipeline.replaceDocument(content, source),
+            negate,
+            {
+              payload: { content, source },
+            },
           ),
       },
       tools: {

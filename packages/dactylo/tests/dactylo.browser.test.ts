@@ -571,6 +571,254 @@ describe('Dactylo document', () => {
     expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
     expect(applied.at(-1)?.policy?.label).toBe('document:clear-document')
   })
+
+  test('replace from JSON rebuilds the document and places the caret at the end', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Old', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+    const oldId = firstInlineBlock(editor.getContext()).id
+
+    expect(
+      editor.document.commands.replace({
+        blocks: [
+          {
+            content: [{ text: 'Hello', type: 'text' }],
+            level: 1,
+            type: 'heading',
+          },
+          {
+            content: [{ text: 'World', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      }),
+    ).toBe(true)
+
+    expect(blockTexts(editor.getContext())).toEqual(['Hello', 'World'])
+    expect(firstInlineBlock(editor.getContext()).id).not.toBe(oldId)
+    expect(isHeadingBlock(firstInlineBlock(editor.getContext()))).toBe(true)
+
+    const last = nthInlineBlock(editor.getContext(), 1)
+    const cursor = requireCursor(editor.getContext())
+    expect(cursor.blockId).toBe(last.id)
+    expect(cursor.offset).toBe(5)
+    expect(editor.getDocumentStatus()).toBe('ready')
+  })
+
+  test('replace from markdown rebuilds the document and places the caret at the end', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Old', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+
+    expect(editor.document.commands.replace('# Hello\n\nWorld')).toBe(true)
+    expect(blockTexts(editor.getContext())).toEqual(['Hello', 'World'])
+    expect(isHeadingBlock(firstInlineBlock(editor.getContext()))).toBe(true)
+
+    const last = nthInlineBlock(editor.getContext(), 1)
+    const cursor = requireCursor(editor.getContext())
+    expect(cursor.blockId).toBe(last.id)
+    expect(cursor.offset).toBe(5)
+  })
+
+  test('replace of an empty heading with content applies', () => {
+    const editor = makeTypingEditor()
+    const blockId = firstInlineBlock(editor.getContext()).id
+
+    expect(
+      editor.blocks.commands.mutate(blockId, { kind: 'to_heading', level: 1 }),
+    ).toBe(true)
+    expect(editor.document.tools.isEmpty()).toBe(true)
+    expect(editor.document.commands.clear()).toBe(false)
+
+    expect(editor.document.commands.replace('# Hello')).toBe(true)
+    expect(blockTexts(editor.getContext())).toEqual(['Hello'])
+    expect(firstInlineBlock(editor.getContext()).id).not.toBe(blockId)
+    expect(requireCursor(editor.getContext()).offset).toBe(5)
+  })
+
+  test('empty JSON or markdown does not replace the current document', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Keep me', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+    const before = snapshot(editor.getContext())
+
+    expect(editor.document.commands.replace({ blocks: [] })).toBe(false)
+    expect(editor.document.commands.replace('')).toBe(false)
+    expect(editor.document.commands.replace('\n\n')).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+    expect(editor.history.tools.canUndo()).toBe(false)
+  })
+
+  test('replace is one undo step and restores a multi-block document', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Hello', type: 'text' }],
+            type: 'paragraph',
+          },
+          {
+            content: [{ text: 'World', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+    const before = snapshot(editor.getContext())
+
+    expect(editor.document.commands.replace('# Title')).toBe(true)
+    expect(blockTexts(editor.getContext())).toEqual(['Title'])
+    expect(editor.getDocumentStatus()).toBe('ready')
+
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(blockTexts(editor.getContext())).toEqual(['Title'])
+    expect(requireCursor(editor.getContext()).offset).toBe(5)
+  })
+
+  test('replace is a no-op while read-only', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Hello', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+    editor.setEditable(false)
+    const before = snapshot(editor.getContext())
+
+    expect(editor.document.commands.replace('# New')).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('replace applies with an ai-agent source', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Hello', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(editor.document.commands.replace('# New', 'ai-agent')).toBe(true)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+    expect(applied.at(-1)?.policy?.label).toBe(
+      'document:replace-document-from-markdown',
+    )
+
+    expect(
+      editor.document.commands.replace(
+        {
+          blocks: [
+            {
+              content: [{ text: 'JSON', type: 'text' }],
+              type: 'paragraph',
+            },
+          ],
+        },
+        'ai-agent',
+      ),
+    ).toBe(true)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+    expect(applied.at(-1)?.policy?.label).toBe(
+      'document:replace-document-from-json',
+    )
+  })
+
+  test('replace from JSON with mentions emits mentionDidCreated', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'Old', type: 'text' }],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+    const events: MentionDidCreatedEvent[] = []
+    editor.events.mentionDidCreated.subscribe((event) => {
+      events.push(event)
+    })
+
+    const entity = { data: { name: 'John Doe' }, id: 'user-123' } as const
+    expect(
+      editor.document.commands.replace({
+        blocks: [
+          {
+            content: [
+              { entity, metadata: { bgColor: 'blue' }, type: 'mention' },
+              { text: 'hello', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        ],
+      }),
+    ).toBe(true)
+
+    const inserted = firstInlineBlock(editor.getContext())
+    const mention = inserted.content.find(isMentionNode)
+    if (!mention) {
+      throw new Error('Expected a mention node')
+    }
+
+    expect(events).toEqual([
+      {
+        blockId: inserted.id,
+        createdAt: mention.createdAt,
+        entity,
+        from: 'replace-document',
+        metadata: { bgColor: 'blue' },
+        nodeId: mention.id,
+        source: 'user',
+      },
+    ])
+  })
+
+  test('replace throws on invalid JSON', () => {
+    const editor = makeEditor()
+    const restoreErrorLog = silenceDactyloErrorLog()
+
+    try {
+      expect(() =>
+        editor.document.commands.replace(INVALID_DOCUMENT_JSON),
+      ).toThrow(DactyloError)
+    } finally {
+      restoreErrorLog()
+    }
+  })
 })
 
 describe('Dactylo selection', () => {
