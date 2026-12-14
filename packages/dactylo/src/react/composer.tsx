@@ -314,6 +314,54 @@ export function useEditableListener(
 }
 
 /**
+ * Returns whether the document is empty.
+ *
+ * @example
+ * ```tsx
+ * const isEmpty = useIsDocumentEmpty()
+ * console.log(isEmpty)
+ * ```
+ */
+export function useIsDocumentEmpty(): boolean {
+  const { editor } = useComposer()
+
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() => editor.document.tools.isEmpty())
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+/**
+ * Returns document commands and tools.
+ *
+ * @example
+ * ```tsx
+ * const { isEmpty, clear } = useDocument()
+ *
+ * // tools
+ * const empty = isEmpty()
+ * console.log(empty)
+ *
+ * // commands
+ * clear()
+ * clear('ai-agent')
+ * console.log(isEmpty())
+ * ```
+ */
+export function useDocument() {
+  const { editor } = useComposer()
+
+  const isEmpty = useStableCallback(() => editor.document.tools.isEmpty())
+
+  const clear = useStableCallback(
+    (source?: Extract<TransactionSource, 'user' | 'ai-agent'>) =>
+      editor.document.commands.clear(source),
+  )
+
+  return { isEmpty, clear } as const
+}
+
+/**
  * Returns the current document status from the {@link EditorContext}.
  *
  * @example
