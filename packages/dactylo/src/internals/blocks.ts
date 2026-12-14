@@ -169,6 +169,37 @@ export type BlockWithInlineContentEmptiness =
 /** Discriminated union of block types.. */
 export type BlockType = Block['__type']
 
+/** Returns the label as string of a block type. */
+export function getBlockTypeLabel(block: Block): string {
+  const type = block.__type
+  switch (type) {
+    case 'heading': {
+      return `Heading ${block.level}`
+    }
+    case 'paragraph': {
+      return 'Paragraph'
+    }
+    case 'quote': {
+      return 'Quote'
+    }
+    case 'bullet_list_item': {
+      return 'Bullet List Item'
+    }
+    case 'numbered_list_item': {
+      return 'Numbered List Item'
+    }
+    case 'checkbox_list_item': {
+      return 'Checkbox List Item'
+    }
+    case 'divider': {
+      return 'Divider'
+    }
+    default: {
+      assertNever(type, { hint: 'Blocks/getBlockTypeLabel' })
+    }
+  }
+}
+
 /** Generates a 24 characters long unique block ID. */
 export function generateBlockId(): BlockId {
   return `bl_${generateRandomId(21)}` as BlockId

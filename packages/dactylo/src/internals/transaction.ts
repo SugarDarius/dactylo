@@ -630,6 +630,7 @@ export interface MentionDidCreatedEvent {
     | 'insert-block'
     | 'patch-block'
     | 'duplicate-block'
+    | 'replace-document'
     | 'paste'
 
   /** Who/what created the mention. */
@@ -1603,6 +1604,84 @@ export class TransactionPipeline {
   clearHistory(): void {
     this.#history.clear()
     this.#notifyHistory()
+  }
+
+  // ─── Document operations ──────────────────────────────────────────
+
+  /**
+   * Replace the document either with JSON or markdown.
+   * Empty content does not replace the current document..
+   *
+   * Returns a boolean indicating whether the document was replaced or not.
+   */
+  replaceDocument(
+    input: DocumentJsonInput | string,
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    let tuple:
+      | [BuilderOpsIntent, { blockId: BlockId; mentions: MentionNode[] }[]]
+      | null = null
+
+    if (isJsonObject(input)) {
+      validateDocumentJsonInput(input)
+      tuple = this.#operationsEngine.buildReplaceDocumentOpsFromJsonInput(
+        this.#context,
+        input,
+      )
+    } else if (typeof input === 'string') {
+      tuple = this.#operationsEngine.buildReplaceDocumentOpsFromMarkdownString(
+        this.#context,
+        input,
+      )
+    }
+
+    if (tuple === null) {
+      return false
+    }
+
+    const [intent, mentionGroups] = tuple
+
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('document', label),
+      pushToHistory: true,
+      source,
+    })
+
+    for (const group of mentionGroups) {
+      this.#notifyMentions(
+        group.blockId,
+        group.mentions,
+        'replace-document',
+        source,
+      )
+    }
+
+    return true
+  }
+
+  /**
+   * Clears the document by resetting the {@link DocumentState}
+   * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the document was cleared or not.
+   */
+  clearDocument(
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    const intent = this.#operationsEngine.buildClearDocumentOps(this.#context)
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('document', label),
+      pushToHistory: true,
+      source,
+    })
+
+    return true
   }
 
   // --- Marks operations ─────────────────────────────────────────----

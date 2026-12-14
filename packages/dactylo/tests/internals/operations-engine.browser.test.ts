@@ -4,18 +4,29 @@ import {
   isNumberedListItemBlock,
   isParagraphBlock,
 } from '../../src/internals/blocks'
+import type { ParagraphBlock } from '../../src/internals/blocks'
+import { getBlock } from '../../src/internals/document'
 import type { DocumentJsonInput } from '../../src/internals/document-json-input'
 import {
   createTextNode,
   isMentionNode,
   isTextNode,
 } from '../../src/internals/inline-nodes'
-import type { InsertBlockOp } from '../../src/internals/operations'
+import type {
+  DeleteBlockOp,
+  InsertBlockOp,
+  SetSelectionOp,
+} from '../../src/internals/operations'
 import type { OperationsBuilderInitialMetadata } from '../../src/internals/operations-builder'
 import { resolvePatchContent } from '../../src/internals/operations-builder'
 import { OperationsEngine } from '../../src/internals/operations-engine'
-import { makeInitialPosition, makePosition } from '../../src/internals/position'
+import {
+  after,
+  makeInitialPosition,
+  makePosition,
+} from '../../src/internals/position'
 import { TransactionPipeline } from '../../src/internals/transaction'
+import { makePipeline } from '../utils/pipeline'
 
 const CREATED_AT = '2026-11-23T00:00:00.000Z'
 
@@ -201,6 +212,97 @@ describe('OperationsEngine.buildInitialEmptyDocumentOps', () => {
   })
 })
 
+describe('OperationsEngine.buildClearDocumentOps', () => {
+  test('returns null when the document is already empty', () => {
+    const pipeline = makePipeline({ markdown: false })
+
+    expect(makeEngine().buildClearDocumentOps(pipeline.context)).toBeNull()
+  })
+
+  test('inserts an empty paragraph after the last block, then deletes the originals', () => {
+    const pipeline = makePipeline({
+      initialContent: {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [textNode('Hello')],
+            type: 'paragraph',
+          },
+          {
+            ...blockBase(),
+            content: [textNode('World')],
+            type: 'paragraph',
+          },
+        ],
+      },
+      markdown: false,
+    })
+    const { state, selection } = pipeline.context
+    const originalOrder = [...state.blockOrderById]
+    const lastBlockId = originalOrder.at(-1)
+    if (!lastBlockId) {
+      throw new Error('Expected a last block')
+    }
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const intent = makeEngine().buildClearDocumentOps(pipeline.context)
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { label, ops } = intent
+    expect(label).toBe('clear-document')
+    expect(ops).toHaveLength(originalOrder.length + 2)
+
+    const [insertOp, ...rest] = ops
+    if (insertOp === undefined || insertOp.__type !== 'insert_block') {
+      throw new Error('Expected insert_block first')
+    }
+    const insert: InsertBlockOp = insertOp
+
+    expect(insert.afterBlockId).toBe(lastBlockId)
+    expect(isParagraphBlock(insert.block)).toBe(true)
+    expect(insert.block.posKey).toBe(after(lastBlock.posKey))
+    expect(insert.block.metadata).toEqual({ source: 'init-paragraph' })
+    const [text] = (insert.block as ParagraphBlock).content
+    if (text === undefined || !isTextNode(text)) {
+      throw new Error('Expected an empty text node')
+    }
+    expect(text.text).toBe('')
+    expect(text.metadata).toEqual({ source: 'init-text' })
+
+    const deleteOps = rest.slice(0, -1)
+    const selectionOp = rest.at(-1)
+    expect(deleteOps).toHaveLength(originalOrder.length)
+    for (const [index, op] of deleteOps.entries()) {
+      if (op === undefined || op.__type !== 'delete_block') {
+        throw new Error('Expected delete_block')
+      }
+      const deleteOp: DeleteBlockOp = op
+      expect(deleteOp.blockId).toBe(originalOrder[index])
+      expect(deleteOp.afterBlockId).toBe(
+        index > 0 ? (originalOrder[index - 1] ?? null) : null,
+      )
+      expect(deleteOp.snapshot.id).toBe(originalOrder[index])
+    }
+
+    if (selectionOp === undefined || selectionOp.__type !== 'set_selection') {
+      throw new Error('Expected trailing set_selection')
+    }
+    const setSelection: SetSelectionOp = selectionOp
+    expect(setSelection.prev).toBe(selection)
+    expect(setSelection.next).toEqual({
+      __type: 'cursor',
+      anchor: {
+        blockId: insert.block.id,
+        nodeId: text.id,
+        offset: 0,
+      },
+    })
+  })
+})
+
 describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
   test('returns null when JSON has no blocks', () => {
     const engine = makeEngine()
@@ -357,6 +459,315 @@ describe('OperationsEngine.buildInitialDocumentOpsFromMarkdownString', () => {
       expect(numbered.markerNumbering).toBe('1.')
       expect(numbered.variant).toBe('default')
     }
+  })
+})
+
+describe('OperationsEngine.buildReplaceDocumentOpsFromJsonInput', () => {
+  test('returns null when JSON has no blocks', () => {
+    const pipeline = makePipeline({ markdown: false })
+
+    expect(
+      makeEngine().buildReplaceDocumentOpsFromJsonInput(pipeline.context, {
+        blocks: [],
+      }),
+    ).toBeNull()
+  })
+
+  test('inserts JSON blocks after the last block, then deletes the originals', () => {
+    const pipeline = makePipeline({
+      initialContent: {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [textNode('Old')],
+            type: 'paragraph',
+          },
+        ],
+      },
+      markdown: false,
+    })
+    const { state, selection } = pipeline.context
+    const originalOrder = [...state.blockOrderById]
+    const lastBlockId = originalOrder.at(-1)
+    if (!lastBlockId) {
+      throw new Error('Expected a last block')
+    }
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const result = makeEngine().buildReplaceDocumentOpsFromJsonInput(
+      pipeline.context,
+      {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [textNode('Hello')],
+            level: 1,
+            type: 'heading',
+          },
+          {
+            ...blockBase(),
+            content: [textNode('World')],
+            type: 'paragraph',
+          },
+        ],
+      },
+    )
+    expect(result).not.toBeNull()
+    if (result === null) {
+      throw new Error('result is null')
+    }
+
+    const [intent, mentionGroups] = result
+    expect(intent.label).toBe('replace-document-from-json')
+    expect(mentionGroups).toEqual([])
+    expect(intent.ops).toHaveLength(originalOrder.length + 3)
+
+    const [firstInsert, secondInsert, ...rest] = intent.ops
+    if (
+      firstInsert === undefined ||
+      firstInsert.__type !== 'insert_block' ||
+      secondInsert === undefined ||
+      secondInsert.__type !== 'insert_block'
+    ) {
+      throw new Error('Expected two insert_block ops')
+    }
+
+    expect(firstInsert.afterBlockId).toBe(lastBlockId)
+    expect(firstInsert.block.posKey).toBe(after(lastBlock.posKey))
+    expect(firstInsert.block.__type).toBe('heading')
+    expect(secondInsert.afterBlockId).toBe(firstInsert.block.id)
+    expect(secondInsert.block.posKey).toBe(
+      makePosition(firstInsert.block.posKey),
+    )
+    expect(secondInsert.block.__type).toBe('paragraph')
+    expect(isParagraphBlock(secondInsert.block)).toBe(true)
+    if (!isParagraphBlock(secondInsert.block)) {
+      return
+    }
+    const [text] = secondInsert.block.content
+    if (text === undefined || !isTextNode(text)) {
+      throw new Error('Expected a text node')
+    }
+
+    const deleteOps = rest.slice(0, -1)
+    const selectionOp = rest.at(-1)
+    expect(deleteOps).toHaveLength(originalOrder.length)
+    for (const [index, op] of deleteOps.entries()) {
+      if (op === undefined || op.__type !== 'delete_block') {
+        throw new Error('Expected delete_block')
+      }
+      const deleteOp: DeleteBlockOp = op
+      expect(deleteOp.blockId).toBe(originalOrder[index])
+      expect(deleteOp.afterBlockId).toBe(
+        index > 0 ? (originalOrder[index - 1] ?? null) : null,
+      )
+      expect(deleteOp.snapshot.id).toBe(originalOrder[index])
+    }
+
+    if (selectionOp === undefined || selectionOp.__type !== 'set_selection') {
+      throw new Error('Expected trailing set_selection')
+    }
+    const setSelection: SetSelectionOp = selectionOp
+    expect(setSelection.prev).toBe(selection)
+    expect(setSelection.next).toEqual({
+      __type: 'cursor',
+      anchor: {
+        blockId: secondInsert.block.id,
+        nodeId: text.id,
+        offset: text.text.length,
+      },
+    })
+  })
+
+  test('places the caret on the last inline block when the document ends with a divider', () => {
+    const pipeline = makePipeline({ markdown: false })
+    const result = makeEngine().buildReplaceDocumentOpsFromJsonInput(
+      pipeline.context,
+      {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [textNode('Title')],
+            level: 1,
+            type: 'heading',
+          },
+          {
+            ...blockBase(),
+            type: 'divider',
+          },
+        ],
+      },
+    )
+    expect(result).not.toBeNull()
+    if (result === null) {
+      throw new Error('result is null')
+    }
+
+    const [intent] = result
+    const headingInsert = intent.ops.find(
+      (op): op is InsertBlockOp => op.__type === 'insert_block',
+    )
+    const heading = headingInsert?.block
+    const selectionOp = intent.ops.at(-1)
+    if (
+      heading === undefined ||
+      heading.__type !== 'heading' ||
+      selectionOp === undefined ||
+      selectionOp.__type !== 'set_selection'
+    ) {
+      throw new Error('Expected heading insert and trailing set_selection')
+    }
+    const [text] = heading.content
+    if (text === undefined || !isTextNode(text)) {
+      throw new Error('Expected a heading text node')
+    }
+    expect(selectionOp.next).toEqual({
+      __type: 'cursor',
+      anchor: {
+        blockId: heading.id,
+        nodeId: text.id,
+        offset: text.text.length,
+      },
+    })
+  })
+
+  test('reindexes numbered list markers on the new blocks before insert', () => {
+    const pipeline = makePipeline({ markdown: false })
+    const result = makeEngine().buildReplaceDocumentOpsFromJsonInput(
+      pipeline.context,
+      {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [textNode('A')],
+            markerNumbering: '1.',
+            type: 'numbered_list_item',
+            variant: 'default',
+          },
+          {
+            ...blockBase(),
+            content: [textNode('B')],
+            markerNumbering: '1.',
+            type: 'numbered_list_item',
+            variant: 'default',
+          },
+        ],
+      },
+    )
+    expect(result).not.toBeNull()
+    if (result === null) {
+      throw new Error('result is null')
+    }
+
+    const [intent] = result
+    const inserts = intent.ops.filter(
+      (op): op is InsertBlockOp => op.__type === 'insert_block',
+    )
+    const [first, second] = inserts
+    if (
+      first === undefined ||
+      second === undefined ||
+      !isNumberedListItemBlock(first.block) ||
+      !isNumberedListItemBlock(second.block)
+    ) {
+      throw new Error('Expected numbered list items')
+    }
+    expect(first.block.markerNumbering).toBe('1.')
+    expect(second.block.markerNumbering).toBe('2.')
+  })
+
+  test('collects mentions grouped by the new block id', () => {
+    const pipeline = makePipeline({ markdown: false })
+    const result = makeEngine().buildReplaceDocumentOpsFromJsonInput(
+      pipeline.context,
+      {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [
+              {
+                ...nodeBase(),
+                entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+                type: 'mention',
+              },
+              textNode('hello'),
+            ],
+            type: 'paragraph',
+          },
+        ],
+      },
+    )
+    expect(result).not.toBeNull()
+    if (result === null) {
+      throw new Error('result is null')
+    }
+
+    const [intent, mentionGroups] = result
+    const [insertOp] = intent.ops
+    if (insertOp === undefined || insertOp.__type !== 'insert_block') {
+      throw new Error('Expected insert_block')
+    }
+    expect(mentionGroups).toHaveLength(1)
+    expect(mentionGroups[0]?.blockId).toBe(insertOp.block.id)
+    expect(mentionGroups[0]?.mentions).toHaveLength(1)
+    if (mentionGroups[0]?.mentions[0] === undefined) {
+      throw new Error('Expected a mention')
+    }
+    expect(isMentionNode(mentionGroups[0]?.mentions[0])).toBe(true)
+  })
+})
+
+describe('OperationsEngine.buildReplaceDocumentOpsFromMarkdownString', () => {
+  test('returns null when markdown is empty', () => {
+    const pipeline = makePipeline({ markdown: false })
+
+    expect(
+      makeEngine().buildReplaceDocumentOpsFromMarkdownString(
+        pipeline.context,
+        '',
+      ),
+    ).toBeNull()
+    expect(
+      makeEngine().buildReplaceDocumentOpsFromMarkdownString(
+        pipeline.context,
+        '\n\n',
+      ),
+    ).toBeNull()
+  })
+
+  test('emits chained insert_block ops then deletes the originals', () => {
+    const pipeline = makePipeline({ markdown: false })
+    const lastBlockId = pipeline.context.state.blockOrderById.at(-1)
+    if (!lastBlockId) {
+      throw new Error('Expected a last block')
+    }
+    const originalOrder = [...pipeline.context.state.blockOrderById]
+
+    const result = makeEngine().buildReplaceDocumentOpsFromMarkdownString(
+      pipeline.context,
+      '# Title\n\nHello',
+    )
+    expect(result).not.toBeNull()
+    if (result === null) {
+      throw new Error('result is null')
+    }
+
+    const [intent, mentionGroups] = result
+    expect(intent.label).toBe('replace-document-from-markdown')
+    expect(mentionGroups).toEqual([])
+
+    const inserts = intent.ops.filter(
+      (op): op is InsertBlockOp => op.__type === 'insert_block',
+    )
+    expect(inserts.map((op) => op.block.__type)).toEqual([
+      'heading',
+      'paragraph',
+    ])
+    expect(inserts[0]?.afterBlockId).toBe(lastBlockId)
+    expect(inserts[1]?.afterBlockId).toBe(inserts[0]?.block.id)
+
+    const deleteOps = intent.ops.filter((op) => op.__type === 'delete_block')
+    expect(deleteOps).toHaveLength(originalOrder.length)
   })
 })
 

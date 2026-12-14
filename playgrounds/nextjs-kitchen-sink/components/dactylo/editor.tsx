@@ -1,7 +1,6 @@
 'use client'
 
 import type {
-  Block,
   BlockId,
   DocumentJsonInput,
   MarkKey,
@@ -28,12 +27,14 @@ import type {
 import {
   Composer,
   useBlocks,
+  useBlockTypeLabelFromSelection,
   useBulletLists,
   useCanEdit,
   useCheckboxLists,
   useCommandTrigger,
   useCursorSelection,
   useDividers,
+  useDocument,
   useDomActiveRange,
   useEditableListener,
   useEditorConfig,
@@ -42,6 +43,7 @@ import {
   useHistory,
   useInlineDiscussions,
   useInlineNodes,
+  useIsDocumentEmpty,
   useMark,
   useMarks,
   useMention,
@@ -70,6 +72,7 @@ import {
   ChevronDown,
   Code,
   CodeXml,
+  Eraser,
   Heading1,
   Heading2,
   Heading3,
@@ -88,6 +91,7 @@ import {
   Plus,
   Quote,
   Redo2,
+  Replace,
   Smile,
   SquareCheck,
   Strikethrough,
@@ -998,23 +1002,6 @@ export function CommandMenuItems({
   })
 }
 
-function blockTypeLabel(block: Block): string {
-  if (block.__type === 'heading') {
-    return `Heading ${block.level}`
-  }
-
-  const labels: Record<Exclude<Block['__type'], 'heading'>, string> = {
-    bullet_list_item: 'Bulleted List',
-    checkbox_list_item: 'Checkbox List',
-    divider: 'Divider',
-    numbered_list_item: 'Numbered List',
-    paragraph: 'Paragraph',
-    quote: 'Quote',
-  }
-
-  return labels[block.__type]
-}
-
 // @todo: to be tested
 function FloatingToolbar() {
   const activeRange = useDomActiveRange()
@@ -1027,19 +1014,14 @@ export function Toolbar() {
   const canEdit = useCanEdit()
   const setEditable = useSetEditable()
 
+  const { clear, replace } = useDocument()
+  const isDocumentEmpty = useIsDocumentEmpty()
   const { canUndo, canRedo, undo, redo } = useHistory()
   const commands = useInsertCommands()
-  const cursor = useCursorSelection()
   const range = useRangeSelection()
   const addThread = useAddThread()
-  const { read } = useBlocks()
 
-  const blockId =
-    cursor?.anchor.blockId ??
-    (range && range.anchor.blockId === range.focus.blockId
-      ? range.anchor.blockId
-      : null)
-  const block = blockId ? read(blockId) : null
+  const blockTypeLabel = useBlockTypeLabelFromSelection()
 
   const { toggle } = useMarks()
 
@@ -1321,11 +1303,55 @@ export function Toolbar() {
               )
             }}
           />
+          <ActionButton
+            disabled={!canEdit}
+            onClick={() =>
+              replace({
+                blocks: [
+                  {
+                    type: 'heading',
+                    level: 1,
+                    content: [
+                      {
+                        type: 'text',
+                        text: 'Congrats 🎉 Document replaced!',
+                      },
+                    ],
+                  },
+                  {
+                    type: 'divider',
+                  },
+                  {
+                    content: [
+                      {
+                        text: '',
+                        type: 'text',
+                      },
+                    ],
+                    type: 'paragraph',
+                  },
+                ],
+              })
+            }
+            tooltipContent='Replace document'
+          >
+            <Replace className='size-3.5' />
+          </ActionButton>
+          <ActionButton
+            disabled={!canEdit || isDocumentEmpty}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+            onClick={() => clear()}
+            tooltipContent='Clear document'
+          >
+            <Eraser className='size-3.5' />
+          </ActionButton>
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
-          {block ? (
-            <Badge variant='secondary'>{blockTypeLabel(block)}</Badge>
+          {blockTypeLabel ? (
+            <Badge variant='secondary'>{blockTypeLabel}</Badge>
           ) : null}
         </div>
       </div>
@@ -2177,7 +2203,6 @@ export function Editor({
                 level: 1,
                 type: 'heading',
               },
-
               {
                 type: 'quote',
                 content: [

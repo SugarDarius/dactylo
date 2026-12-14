@@ -11,6 +11,9 @@ export type {
   DactyloComposerApi,
   DactyloComposerCommands,
   DactyloComposerTools,
+  DactyloDocumentApi,
+  DactyloDocumentCommands,
+  DactyloDocumentTools,
   DactyloDiscussionsApi,
   DactyloDiscussionsCommands,
   DactyloDiscussionsTools,
@@ -75,6 +78,7 @@ export type {
   QuoteBlock,
 } from './internals/blocks'
 export {
+  getBlockTypeLabel,
   isBlockWithInlineContent,
   isBulletListItemBlock,
   isCheckboxListItemBlock,

@@ -23,7 +23,7 @@ import {
   isQuoteBlock,
   touchBlock,
 } from './blocks'
-import type { BlockId, BlockType } from './blocks'
+import type { Block, BlockId, BlockType } from './blocks'
 import { logOnceIf, warn, warnIf } from './console'
 import { DeleteContentForwardOpsBuilder } from './delete-content-forward-ops-builder'
 import { DeleteContentOpsBuilder } from './delete-content-ops-builder'
@@ -36,6 +36,7 @@ import {
   getBlockNeighbors,
   getBlockWithInlineContent,
   isBlockWithInlineContentEmpty,
+  isDocumentEmpty,
   isMoveBlockNoOp,
   resolveInsertAfterBlockId,
   resolveMarkerNumberingForInsert,
@@ -52,6 +53,7 @@ import {
 } from './document-markdown-input'
 import { createDocumentSliceFromJson } from './document-slice'
 import type { EditorContext } from './editor-context'
+import { DactyloError } from './errors'
 import { ExitCodeMarkOpsBuilder } from './exit-code-mark-ops-builder'
 import { GraphemeOffsetCaret } from './grapheme'
 import { HardBreakOpsBuilder } from './hard-break-ops-builder'
@@ -76,6 +78,7 @@ import type { MarkKey } from './marks'
 import { MarksOpsBuilder } from './marks-ops-builder'
 import {
   formatMarkerNumbering,
+  getMarkerNumbering,
   markerNumberingAfterNeighbor,
   parseMarkerNumbering,
 } from './numbered-list-marker'
@@ -287,7 +290,7 @@ export class OperationsEngine {
     return this.#opsRuntime
   }
 
-  // ---Initialize content operations ─────────────────────────────----
+  // --- Document operations ──────────────────────────────────────────
 
   /**
    * Builds operations to initialize an empty document.
@@ -397,6 +400,329 @@ export class OperationsEngine {
     }
 
     return { label: 'initialize-document-from-markdown', ops }
+  }
+
+  /**
+   * Builds operations to replace the document from a new list of {@link Block}s.
+   *
+   * Inserts the new blocks after the last existing block, then deletes
+   * the originals. Trailing selection is the end of the last new inline
+   * block ({@link DividerBlock} are skipped).
+   *
+   * Returns a tuple containing the operations and the created {@link MentionNode}s
+   * grouped by block id.
+   */
+  #buildReplaceDocumentOpsFromJsonInput(
+    context: EditorContext,
+    blocks: Block[],
+    lastBlockId: BlockId,
+    from: 'from-json' | 'from-markdown',
+  ): [BuilderOpsIntent, { blockId: BlockId; mentions: MentionNode[] }[]] {
+    const { state } = context
+    const nextBlocks = [...blocks]
+
+    let previous: {
+      markerNumbering: string
+      variant: 'default' | 'alpha' | 'roman'
+    } | null = null
+
+    for (let index = 0; index < nextBlocks.length; index += 1) {
+      const block = nextBlocks[index]
+      if (block === undefined || !isNumberedListItemBlock(block)) {
+        previous = null
+        continue
+      }
+
+      if (previous === null || previous.variant !== block.variant) {
+        previous = {
+          markerNumbering: block.markerNumbering,
+          variant: block.variant,
+        }
+        continue
+      }
+
+      const desired = getMarkerNumbering(
+        previous.markerNumbering,
+        block.variant,
+      )
+      if (desired !== block.markerNumbering) {
+        nextBlocks[index] = { ...block, markerNumbering: desired }
+      }
+      previous = { markerNumbering: desired, variant: block.variant }
+    }
+
+    const ops: Operation[] = []
+    let afterBlockId: BlockId = lastBlockId
+    const mentionGroups: { blockId: BlockId; mentions: MentionNode[] }[] = []
+
+    for (const nextBlock of nextBlocks) {
+      ops.push({
+        __type: 'insert_block',
+        afterBlockId,
+        block: nextBlock,
+      })
+      afterBlockId = nextBlock.id
+
+      if (!isBlockWithInlineContent(nextBlock)) {
+        continue
+      }
+
+      const mentions: MentionNode[] = []
+      for (const node of nextBlock.content) {
+        if (isMentionNode(node)) {
+          mentions.push(node)
+        }
+      }
+      if (mentions.length > 0) {
+        mentionGroups.push({ blockId: nextBlock.id, mentions })
+      }
+    }
+
+    for (let index = 0; index < state.blockOrderById.length; index += 1) {
+      const blockId = state.blockOrderById[index]
+      if (!blockId) {
+        throw DactyloError.from({
+          code: 'DOCUMENT_INVARIANT_VIOLATION',
+          hint: 'DocumentState/buildReplaceDocumentOps',
+          message: `Block id ${blockId} is missing in the document.`,
+        })
+      }
+
+      const block = getBlock(state, blockId)
+      ops.push({
+        __type: 'delete_block',
+        afterBlockId:
+          index > 0 ? (state.blockOrderById[index - 1] ?? null) : null,
+        blockId,
+        snapshot: block,
+      })
+    }
+
+    let nextSelection = null
+    for (let index = nextBlocks.length - 1; index >= 0; index -= 1) {
+      const block = nextBlocks[index]
+      if (block !== undefined && isBlockWithInlineContent(block)) {
+        nextSelection = cursorAtBlockEnd(block.id, block)
+        break
+      }
+    }
+
+    return [
+      {
+        label: `replace-document-${from}`,
+        ops: withTrailingSelectionOp(ops, nextSelection, context.selection),
+      },
+      mentionGroups,
+    ]
+  }
+
+  /**
+   * Builds operations to replace the document from a {@link DocumentJsonInput}.
+   * Empty content does not replace the current document.
+   *
+   * Returns `null` when the input is empty.
+   */
+  buildReplaceDocumentOpsFromJsonInput(
+    context: EditorContext,
+    input: DocumentJsonInput,
+  ):
+    | [BuilderOpsIntent, { blockId: BlockId; mentions: MentionNode[] }[]]
+    | null {
+    const { state } = context
+    const { blocks } = input
+
+    if (blocks.length <= 0) {
+      warnIf(
+        this.#debug,
+        'Trying to replace document with an empty JSON input. Nothing to apply.',
+        'OperationsEngine/buildReplaceDocumentOpsFromJsonInput',
+      )
+
+      return null
+    }
+
+    const lastBlockId = state.blockOrderById[state.blockOrderById.length - 1]
+    if (!lastBlockId) {
+      throw DactyloError.from({
+        code: 'DOCUMENT_INVARIANT_VIOLATION',
+        hint: 'DocumentState/buildReplaceDocumentOpsFromJsonInput',
+        message: 'Document owns no blocks.',
+      })
+    }
+
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const nextBlocks: Block[] = []
+    let posKey = makePosition(lastBlock.posKey)
+
+    for (const jsonBlock of blocks) {
+      nextBlocks.push(
+        createBlockFromJsonInput(jsonBlock, posKey, {
+          initialMetadata: this.#initialMetadata,
+        }),
+      )
+
+      posKey = makePosition(posKey)
+    }
+
+    return this.#buildReplaceDocumentOpsFromJsonInput(
+      context,
+      nextBlocks,
+      lastBlockId,
+      'from-json',
+    )
+  }
+
+  /**
+   * Builds operations to replace the document from a markdown string.
+   * Empty content does not replace the current document.
+   *
+   * Returns `null` when the input is empty.
+   */
+  buildReplaceDocumentOpsFromMarkdownString(
+    context: EditorContext,
+    markdown: string,
+  ):
+    | [BuilderOpsIntent, { blockId: BlockId; mentions: MentionNode[] }[]]
+    | null {
+    const { state } = context
+
+    if (markdown.length <= 0) {
+      warnIf(
+        this.#debug,
+        'Trying to replace document with an empty Markdown string. Nothing to apply.',
+        'OperationsEngine/buildReplaceDocumentOpsFromMarkdownString',
+      )
+      return null
+    }
+
+    const mdBlocks = parseMarkdownStringToBlocksInput(markdown)
+    if (mdBlocks.length <= 0) {
+      warnIf(
+        this.#debug,
+        'Trying to replace document with an empty Markdown string. Nothing to apply.',
+        'OperationsEngine/buildReplaceDocumentOpsFromMarkdownString',
+      )
+      return null
+    }
+
+    const lastBlockId = state.blockOrderById[state.blockOrderById.length - 1]
+    if (!lastBlockId) {
+      throw DactyloError.from({
+        code: 'DOCUMENT_INVARIANT_VIOLATION',
+        hint: 'DocumentState/buildReplaceDocumentOpsFromMarkdownString',
+        message: 'Document owns no blocks.',
+      })
+    }
+
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const nextBlocks: Block[] = []
+    let posKey = makePosition(lastBlock.posKey)
+
+    for (const mdBlock of mdBlocks) {
+      nextBlocks.push(
+        createBlockFromMarkdownInput(mdBlock, posKey, {
+          initialMetadata: this.#initialMetadata,
+        }),
+      )
+
+      posKey = makePosition(posKey)
+    }
+
+    return this.#buildReplaceDocumentOpsFromJsonInput(
+      context,
+      nextBlocks,
+      lastBlockId,
+      'from-markdown',
+    )
+  }
+
+  /**
+   * Builds operations to clear the document by resetting the {@link DocumentState}
+   * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+   *
+   * Set the trailing selection to the new empty paragraph block.
+   *
+   * Returns `null` when the document is already empty.
+   */
+  buildClearDocumentOps(context: EditorContext): BuilderOpsIntent | null {
+    const { state } = context
+
+    if (isDocumentEmpty(state)) {
+      warnIf(
+        this.#debug,
+        'Document is already empty.',
+        'OperationsEngine/buildClearDocumentOps',
+      )
+      return null
+    }
+
+    const lastBlockId = state.blockOrderById[state.blockOrderById.length - 1]
+    if (!lastBlockId) {
+      throw DactyloError.from({
+        code: 'DOCUMENT_INVARIANT_VIOLATION',
+        hint: 'DocumentState/buildClearDocumentOps',
+        message: 'Document owns no blocks.',
+      })
+    }
+
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const text = createTextNode({
+      metadata: this.#initialMetadata.text,
+      text: '',
+    })
+
+    const paragraph = createParagraphBlockAfter(
+      lastBlock,
+      [text],
+      this.#initialMetadata.paragraph,
+    )
+
+    const ops: Operation[] = [
+      {
+        __type: 'insert_block',
+        afterBlockId: lastBlockId,
+        block: paragraph,
+      },
+    ]
+
+    for (let index = 0; index < state.blockOrderById.length; index += 1) {
+      const blockId = state.blockOrderById[index]
+      /** Should never happen */
+      if (!blockId) {
+        throw DactyloError.from({
+          code: 'DOCUMENT_INVARIANT_VIOLATION',
+          hint: 'DocumentState/buildClearDocumentOps',
+          message: `Block id ${blockId} is missing in the document.`,
+        })
+      }
+
+      const block = getBlock(state, blockId)
+      ops.push({
+        __type: 'delete_block',
+        afterBlockId:
+          index > 0 ? (state.blockOrderById[index - 1] ?? null) : null,
+        blockId,
+        snapshot: block,
+      })
+    }
+
+    ops.push()
+
+    return {
+      label: 'clear-document',
+      ops: withTrailingSelectionOp(
+        ops,
+        createCursor({
+          blockId: paragraph.id,
+          nodeId: text.id,
+          offset: text.text.length,
+        }),
+        context.selection,
+      ),
+    }
   }
 
   // --- Marks operations ─────────────────────────────────────────----

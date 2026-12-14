@@ -20,6 +20,7 @@ import type {
   QBM,
   TNM,
 } from '../internals/augmentation'
+import { getBlockTypeLabel } from '../internals/blocks'
 import type {
   Block,
   BlockId,
@@ -44,7 +45,10 @@ import {
   ROOT_ATTR_NAME,
 } from '../internals/constants'
 import type { DocumentState, DocumentStatus } from '../internals/document'
-import type { InlineNodeJsonInput } from '../internals/document-json-input'
+import type {
+  DocumentJsonInput,
+  InlineNodeJsonInput,
+} from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
 import { isTypingTarget } from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
@@ -311,6 +315,71 @@ export function useEditableListener(
     () => editor.events.editable.subscribe(stableListener),
     [editor, stableListener],
   )
+}
+
+/**
+ * Returns whether the document is empty.
+ *
+ * @example
+ * ```tsx
+ * const isEmpty = useIsDocumentEmpty()
+ * console.log(isEmpty)
+ * ```
+ */
+export function useIsDocumentEmpty(): boolean {
+  const { editor } = useComposer()
+
+  const subscribe = useStableCallback(editor.subscribe.bind(editor))
+  const getSnapshot = useStableCallback(() => editor.document.tools.isEmpty())
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+/**
+ * Returns document commands and tools.
+ *
+ * @example
+ * ```tsx
+ * const { isEmpty, clear, replace } = useDocument()
+ *
+ * // tools
+ * const empty = isEmpty()
+ * console.log(empty)
+ *
+ * // commands
+ * clear()
+ * clear('ai-agent')
+ *
+ * // with markdown string
+ * replace('# Hello')
+ * replace('# Hello', 'ai-agent')
+ *
+ * // with structured JSON input
+ * replace({
+ *   blocks: [
+ *     { type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] },
+ *   ],
+ * })
+ * ```
+ */
+export function useDocument() {
+  const { editor } = useComposer()
+
+  const isEmpty = useStableCallback(() => editor.document.tools.isEmpty())
+
+  const clear = useStableCallback(
+    (source?: Extract<TransactionSource, 'user' | 'ai-agent'>) =>
+      editor.document.commands.clear(source),
+  )
+
+  const replace = useStableCallback(
+    (
+      content: DocumentJsonInput | string,
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.document.commands.replace(content, source),
+  )
+
+  return { isEmpty, clear, replace } as const
 }
 
 /**
@@ -2820,4 +2889,45 @@ export function useIMECompositionListener(
     () => editor.events.imeComposition.subscribe(stableListener),
     [editor, stableListener],
   )
+}
+
+// --- Convenience DX helpers ------─────────────────────────────────
+
+/**
+ * Returns the label as string of the block type based on the current selection.
+ *
+ * For a {@link RangeSelection}, the label is set only if the anchor and focus block IDs are the same.
+ *
+ * @example
+ * ```tsx
+ * const label = useBlockTypeLabelFromSelection()
+ * console.log(label)
+ * ```
+ */
+export function useBlockTypeLabelFromSelection(): string | null {
+  const { read } = useBlocks()
+
+  return useEditorContextStore(({ selection }) => {
+    let blockId: BlockId | null = null
+    if (selection?.__type === 'cursor') {
+      // oxlint-disable-next-line prefer-destructuring
+      blockId = selection.anchor.blockId
+    } else if (selection?.__type === 'range') {
+      blockId =
+        selection.anchor.blockId === selection.focus.blockId
+          ? selection.anchor.blockId
+          : null
+    }
+
+    if (blockId === null) {
+      return null
+    }
+
+    const block = read(blockId)
+    if (block === null) {
+      return null
+    }
+
+    return getBlockTypeLabel(block)
+  })
 }
