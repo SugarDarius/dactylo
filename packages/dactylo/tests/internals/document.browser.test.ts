@@ -18,11 +18,13 @@ import {
 import type { DocumentState } from '../../src/internals/document'
 import {
   createLineBreakNode,
+  createLinkNode,
   createMentionNode,
   createTextNode,
   generateNodeId,
   isTextNode,
 } from '../../src/internals/inline-nodes'
+import { createBaseMarks } from '../../src/internals/marks'
 import { after, makeInitialPosition } from '../../src/internals/position'
 
 function firstParagraph(state: DocumentState): ParagraphBlock {
@@ -209,6 +211,40 @@ describe('isDocumentEmpty', () => {
         content: [
           createMentionNode({
             entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+          }),
+        ],
+        posKey: makeInitialPosition(),
+      }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when the only paragraph is an empty link', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createParagraphBlock({
+        content: [
+          createLinkNode({
+            text: '',
+            url: { href: 'https://example.com', title: '' },
+          }),
+        ],
+        posKey: makeInitialPosition(),
+      }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when the only empty text node is marked', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createParagraphBlock({
+        content: [
+          createTextNode({
+            marks: { ...createBaseMarks(), bold: true },
+            text: '',
           }),
         ],
         posKey: makeInitialPosition(),

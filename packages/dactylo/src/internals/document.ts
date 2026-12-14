@@ -12,7 +12,11 @@ import type {
   NumberedListItemBlock,
 } from './blocks'
 import { DactyloError } from './errors'
-import { getInlineNodeTextLength, isInlineContentEmpty } from './inline-nodes'
+import {
+  getInlineNodeTextLength,
+  isCanonicalEmptyInlineContent,
+  isInlineContentEmpty,
+} from './inline-nodes'
 import type { InlineNode, NodeId } from './inline-nodes'
 import {
   getDefaultMarkerNumbering,
@@ -267,7 +271,11 @@ export function isBlockWithInlineContentEmpty(
  * Checks whether the document is empty.
  * A document is considered as empty when:
  *  - There is only one block
- *  - This block is a {@link BlockWithInlineContent} with an empty-text string.
+ *  - This block is a {@link BlockWithInlineContent} whose content is
+ *    {@link isCanonicalEmptyInlineContent} (one unmarked empty {@link TextNode}).
+ *
+ * A lone empty heading, quote, or list item counts as empty.
+ * A divider does not.
  */
 export function isDocumentEmpty(state: DocumentState): boolean {
   if (state.blockOrderById.length !== 1) {
@@ -277,7 +285,8 @@ export function isDocumentEmpty(state: DocumentState): boolean {
   const [first] = state.blockOrderById
   /**
    * Should never happen as it's an invariant UX:
-   * An empty document owns at least one {@link ParagraphBlock} with an empty-text string.
+   * An empty document owns at least one {@link BlockWithInlineContent}
+   * with canonical empty inline content.
    */
   if (!first) {
     throw DactyloError.from({
@@ -288,11 +297,10 @@ export function isDocumentEmpty(state: DocumentState): boolean {
   }
 
   const block = getBlock(state, first)
-  if (isBlockWithInlineContent(block) && isInlineContentEmpty(block.content)) {
-    return true
-  }
-
-  return false
+  return (
+    isBlockWithInlineContent(block) &&
+    isCanonicalEmptyInlineContent(block.content)
+  )
 }
 
 /**

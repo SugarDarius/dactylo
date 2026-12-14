@@ -1852,7 +1852,10 @@ export interface DactyloDocumentTools {
    *
    * A document is considered as empty when:
    *  - There is only one block
-   *  - This block is a {@link BlockWithInlineContent} with an empty-text string.
+   *  - This block is a {@link BlockWithInlineContent} whose content is
+   *    one unmarked empty {@link TextNode} (canonical empty inline content).
+   *
+   * A lone empty heading, quote, or list item counts as empty.
    *
    * Always executable: you can check if the document is empty no matter if the editor is editable or not.
    *
@@ -3909,7 +3912,10 @@ export class Dactylo {
          *
          * A document is considered as empty when:
          *  - There is only one block
-         *  - This block is a {@link BlockWithInlineContent} with an empty-text string.
+         *  - This block is a {@link BlockWithInlineContent} whose content is
+         *    one unmarked empty {@link TextNode} (canonical empty inline content).
+         *
+         * A lone empty heading, quote, or list item counts as empty.
          *
          * Always executable: you can check if the document is empty no matter if the editor is editable or not.
          */
