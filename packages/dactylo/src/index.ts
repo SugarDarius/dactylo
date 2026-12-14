@@ -78,6 +78,7 @@ export type {
   QuoteBlock,
 } from './internals/blocks'
 export {
+  getBlockTypeLabel,
   isBlockWithInlineContent,
   isBulletListItemBlock,
   isCheckboxListItemBlock,

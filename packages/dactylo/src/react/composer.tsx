@@ -20,6 +20,7 @@ import type {
   QBM,
   TNM,
 } from '../internals/augmentation'
+import { getBlockTypeLabel } from '../internals/blocks'
 import type {
   Block,
   BlockId,
@@ -2848,4 +2849,45 @@ export function useIMECompositionListener(
     () => editor.events.imeComposition.subscribe(stableListener),
     [editor, stableListener],
   )
+}
+
+// --- Convenience DX helpers ------─────────────────────────────────
+
+/**
+ * Returns the label as string of the block type based on the current selection.
+ *
+ * For a {@link RangeSelection}, the label is set only if the anchor and focus block IDs are the same.
+ *
+ * @example
+ * ```tsx
+ * const label = useBlockTypeLabelFromSelection()
+ * console.log(label)
+ * ```
+ */
+export function useBlockTypeLabelFromSelection(): string | null {
+  const { read } = useBlocks()
+
+  return useEditorContextStore(({ selection }) => {
+    let blockId: BlockId | null = null
+    if (selection?.__type === 'cursor') {
+      // oxlint-disable-next-line prefer-destructuring
+      blockId = selection.anchor.blockId
+    } else if (selection?.__type === 'range') {
+      blockId =
+        selection.anchor.blockId === selection.focus.blockId
+          ? selection.anchor.blockId
+          : null
+    }
+
+    if (blockId === null) {
+      return null
+    }
+
+    const block = read(blockId)
+    if (block === null) {
+      return null
+    }
+
+    return getBlockTypeLabel(block)
+  })
 }

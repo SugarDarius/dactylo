@@ -1,7 +1,6 @@
 'use client'
 
 import type {
-  Block,
   BlockId,
   DocumentJsonInput,
   MarkKey,
@@ -28,6 +27,7 @@ import type {
 import {
   Composer,
   useBlocks,
+  useBlockTypeLabelFromSelection,
   useBulletLists,
   useCanEdit,
   useCheckboxLists,
@@ -998,23 +998,6 @@ export function CommandMenuItems({
   })
 }
 
-function blockTypeLabel(block: Block): string {
-  if (block.__type === 'heading') {
-    return `Heading ${block.level}`
-  }
-
-  const labels: Record<Exclude<Block['__type'], 'heading'>, string> = {
-    bullet_list_item: 'Bulleted List',
-    checkbox_list_item: 'Checkbox List',
-    divider: 'Divider',
-    numbered_list_item: 'Numbered List',
-    paragraph: 'Paragraph',
-    quote: 'Quote',
-  }
-
-  return labels[block.__type]
-}
-
 // @todo: to be tested
 function FloatingToolbar() {
   const activeRange = useDomActiveRange()
@@ -1029,17 +1012,10 @@ export function Toolbar() {
 
   const { canUndo, canRedo, undo, redo } = useHistory()
   const commands = useInsertCommands()
-  const cursor = useCursorSelection()
   const range = useRangeSelection()
   const addThread = useAddThread()
-  const { read } = useBlocks()
 
-  const blockId =
-    cursor?.anchor.blockId ??
-    (range && range.anchor.blockId === range.focus.blockId
-      ? range.anchor.blockId
-      : null)
-  const block = blockId ? read(blockId) : null
+  const blockTypeLabel = useBlockTypeLabelFromSelection()
 
   const { toggle } = useMarks()
 
@@ -1324,8 +1300,8 @@ export function Toolbar() {
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
-          {block ? (
-            <Badge variant='secondary'>{blockTypeLabel(block)}</Badge>
+          {blockTypeLabel ? (
+            <Badge variant='secondary'>{blockTypeLabel}</Badge>
           ) : null}
         </div>
       </div>

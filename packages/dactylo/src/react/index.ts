@@ -1,6 +1,7 @@
 export {
   useBlock,
   useBlockOrderById,
+  useBlockTypeLabelFromSelection,
   useBlocks,
   useBulletLists,
   useCanEdit,
