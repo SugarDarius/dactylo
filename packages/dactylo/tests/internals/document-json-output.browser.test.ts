@@ -70,7 +70,7 @@ function expectNoOwnedNodeFields(json: object) {
 describe('serializeInlineNodeToJson', () => {
   test('maps a text node, drops id, and copies marks', () => {
     const node = textNode('Hello')
-    const json = serializeInlineNodeToJson(node, cache())
+    const json = serializeInlineNodeToJson(node)
 
     expectNoOwnedNodeFields(json)
     expect(json).toEqual({
@@ -96,7 +96,7 @@ describe('serializeInlineNodeToJson', () => {
       text: '2',
       updatedAt: null,
     })
-    const subJson = serializeInlineNodeToJson(subNode, cache())
+    const subJson = serializeInlineNodeToJson(subNode)
     expect(subJson).toEqual({
       createdAt: CREATED_AT,
       marks: marks({ subscript: true }),
@@ -114,7 +114,7 @@ describe('serializeInlineNodeToJson', () => {
       text: 'n',
       updatedAt: null,
     })
-    const supJson = serializeInlineNodeToJson(supNode, cache())
+    const supJson = serializeInlineNodeToJson(supNode)
     expect(supJson).toEqual({
       createdAt: CREATED_AT,
       marks: marks({ superscript: true }),
@@ -135,7 +135,7 @@ describe('serializeInlineNodeToJson', () => {
       updatedAt,
       url: { href: 'https://example.com', title: 'Example' },
     })
-    const json = serializeInlineNodeToJson(node, cache())
+    const json = serializeInlineNodeToJson(node)
 
     expectNoOwnedNodeFields(json)
     expect(json).toEqual({
@@ -168,7 +168,7 @@ describe('serializeInlineNodeToJson', () => {
       metadata: { bag: 'mention' },
       updatedAt: null,
     })
-    const json = serializeInlineNodeToJson(node, cache())
+    const json = serializeInlineNodeToJson(node)
 
     expectNoOwnedNodeFields(json)
     expect(json).toEqual({
@@ -196,7 +196,6 @@ describe('serializeInlineNodeToJson', () => {
         text: 'Hello',
         updatedAt: null,
       }),
-      cache(),
     )
     const mentionJson = serializeInlineNodeToJson(
       createMentionNode({
@@ -206,7 +205,6 @@ describe('serializeInlineNodeToJson', () => {
         metadata: { bag: 'mention' },
         updatedAt: null,
       }),
-      cache(),
     )
 
     if (textJson.type !== 'text' || mentionJson.type !== 'mention') {
@@ -249,7 +247,7 @@ describe('serializeInlineNodeToJson', () => {
       metadata: { bag: 'br' },
       updatedAt: null,
     })
-    const json = serializeInlineNodeToJson(node, cache())
+    const json = serializeInlineNodeToJson(node)
 
     expectNoOwnedNodeFields(json)
     expect(json).toEqual({
@@ -268,6 +266,15 @@ describe('serializeInlineNodeToJson', () => {
 
     expect(second).toBe(first)
   })
+
+  test('does not reuse JSON identity when cache is omitted', () => {
+    const node = textNode()
+    const first = serializeInlineNodeToJson(node)
+    const second = serializeInlineNodeToJson(node)
+
+    expect(second).toEqual(first)
+    expect(second).not.toBe(first)
+  })
 })
 
 describe('serializeBlockToJson', () => {
@@ -283,7 +290,7 @@ describe('serializeBlockToJson', () => {
       posKey,
       updatedAt: null,
     })
-    const json = serializeBlockToJson(block, cache())
+    const json = serializeBlockToJson(block)
 
     expect(block.parentId).toBe(parentId)
     expectNoOwnedBlockFields(json)
@@ -307,7 +314,6 @@ describe('serializeBlockToJson', () => {
   })
 
   test('maps heading, quote, and list item blocks', () => {
-    const exportCache = cache()
     const heading = serializeBlockToJson(
       createHeadingBlock({
         content: [textNode('Title')],
@@ -317,7 +323,6 @@ describe('serializeBlockToJson', () => {
         posKey,
         updatedAt: null,
       }),
-      exportCache,
     )
     const quote = serializeBlockToJson(
       createQuoteBlock({
@@ -327,7 +332,6 @@ describe('serializeBlockToJson', () => {
         posKey,
         updatedAt: null,
       }),
-      exportCache,
     )
     const bullet = serializeBlockToJson(
       createBulletListItemBlock({
@@ -337,7 +341,6 @@ describe('serializeBlockToJson', () => {
         posKey,
         updatedAt: null,
       }),
-      exportCache,
     )
     const numbered = serializeBlockToJson(
       createNumberedListItemBlock({
@@ -349,7 +352,6 @@ describe('serializeBlockToJson', () => {
         updatedAt: null,
         variant: 'roman',
       }),
-      exportCache,
     )
     const checkbox = serializeBlockToJson(
       createCheckboxListItemBlock({
@@ -360,7 +362,6 @@ describe('serializeBlockToJson', () => {
         posKey,
         updatedAt: null,
       }),
-      exportCache,
     )
 
     expectNoOwnedBlockFields(heading)
@@ -396,7 +397,6 @@ describe('serializeBlockToJson', () => {
         posKey,
         updatedAt: null,
       }),
-      cache(),
     )
 
     expectNoOwnedBlockFields(json)
@@ -420,6 +420,18 @@ describe('serializeBlockToJson', () => {
 
     expect(second).toBe(first)
   })
+
+  test('does not reuse JSON identity when cache is omitted', () => {
+    const block = createParagraphBlock({
+      content: [textNode()],
+      posKey,
+    })
+    const first = serializeBlockToJson(block)
+    const second = serializeBlockToJson(block)
+
+    expect(second).toEqual(first)
+    expect(second).not.toBe(first)
+  })
 })
 
 describe('serializeDocumentToJson', () => {
@@ -439,13 +451,10 @@ describe('serializeDocumentToJson', () => {
       updatedAt: null,
     })
     const state = putBlocks(createDocumentState(), [first, second])
-    const json = serializeDocumentToJson(
-      {
-        ...state,
-        blockOrderById: [...state.blockOrderById, 'bl_missing' as BlockId],
-      },
-      cache(),
-    )
+    const json = serializeDocumentToJson({
+      ...state,
+      blockOrderById: [...state.blockOrderById, 'bl_missing' as BlockId],
+    })
 
     expect(json.blocks.map((block) => block.type)).toEqual([
       'paragraph',
@@ -473,6 +482,19 @@ describe('serializeDocumentToJson', () => {
     const second = serializeDocumentToJson(state, exportCache)
 
     expect(second).toBe(first)
+  })
+
+  test('does not reuse JSON identity when cache is omitted', () => {
+    const block = createParagraphBlock({
+      content: [textNode()],
+      posKey: makeInitialPosition(),
+    })
+    const state = putBlocks(createDocumentState(), [block])
+    const first = serializeDocumentToJson(state)
+    const second = serializeDocumentToJson(state)
+
+    expect(second).toEqual(first)
+    expect(second).not.toBe(first)
   })
 
   test('reuses unchanged block JSON after a sibling mutation', () => {
@@ -560,7 +582,7 @@ describe('serializeDocumentToJson', () => {
         updatedAt: null,
       }),
     ])
-    const json = serializeDocumentToJson(state, cache())
+    const json = serializeDocumentToJson(state)
 
     expect(() => {
       validateDocumentJsonInput(json)
