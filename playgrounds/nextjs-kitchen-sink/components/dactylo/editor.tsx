@@ -34,6 +34,7 @@ import {
   useCommandTrigger,
   useCursorSelection,
   useDividers,
+  useDocument,
   useDomActiveRange,
   useEditableListener,
   useEditorConfig,
@@ -42,6 +43,7 @@ import {
   useHistory,
   useInlineDiscussions,
   useInlineNodes,
+  useIsDocumentEmpty,
   useMark,
   useMarks,
   useMention,
@@ -70,6 +72,7 @@ import {
   ChevronDown,
   Code,
   CodeXml,
+  Eraser,
   Heading1,
   Heading2,
   Heading3,
@@ -1010,6 +1013,8 @@ export function Toolbar() {
   const canEdit = useCanEdit()
   const setEditable = useSetEditable()
 
+  const { clear } = useDocument()
+  const isDocumentEmpty = useIsDocumentEmpty()
   const { canUndo, canRedo, undo, redo } = useHistory()
   const commands = useInsertCommands()
   const range = useRangeSelection()
@@ -1297,6 +1302,16 @@ export function Toolbar() {
               )
             }}
           />
+          <ActionButton
+            disabled={!canEdit || isDocumentEmpty}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+            onClick={() => clear()}
+            tooltipContent='Clear document'
+          >
+            <Eraser className='size-3.5' />
+          </ActionButton>
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
