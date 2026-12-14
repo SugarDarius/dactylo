@@ -232,9 +232,9 @@ export function serializeInlineDiscussionToJson(
  */
 export function serializeInlineNodeToJson(
   node: InlineNode,
-  cache: DocumentJsonExportCache,
+  cache?: DocumentJsonExportCache,
 ): InlineNodeJsonOutput {
-  const cached = cache.nodes.get(node)
+  const cached = cache?.nodes.get(node)
   if (cached !== undefined) {
     return cached
   }
@@ -252,7 +252,7 @@ export function serializeInlineNodeToJson(
         discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 
-      cache.nodes.set(node, json)
+      cache?.nodes.set(node, json)
       return json
     }
     case 'link': {
@@ -270,7 +270,7 @@ export function serializeInlineNodeToJson(
         discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 
-      cache.nodes.set(node, json)
+      cache?.nodes.set(node, json)
       return json
     }
     case 'line_break': {
@@ -281,7 +281,7 @@ export function serializeInlineNodeToJson(
         metadata: { ...node.metadata },
       }
 
-      cache.nodes.set(node, json)
+      cache?.nodes.set(node, json)
       return json
     }
     case 'mention': {
@@ -297,7 +297,7 @@ export function serializeInlineNodeToJson(
         discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 
-      cache.nodes.set(node, json)
+      cache?.nodes.set(node, json)
       return json
     }
     default: {
@@ -314,7 +314,7 @@ export function serializeInlineNodeToJson(
  */
 export function serializeInlineContentToJson(
   content: readonly InlineNode[],
-  cache: DocumentJsonExportCache,
+  cache?: DocumentJsonExportCache,
 ): InlineNodeJsonOutput[] {
   const nodes: InlineNodeJsonOutput[] = []
   for (const node of content) {
@@ -330,9 +330,9 @@ export function serializeInlineContentToJson(
  */
 export function serializeBlockToJson(
   block: Block,
-  cache: DocumentJsonExportCache,
+  cache?: DocumentJsonExportCache,
 ): BlockJsonOutput {
-  const cached = cache.blocks.get(block)
+  const cached = cache?.blocks.get(block)
   if (cached !== undefined) {
     return cached
   }
@@ -348,7 +348,7 @@ export function serializeBlockToJson(
         content: serializeInlineContentToJson(block.content, cache),
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     case 'quote': {
@@ -360,7 +360,7 @@ export function serializeBlockToJson(
         content: serializeInlineContentToJson(block.content, cache),
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     case 'heading': {
@@ -373,7 +373,7 @@ export function serializeBlockToJson(
         level: block.level,
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     case 'bullet_list_item': {
@@ -385,7 +385,7 @@ export function serializeBlockToJson(
         content: serializeInlineContentToJson(block.content, cache),
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     case 'numbered_list_item': {
@@ -399,7 +399,7 @@ export function serializeBlockToJson(
         markerNumbering: block.markerNumbering,
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     case 'checkbox_list_item': {
@@ -412,7 +412,7 @@ export function serializeBlockToJson(
         content: serializeInlineContentToJson(block.content, cache),
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     case 'divider': {
@@ -423,7 +423,7 @@ export function serializeBlockToJson(
         metadata: { ...block.metadata },
       }
 
-      cache.blocks.set(block, json)
+      cache?.blocks.set(block, json)
       return json
     }
     default: {
@@ -443,9 +443,9 @@ export function serializeBlockToJson(
  */
 export function serializeDocumentToJson(
   state: DocumentState,
-  cache: DocumentJsonExportCache,
+  cache?: DocumentJsonExportCache,
 ): DocumentJsonOutput {
-  if (cache.state === state && cache.json !== null) {
+  if (cache && cache.state === state && cache.json !== null) {
     return cache.json
   }
 
@@ -463,8 +463,10 @@ export function serializeDocumentToJson(
     blocks,
   }
 
-  cache.state = state
-  cache.json = output
+  if (cache) {
+    cache.state = state
+    cache.json = output
+  }
 
   return output
 }

@@ -189,6 +189,19 @@ describe('buildReindexNumberedListItemsOps', () => {
     expect(markerFromPatch(ops[1]?.patch)).toBe('3.')
   })
 
+  test('compacts a gapped roman run and keeps the first marker', () => {
+    const a = numbered('roman', 'i.')
+    const b = numbered('roman', 'v.')
+    const c = numbered('roman', 'ix.')
+    const ops = buildReindexNumberedListItemsOps(stateOf([a, b, c]))
+
+    expect(ops).toHaveLength(2)
+    expect(ops[0]?.snapshot.id).toBe(b.id)
+    expect(markerFromPatch(ops[0]?.patch)).toBe('ii.')
+    expect(ops[1]?.snapshot.id).toBe(c.id)
+    expect(markerFromPatch(ops[1]?.patch)).toBe('iii.')
+  })
+
   test('returns no ops when a run is already consecutive', () => {
     const a = numbered('default', '2.')
     const b = numbered('default', '3.')

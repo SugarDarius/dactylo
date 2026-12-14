@@ -61,6 +61,59 @@ describe('TransactionPipeline initialization', () => {
     }
   })
 
+  test('applies markdown initialContent onto document state', () => {
+    const pipeline = makePipeline({
+      initialContent: '# Title\n\nHello **world**\n\n- a\n- b\n\n---',
+    })
+
+    expect(pipeline.documentStatus).toBe('ready')
+    expect(
+      pipeline.context.state.blockOrderById.map(
+        (id) => pipeline.context.state.blocks.get(id)?.__type,
+      ),
+    ).toEqual([
+      'heading',
+      'paragraph',
+      'bullet_list_item',
+      'bullet_list_item',
+      'divider',
+    ])
+    expect(blockTexts(pipeline.context)).toEqual([
+      'Title',
+      'Hello world',
+      'a',
+      'b',
+      '',
+    ])
+  })
+
+  test('falls back to an empty document when markdown init is empty', () => {
+    const pipeline = makePipeline({ initialContent: '' })
+
+    expect(pipeline.documentStatus).toBe('ready')
+    expect(pipeline.context.state.blockOrderById).toHaveLength(1)
+    expect(blockTexts(pipeline.context)).toEqual([''])
+  })
+
+  test('falls back to an empty document when markdown init yields no blocks', () => {
+    const pipeline = makePipeline({ initialContent: '\n\n' })
+
+    expect(pipeline.documentStatus).toBe('ready')
+    expect(pipeline.context.state.blockOrderById).toHaveLength(1)
+    expect(blockTexts(pipeline.context)).toEqual([''])
+  })
+
+  test('does not reindex numbered-list markers when markdown init falls back to empty', () => {
+    const spy = vi.spyOn(operationsBuilder, 'buildReindexNumberedListItemsOps')
+
+    try {
+      makePipeline({ initialContent: '' })
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   test('reindexes gapped numbered-list markers when init source is import', () => {
     const pipeline = makePipeline({
       initialContent: {
@@ -89,6 +142,72 @@ describe('TransactionPipeline initialization', () => {
           : ''
       }),
     ).toEqual(['1.', '2.'])
+  })
+
+  test('reindexes gapped numbered-list markers when markdown init source is import', () => {
+    const pipeline = makePipeline({
+      initialContent: '1. one\n9. two',
+    })
+
+    expect(
+      pipeline.context.state.blockOrderById.map((id) => {
+        const block = pipeline.context.state.blocks.get(id)
+        return block && isNumberedListItemBlock(block)
+          ? block.markerNumbering
+          : ''
+      }),
+    ).toEqual(['1.', '2.'])
+  })
+
+  test('reindexes gapped roman numbered-list markers when init source is import', () => {
+    const pipeline = makePipeline({
+      initialContent: {
+        blocks: [
+          {
+            content: [{ text: 'one', type: 'text' }],
+            markerNumbering: 'i.',
+            type: 'numbered_list_item',
+            variant: 'roman',
+          },
+          {
+            content: [{ text: 'two', type: 'text' }],
+            markerNumbering: 'ix.',
+            type: 'numbered_list_item',
+            variant: 'roman',
+          },
+        ],
+      },
+    })
+
+    expect(
+      pipeline.context.state.blockOrderById.map((id) => {
+        const block = pipeline.context.state.blocks.get(id)
+        return block && isNumberedListItemBlock(block)
+          ? [block.variant, block.markerNumbering]
+          : null
+      }),
+    ).toEqual([
+      ['roman', 'i.'],
+      ['roman', 'ii.'],
+    ])
+  })
+
+  test('reindexes gapped roman numbered-list markers when markdown init source is import', () => {
+    const pipeline = makePipeline({
+      initialContent: 'i. one\nix. two',
+    })
+
+    expect(
+      pipeline.context.state.blockOrderById.map((id) => {
+        const block = pipeline.context.state.blocks.get(id)
+        return block && isNumberedListItemBlock(block)
+          ? [block.variant, block.markerNumbering]
+          : null
+      }),
+    ).toEqual([
+      ['roman', 'i.'],
+      ['roman', 'ii.'],
+    ])
   })
 
   test('does not reindex numbered-list markers when init source is editor', () => {

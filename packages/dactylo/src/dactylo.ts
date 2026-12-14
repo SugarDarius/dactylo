@@ -1976,6 +1976,10 @@ export interface DactyloBaseOptions {
    *
    * It can be a {@link DocumentJsonInput} or a markdown string.
    *
+   * Markdown is a convenience seed: mentions, discussions, ids, and metadata
+   * are not preserved. `_italic_` and `__bold__` are accepted; export writes
+   * `*` / `**`. Use JSON to round-trip structured documents.
+   *
    * @example
    * ```ts
    * // with structured JSON input

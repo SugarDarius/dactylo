@@ -46,6 +46,10 @@ import {
   createInlineContentFromJsonInput,
   validateInlineContent,
 } from './document-json-input'
+import {
+  createBlockFromMarkdownInput,
+  parseMarkdownStringToBlocksInput,
+} from './document-markdown-input'
 import { createDocumentSliceFromJson } from './document-slice'
 import type { EditorContext } from './editor-context'
 import { ExitCodeMarkOpsBuilder } from './exit-code-mark-ops-builder'
@@ -351,6 +355,48 @@ export class OperationsEngine {
     }
 
     return { label: 'initialize-document-from-json', ops }
+  }
+
+  /**
+   * Builds operations to initialize a document from a Markdown string.
+   * When the Markdown string is empty, we return a `null` intent.
+   *
+   * Nested blocks are not supported yet.
+   */
+  buildInitialDocumentOpsFromMarkdownString(
+    markdown: string,
+  ): BuilderOpsIntent | null {
+    if (markdown.length <= 0) {
+      warnIf(
+        this.#debug,
+        'Initial document from Markdown string is empty.',
+        'OperationsEngine/buildInitialDocumentOpsFromMarkdownString',
+      )
+      return null
+    }
+
+    let afterBlockId: BlockId | null = null
+    let posKey = makeInitialPosition()
+
+    const ops: Operation[] = []
+    const mdBlocks = parseMarkdownStringToBlocksInput(markdown)
+
+    for (const mdBlock of mdBlocks) {
+      const block = createBlockFromMarkdownInput(mdBlock, posKey, {
+        initialMetadata: this.#initialMetadata,
+      })
+
+      ops.push({
+        __type: 'insert_block',
+        afterBlockId,
+        block,
+      })
+
+      afterBlockId = block.id
+      posKey = makePosition(posKey)
+    }
+
+    return { label: 'initialize-document-from-markdown', ops }
   }
 
   // --- Marks operations ─────────────────────────────────────────----

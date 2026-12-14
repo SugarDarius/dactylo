@@ -1,3 +1,5 @@
+import type { Marks } from './marks'
+
 /** Default placeholder text for empty {@link ParagraphBlock}. */
 export const DEFAULT_PARAGRAPH_PLACEHOLDER = 'Write something…' as const
 
@@ -302,6 +304,115 @@ export const URL_SCHEME_PREFIX_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/u
 export const MARKDOWN_LINK_PATTERN =
   /(?<link>\[(?<text>(?:\[[^\]]*\]|[^[\]])*)\]\([ \t]*<?(?<url>(?:\([^)]*\)|[^()\s])*?)>?[ \t]*(?:(?<quote>['"])(?<title>.*?)\k<quote>[ \t]*)?\))/u
 
+/** Inline punctuation that would start emphasis, code, links, or ATX headings. */
+export const MARKDOWN_INLINE_ESCAPE_PATTERN = /[\\`*_[\]~#]/gu
+
+/**
+ * Paragraph line starts that `CommonMark` would parse as a different block.
+ * `#` is already escaped inline; this covers markers we do not escape globally.
+ */
+export const MARKDOWN_PARAGRAPH_LINE_START_PATTERN = /^(?:[-+>] |\d+[.)] )/u
+
+/**
+ * `CommonMark` hard line break: backslash before the newline.
+ * @see https://spec.commonmark.org/0.31.2/#hard-line-breaks
+ */
+export const MARKDOWN_HARD_LINE_BREAK = '\\\n' as const
+
+/**
+ * `CommonMark` soft line break: carriage return.
+ * @see https://spec.commonmark.org/0.31.2/#soft-line-breaks
+ */
+export const MARKDOWN_SOFT_LINE_BREAK = '\\\r' as const
+
+/** ATX markdown heading pattern. */
+export const MARKDOWN_ATX_HEADING_PATTERN =
+  /^(?<level>#{1,6})(?: (?<content>.*))?$/u
+
+/** Divider line pattern. */
+export const MARKDOWN_DIVIDER_LINE_PATTERN = /^---$/u
+
+/** Checkbox list item pattern (`- [ ] `, `- [x] `, `- [X] `). */
+export const MARKDOWN_CHECKBOX_LIST_ITEM_PATTERN =
+  /^- \[(?<marker>[ xX])\] (?<content>.*)$/u
+
+/**
+ * Numbered list item pattern.
+ * Digits (`1. `), a letter (`a. `), or a roman token (`ii. `).
+ */
+export const MARKDOWN_NUMBERED_LIST_ITEM_PATTERN =
+  /^(?<token>\d+|[a-z]+)\. (?<content>.*)$/u
+
+/** Bullet list item prefix (`- `). */
+export const MARKDOWN_BULLET_LIST_ITEM_PREFIX = '- ' as const
+
+/** Quote marker with no following space (empty quote line). */
+export const MARKDOWN_QUOTE_MARKER = '>' as const
+
+/** Quote line prefix (`> `). */
+export const MARKDOWN_QUOTE_PREFIX = '> ' as const
+
+/** Decimal numbered-list token (`1`, `12`). */
+export const MARKDOWN_DECIMAL_LIST_TOKEN_PATTERN = /^\d+$/u
+
+/** Single-letter alpha numbered-list token (`a`, `z`). */
+export const MARKDOWN_ALPHA_LIST_TOKEN_PATTERN = /^[a-z]$/u
+
+/** Link destination with a double-quoted title. */
+export const MARKDOWN_LINK_DESTINATION_DOUBLE_QUOTED_PATTERN =
+  /^(?<href>\S+)\s+"(?<title>.*)"$/u
+
+/** Link destination with a single-quoted title. */
+export const MARKDOWN_LINK_DESTINATION_SINGLE_QUOTED_PATTERN =
+  /^(?<href>\S+)\s+'(?<title>.*)'$/u
+
+/**
+ * Inline wrap delimiters parsed as marks.
+ * Longest match first so `***` / `___` win over `**` / `__` / `*` / `_`.
+ */
+export const MARKDOWN_INLINE_WRAP_PAIRS: readonly {
+  readonly open: string
+  readonly close: string
+  readonly marks: Partial<Marks>
+  readonly underscore: boolean
+}[] = [
+  {
+    open: '***',
+    close: '***',
+    marks: { bold: true, italic: true },
+    underscore: false,
+  },
+  {
+    open: '___',
+    close: '___',
+    marks: { bold: true, italic: true },
+    underscore: true,
+  },
+  { open: '**', close: '**', marks: { bold: true }, underscore: false },
+  { open: '__', close: '__', marks: { bold: true }, underscore: true },
+  {
+    open: '~~',
+    close: '~~',
+    marks: { strikethrough: true },
+    underscore: false,
+  },
+  { open: '*', close: '*', marks: { italic: true }, underscore: false },
+  { open: '_', close: '_', marks: { italic: true }, underscore: true },
+  { open: '<u>', close: '</u>', marks: { underline: true }, underscore: false },
+  {
+    open: '<sub>',
+    close: '</sub>',
+    marks: { subscript: true },
+    underscore: false,
+  },
+  {
+    open: '<sup>',
+    close: '</sup>',
+    marks: { superscript: true },
+    underscore: false,
+  },
+]
+
 /** Plain text lines split pattern. */
 export const PLAIN_TEXT_LINES_SPLIT_PATTERN = /\r?\n/u
 
@@ -565,18 +676,3 @@ export const ROMAN_TABLE = [
   [4, 'iv'],
   [1, 'i'],
 ] as const
-
-/** Inline punctuation that would start emphasis, code, links, or ATX headings. */
-export const MARKDOWN_INLINE_ESCAPE_PATTERN = /[\\`*_[\]~#]/gu
-
-/**
- * Paragraph line starts that `CommonMark` would parse as a different block.
- * `#` is already escaped inline; this covers markers we do not escape globally.
- */
-export const MARKDOWN_PARAGRAPH_LINE_START_PATTERN = /^(?:[-+>] |\d+[.)] )/u
-
-/**
- * `CommonMark` hard line break: backslash before the newline.
- * @see https://spec.commonmark.org/0.31.2/#hard-line-breaks
- */
-export const MARKDOWN_HARD_LINE_BREAK = '\\\n' as const
