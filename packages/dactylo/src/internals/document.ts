@@ -264,6 +264,38 @@ export function isBlockWithInlineContentEmpty(
 }
 
 /**
+ * Checks whether the document is empty.
+ * A document is considered as empty when:
+ *  - There is only one block
+ *  - This block is a {@link BlockWithInlineContent} with an empty-text string.
+ */
+export function isDocumentEmpty(state: DocumentState): boolean {
+  if (state.blockOrderById.length !== 1) {
+    return false
+  }
+
+  const [first] = state.blockOrderById
+  /**
+   * Should never happen as it's an invariant UX:
+   * An empty document owns at least one {@link ParagraphBlock} with an empty-text string.
+   */
+  if (!first) {
+    throw DactyloError.from({
+      code: 'DOCUMENT_INVARIANT_VIOLATION',
+      hint: 'DocumentState/isDocumentEmpty',
+      message: 'Document owns no blocks.',
+    })
+  }
+
+  const block = getBlock(state, first)
+  if (isBlockWithInlineContent(block) && isInlineContentEmpty(block.content)) {
+    return true
+  }
+
+  return false
+}
+
+/**
  * Computes the position key (fractional index) where to insert a block
  * from a {@link InsertOrMoveBlockPosition} in the document.
  */

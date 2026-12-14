@@ -46,6 +46,7 @@ import {
   getBlockSelectionCoverageTopology,
   getInlineNodeSelectionCoverageTopology,
   isBlockWithInlineContentEmpty,
+  isDocumentEmpty,
 } from './internals/document'
 import type { DocumentStatus } from './internals/document'
 import type { DocumentJsonInput } from './internals/document-json-input'
@@ -388,6 +389,9 @@ export type DactyloTool =
   | 'emojis-trigger/get-buffered-text'
   | 'emojis-trigger/get-pointer'
 
+  /** Document tools. */
+  | 'document/is-empty'
+
   /** Export tools. */
   | 'export/to-json'
   | 'export/to-markdown'
@@ -448,6 +452,9 @@ export type DactyloCommand =
   /** Emojis trigger commands. */
   | 'emojis-trigger/confirm'
   | 'emojis-trigger/dismiss'
+
+  /** Document commands. */
+  | 'document/clear'
 
 /** Event emitted when a command is executed. */
 export interface DactyloCommandEvent {
@@ -1836,6 +1843,50 @@ export interface DactyloDiscussionsCommands {
 export type DactyloDiscussionsApi = DactyloAspectApi<
   DactyloDiscussionsTools,
   DactyloDiscussionsCommands
+>
+
+/** Tools to query the document of the editor. */
+export interface DactyloDocumentTools {
+  /**
+   * Whether the document is empty.
+   *
+   * A document is considered as empty when:
+   *  - There is only one block
+   *  - This block is a {@link BlockWithInlineContent} with an empty-text string.
+   *
+   * Always executable: you can check if the document is empty no matter if the editor is editable or not.
+   *
+   * @example
+   * ```ts
+   * const isEmpty = editor.document.tools.isEmpty()
+   * ```
+   */
+  readonly isEmpty: () => boolean
+}
+
+/** Commands to mutate the document of the editor. */
+export interface DactyloDocumentCommands {
+  /**
+   * Clears the document by resetting the {@link DocumentState}
+   * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the document was cleared or not.
+   *
+   * @example
+   * ```ts
+   * editor.document.commands.clear()
+   * editor.document.commands.clear('ai-agent')
+   * ```
+   */
+  readonly clear: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
+/** Api to interact with the document of the editor. */
+export type DactyloDocumentApi = DactyloAspectApi<
+  DactyloDocumentTools,
+  DactyloDocumentCommands
 >
 
 /** Api to run actions around editor's commands. */
@@ -3827,6 +3878,47 @@ export class Dactylo {
               alwaysExecute: true,
               payload: { id },
             },
+          ),
+      },
+    }
+  }
+
+  /** Returns the api to interact with the document of the editor. */
+  get document(): DactyloDocumentApi {
+    return {
+      commands: {
+        /**
+         * Clears the document by resetting the {@link DocumentState}
+         * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+         *
+         * Returns a boolean indicating whether the document was cleared or not.
+         */
+        clear: (
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'document/clear',
+            () => this.#pipeline.clearDocument(source),
+            negate,
+            { payload: { source } },
+          ),
+      },
+      tools: {
+        /**
+         * Whether the document is empty.
+         *
+         * A document is considered as empty when:
+         *  - There is only one block
+         *  - This block is a {@link BlockWithInlineContent} with an empty-text string.
+         *
+         * Always executable: you can check if the document is empty no matter if the editor is editable or not.
+         */
+        isEmpty: () =>
+          this.#safeExecuteTool(
+            'document/is-empty',
+            () => isDocumentEmpty(this.#pipeline.context.state),
+            negate,
+            { alwaysExecute: true },
           ),
       },
     }

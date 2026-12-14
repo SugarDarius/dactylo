@@ -53,6 +53,7 @@ import {
   isTextNode,
 } from '../src/internals/inline-nodes'
 import { isMarkEnabled } from '../src/internals/marks'
+import { makeInitialPosition } from '../src/internals/position'
 import { createRange } from '../src/internals/selection'
 import type {
   MentionDidCreatedEvent,
@@ -460,6 +461,115 @@ describe('Dactylo document status', () => {
 
     expect(editor.getDocumentStatus()).toBe('ready')
     await expect(editor.waitUntilDocumentReady()).resolves.toBeUndefined()
+  })
+})
+
+describe('Dactylo document', () => {
+  test('isEmpty is true for a fresh editor and clear is a no-op', () => {
+    const editor = makeEditor()
+
+    expect(editor.document.tools.isEmpty()).toBe(true)
+    expect(editor.document.commands.clear()).toBe(false)
+    expect(editor.history.tools.canUndo()).toBe(false)
+    expect(isParagraphBlock(firstInlineBlock(editor.getContext()))).toBe(true)
+  })
+
+  test('isEmpty is false when the only paragraph has spaces', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, ' ')
+
+    expect(editor.document.tools.isEmpty()).toBe(false)
+  })
+
+  test('isEmpty is true for a lone empty heading and clear does not convert it', () => {
+    const editor = makeTypingEditor()
+    const blockId = firstInlineBlock(editor.getContext()).id
+
+    expect(
+      editor.blocks.commands.mutate(blockId, { kind: 'to_heading', level: 1 }),
+    ).toBe(true)
+    expect(editor.document.tools.isEmpty()).toBe(true)
+    expect(editor.document.commands.clear()).toBe(false)
+    expect(isHeadingBlock(firstInlineBlock(editor.getContext()))).toBe(true)
+  })
+
+  test('clear replaces a divider-only document with an empty paragraph', () => {
+    const editor = makeEditor({
+      initialContent: {
+        blocks: [{ type: 'divider' }],
+      },
+    })
+    const { state } = editor.getContext()
+    const lastId = state.blockOrderById.at(-1)
+    if (!lastId) {
+      throw new Error('Expected a divider')
+    }
+    const last = state.blocks.get(lastId)
+    if (!last) {
+      throw new Error('Expected a divider')
+    }
+
+    expect(editor.document.tools.isEmpty()).toBe(false)
+    expect(editor.document.commands.clear()).toBe(true)
+    expect(editor.getDocumentStatus()).toBe('ready')
+
+    const paragraph = firstInlineBlock(editor.getContext())
+    expect(isParagraphBlock(paragraph)).toBe(true)
+    expect(paragraph.id).not.toBe(last.id)
+    expect(paragraph.posKey > last.posKey).toBe(true)
+    expect(paragraph.posKey).not.toBe(makeInitialPosition())
+    expect(editor.document.tools.isEmpty()).toBe(true)
+    expect(editor.document.commands.clear()).toBe(false)
+  })
+
+  test('clear is one undo step and restores a multi-block document', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    hardBreak(editor)
+    typeText(editor, 'World')
+    const before = snapshot(editor.getContext())
+
+    expect(editor.document.tools.isEmpty()).toBe(false)
+    expect(editor.document.commands.clear()).toBe(true)
+    expect(editor.getDocumentStatus()).toBe('ready')
+    expect(editor.document.tools.isEmpty()).toBe(true)
+    expect(blockTexts(editor.getContext())).toEqual([''])
+    expect(isParagraphBlock(firstInlineBlock(editor.getContext()))).toBe(true)
+    expect(requireCursor(editor.getContext()).offset).toBe(0)
+
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(editor.document.tools.isEmpty()).toBe(true)
+    expect(blockTexts(editor.getContext())).toEqual([''])
+  })
+
+  test('clear is a no-op while read-only and isEmpty still runs', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    editor.setEditable(false)
+    const before = snapshot(editor.getContext())
+
+    expect(editor.document.tools.isEmpty()).toBe(false)
+    expect(editor.document.commands.clear()).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(editor.document.commands.clear('ai-agent')).toBe(true)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+    expect(applied.at(-1)?.policy?.label).toBe('document:clear-document')
   })
 })
 

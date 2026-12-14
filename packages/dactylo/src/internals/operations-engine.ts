@@ -36,6 +36,7 @@ import {
   getBlockNeighbors,
   getBlockWithInlineContent,
   isBlockWithInlineContentEmpty,
+  isDocumentEmpty,
   isMoveBlockNoOp,
   resolveInsertAfterBlockId,
   resolveMarkerNumberingForInsert,
@@ -51,6 +52,7 @@ import {
   parseMarkdownStringToBlocksInput,
 } from './document-markdown-input'
 import type { EditorContext } from './editor-context'
+import { DactyloError } from './errors'
 import { ExitCodeMarkOpsBuilder } from './exit-code-mark-ops-builder'
 import { GraphemeOffsetCaret } from './grapheme'
 import { HardBreakOpsBuilder } from './hard-break-ops-builder'
@@ -280,7 +282,7 @@ export class OperationsEngine {
     return this.#opsRuntime
   }
 
-  // ---Initialize content operations ─────────────────────────────----
+  // --- Document operations ──────────────────────────────────────────
 
   /**
    * Builds operations to initialize an empty document.
@@ -390,6 +392,93 @@ export class OperationsEngine {
     }
 
     return { label: 'initialize-document-from-markdown', ops }
+  }
+
+  /**
+   * Builds operations to clear the document by resetting the {@link DocumentState}
+   * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+   *
+   * Set the trailing selection to the new empty paragraph block.
+   *
+   * Returns `null` when the document is already empty.
+   */
+  buildClearDocumentOps(context: EditorContext): BuilderOpsIntent | null {
+    const { state } = context
+
+    if (isDocumentEmpty(state)) {
+      warnIf(
+        this.#debug,
+        'Document is already empty.',
+        'OperationsEngine/buildClearDocumentOps',
+      )
+      return null
+    }
+
+    const lastBlockId = state.blockOrderById[state.blockOrderById.length - 1]
+    if (!lastBlockId) {
+      throw DactyloError.from({
+        code: 'DOCUMENT_INVARIANT_VIOLATION',
+        hint: 'DocumentState/buildClearDocumentOps',
+        message: 'Document owns no blocks.',
+      })
+    }
+
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const text = createTextNode({
+      metadata: this.#initialMetadata.text,
+      text: '',
+    })
+
+    const paragraph = createParagraphBlockAfter(
+      lastBlock,
+      [text],
+      this.#initialMetadata.paragraph,
+    )
+
+    const ops: Operation[] = [
+      {
+        __type: 'insert_block',
+        afterBlockId: lastBlockId,
+        block: paragraph,
+      },
+    ]
+
+    for (let index = 0; index < state.blockOrderById.length; index += 1) {
+      const blockId = state.blockOrderById[index]
+      /** Should never happen */
+      if (!blockId) {
+        throw DactyloError.from({
+          code: 'DOCUMENT_INVARIANT_VIOLATION',
+          hint: 'DocumentState/buildClearDocumentOps',
+          message: `Block id ${blockId} is missing in the document.`,
+        })
+      }
+
+      const block = getBlock(state, blockId)
+      ops.push({
+        __type: 'delete_block',
+        afterBlockId:
+          index > 0 ? (state.blockOrderById[index - 1] ?? null) : null,
+        blockId,
+        snapshot: block,
+      })
+    }
+
+    ops.push()
+
+    return {
+      label: 'clear-document',
+      ops: withTrailingSelectionOp(
+        ops,
+        createCursor({
+          blockId: paragraph.id,
+          nodeId: text.id,
+          offset: text.text.length,
+        }),
+        context.selection,
+      ),
+    }
   }
 
   // --- Marks operations ─────────────────────────────────────────----

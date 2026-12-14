@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDividerBlock,
+  createHeadingBlock,
   createParagraphBlock,
   createParagraphBlockAfter,
   isParagraphBlock,
@@ -10,11 +11,14 @@ import type { Block, BlockId, ParagraphBlock } from '../../src/internals/blocks'
 import {
   createDocumentState,
   findInlineNodeInBlock,
+  isDocumentEmpty,
   putBlock,
   putBlocks,
 } from '../../src/internals/document'
 import type { DocumentState } from '../../src/internals/document'
 import {
+  createLineBreakNode,
+  createMentionNode,
   createTextNode,
   generateNodeId,
   isTextNode,
@@ -137,6 +141,92 @@ describe('createDocumentState', () => {
 
     expect(state.blockOrderById).toEqual([])
     expect(state.blocks.size).toBe(0)
+  })
+})
+
+describe('isDocumentEmpty', () => {
+  test('is true for a single empty paragraph', () => {
+    expect(isDocumentEmpty(documentWithEmptyParagraph())).toBe(true)
+  })
+
+  test('is true for a single empty heading', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createHeadingBlock({
+        content: [createTextNode({ text: '' })],
+        level: 1,
+        posKey: makeInitialPosition(),
+      }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(true)
+  })
+
+  test('is false for a single divider', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createDividerBlock({ posKey: makeInitialPosition() }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when the only paragraph has text', () => {
+    const empty = documentWithEmptyParagraph()
+    const state = putBlock(empty, withText(firstParagraph(empty), 'Hello'))
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when the only paragraph has spaces', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createParagraphBlock({
+        content: [createTextNode({ text: ' ' })],
+        posKey: makeInitialPosition(),
+      }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when the only paragraph has a line break', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createParagraphBlock({
+        content: [createLineBreakNode()],
+        posKey: makeInitialPosition(),
+      }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when the only paragraph has a mention', () => {
+    const state = putBlock(
+      createDocumentState(),
+      createParagraphBlock({
+        content: [
+          createMentionNode({
+            entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+          }),
+        ],
+        posKey: makeInitialPosition(),
+      }),
+    )
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when there are two empty paragraphs', () => {
+    const first = documentWithEmptyParagraph()
+    const state = putBlock(first, paragraphAfter(firstParagraph(first), ''))
+
+    expect(isDocumentEmpty(state)).toBe(false)
+  })
+
+  test('is false when there are no blocks', () => {
+    expect(isDocumentEmpty(createDocumentState())).toBe(false)
   })
 })
 

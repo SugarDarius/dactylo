@@ -13,6 +13,9 @@ export type DactyloErrorCode =
   /** Unexpected failure; default when {@link DactyloError.wrap} receives a non-`DactyloError`. */
   | 'UNKNOWN'
 
+  /** Unexpected invariant violation in the document. */
+  | 'DOCUMENT_INVARIANT_VIOLATION'
+
   /** Unexpected bad configuration option. */
   | 'BAD_CONFIG_OPTION'
 
