@@ -121,6 +121,24 @@ function coveringDocument(): DocumentJsonInput {
   }
 }
 
+function coveringMarkdown(): string {
+  return [
+    '# Title',
+    '',
+    'Hello',
+    '',
+    '> quoted',
+    '',
+    '- item',
+    '',
+    '1. one',
+    '',
+    '- [ ] todo',
+    '',
+    '---',
+  ].join('\n')
+}
+
 function emptyInitialMetadata(): OperationsBuilderInitialMetadata {
   return {
     bulletedList: {},
@@ -288,6 +306,60 @@ describe('OperationsEngine.buildInitialDocumentOpsFromJsonInput', () => {
   })
 })
 
+describe('OperationsEngine.buildInitialDocumentOpsFromMarkdownString', () => {
+  test('returns null when markdown is empty', () => {
+    const fromMarkdown =
+      makeEngine().buildInitialDocumentOpsFromMarkdownString('')
+
+    expect(fromMarkdown).toBeNull()
+  })
+
+  test('emits one insert_block per markdown block, chained in order', () => {
+    const intent =
+      makeEngine().buildInitialDocumentOpsFromMarkdownString(coveringMarkdown())
+
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { label, ops } = intent
+    expect(label).toBe('initialize-document-from-markdown')
+    expectInsertBlockOps(ops)
+    expect(ops).toHaveLength(7)
+
+    expect(ops.map((op) => op.block.__type)).toEqual([
+      'heading',
+      'paragraph',
+      'quote',
+      'bullet_list_item',
+      'numbered_list_item',
+      'checkbox_list_item',
+      'divider',
+    ])
+
+    expect(ops[0]?.afterBlockId).toBeNull()
+    expect(ops[0]?.block.posKey).toBe(makeInitialPosition())
+
+    for (let i = 1; i < ops.length; i += 1) {
+      const prev = ops[i - 1]
+      const current = ops[i]
+      expect(current?.afterBlockId).toBe(prev?.block.id)
+      expect(current?.block.posKey).toBe(makePosition(prev?.block.posKey))
+      expect(prev && current && prev.block.posKey < current.block.posKey).toBe(
+        true,
+      )
+    }
+
+    const numbered = ops[4]?.block
+    expect(numbered?.__type).toBe('numbered_list_item')
+    if (numbered?.__type === 'numbered_list_item') {
+      expect(numbered.markerNumbering).toBe('1.')
+      expect(numbered.variant).toBe('default')
+    }
+  })
+})
+
 describe('TransactionPipeline JSON initialContent', () => {
   test('applies JSON init ops onto document state', () => {
     const pipeline = new TransactionPipeline({
@@ -379,6 +451,25 @@ describe('TransactionPipeline JSON initialContent', () => {
             type: 'numbered_list_item',
             variant: 'alpha',
           },
+          {
+            ...blockBase(),
+            content: [textNode('gap')],
+            type: 'paragraph',
+          },
+          {
+            ...blockBase(),
+            content: [textNode('roman')],
+            markerNumbering: 'i.',
+            type: 'numbered_list_item',
+            variant: 'roman',
+          },
+          {
+            ...blockBase(),
+            content: [textNode('later')],
+            markerNumbering: 'ix.',
+            type: 'numbered_list_item',
+            variant: 'roman',
+          },
         ],
       },
       markdown: { enabled: false },
@@ -396,7 +487,7 @@ describe('TransactionPipeline JSON initialContent', () => {
         : ''
     })
 
-    expect(markers).toEqual(['1.', '2.', '', 'c.', 'd.'])
+    expect(markers).toEqual(['1.', '2.', '', 'c.', 'd.', '', 'i.', 'ii.'])
   })
 })
 

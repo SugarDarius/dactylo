@@ -14,7 +14,7 @@ import type {
   TNM,
 } from './augmentation'
 import type { BlockId } from './blocks'
-import { error, logOnceIf, warn, warnIf, warnOnceIf } from './console'
+import { error, logOnceIf, warn, warnOnceIf } from './console'
 import {
   DEFAULT_MAX_TRANSACTION_BATCH_MAX_DEPTH,
   INLINE_DETECTOR_TRIGGER_CHARACTER,
@@ -1343,7 +1343,8 @@ export class TransactionPipeline {
    *
    * Otherwise we build the initial {@link DocumentState} provided from either:
    *  - A {@link DocumentJsonInput} validated against the current schema version.
-   *  - A markdown string validated against the current schema version.
+   *  - A markdown string parsed as the dialect {@link serializeDocumentToMarkdown} emits
+   *    (`*` / `**`, `_` / `__`, GFM `~~` and task lists, `<u>` / `<sub>` / `<sup>`).
    *
    * This initialization creates a list of ops to apply to the default {@link EditorContext}
    * from `import` source when initial content is provided, otherwise it's from `editor` source.
@@ -1362,10 +1363,11 @@ export class TransactionPipeline {
 
       if (input !== null) {
         if (typeof input === 'string') {
-          warnIf(
-            this.#debug,
-            `Initializing editor context from provided initial markdown string is not supported yet.`,
-          )
+          intent =
+            this.#operationsEngine.buildInitialDocumentOpsFromMarkdownString(
+              input,
+            )
+          source = 'import'
         } else if (isJsonObject(input)) {
           validateDocumentJsonInput(input)
 

@@ -6249,6 +6249,66 @@ describe('Dactylo export', () => {
     ).toBe('## Title\n\nHelloJane\n\n---')
   })
 
+  test('toMarkdown round-trips initial markdown content', () => {
+    const editor = makeEditor({
+      initialContent: [
+        '# Title',
+        '',
+        'Hello __bold__ and _italic_',
+        '',
+        '> quoted',
+        '',
+        '- item',
+        '',
+        '1. one',
+        '9. two',
+        '',
+        '- [ ] todo',
+        '',
+        '---',
+      ].join('\n'),
+    })
+
+    expect(editor.getDocumentStatus()).toBe('ready')
+    expect(editor.export.toMarkdown()).toBe(
+      [
+        '# Title',
+        '',
+        'Hello **bold** and *italic*',
+        '',
+        '> quoted',
+        '',
+        '- item',
+        '',
+        '1. one',
+        '2. two',
+        '',
+        '- [ ] todo',
+        '',
+        '---',
+      ].join('\n'),
+    )
+  })
+
+  test('toMarkdown round-trips initial roman numbered lists', () => {
+    const editor = makeEditor({ initialContent: 'i. one\nix. two' })
+    const { state } = editor.getContext()
+
+    expect(editor.getDocumentStatus()).toBe('ready')
+    expect(
+      state.blockOrderById.map((id) => {
+        const block = state.blocks.get(id)
+        return block && isNumberedListItemBlock(block)
+          ? [block.variant, block.markerNumbering]
+          : null
+      }),
+    ).toEqual([
+      ['roman', 'i.'],
+      ['roman', 'ii.'],
+    ])
+    expect(editor.export.toMarkdown()).toBe('i. one\nii. two')
+  })
+
   test('toMarkdown is always executable while read-only', () => {
     const editor = makeTypingEditor()
     editor.selection.commands.focus()
