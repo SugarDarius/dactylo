@@ -1595,6 +1595,32 @@ export class TransactionPipeline {
     this.#notifyHistory()
   }
 
+  // ─── Document operations ──────────────────────────────────────────
+
+  /**
+   * Clears the document by resetting the {@link DocumentState}
+   * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the document was cleared or not.
+   */
+  clearDocument(
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    const intent = this.#operationsEngine.buildClearDocumentOps(this.#context)
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('document', label),
+      pushToHistory: true,
+      source,
+    })
+
+    return true
+  }
+
   // --- Marks operations ─────────────────────────────────────────----
 
   /** Toggle a mark on or off. */

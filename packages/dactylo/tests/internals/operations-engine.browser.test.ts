@@ -4,18 +4,29 @@ import {
   isNumberedListItemBlock,
   isParagraphBlock,
 } from '../../src/internals/blocks'
+import type { ParagraphBlock } from '../../src/internals/blocks'
+import { getBlock } from '../../src/internals/document'
 import type { DocumentJsonInput } from '../../src/internals/document-json-input'
 import {
   createTextNode,
   isMentionNode,
   isTextNode,
 } from '../../src/internals/inline-nodes'
-import type { InsertBlockOp } from '../../src/internals/operations'
+import type {
+  DeleteBlockOp,
+  InsertBlockOp,
+  SetSelectionOp,
+} from '../../src/internals/operations'
 import type { OperationsBuilderInitialMetadata } from '../../src/internals/operations-builder'
 import { resolvePatchContent } from '../../src/internals/operations-builder'
 import { OperationsEngine } from '../../src/internals/operations-engine'
-import { makeInitialPosition, makePosition } from '../../src/internals/position'
+import {
+  after,
+  makeInitialPosition,
+  makePosition,
+} from '../../src/internals/position'
 import { TransactionPipeline } from '../../src/internals/transaction'
+import { makePipeline } from '../utils/pipeline'
 
 const CREATED_AT = '2026-11-23T00:00:00.000Z'
 
@@ -198,6 +209,97 @@ describe('OperationsEngine.buildInitialEmptyDocumentOps', () => {
     }
     expect(isTextNode(op.block.content[0]) && op.block.content[0].text).toBe('')
     expect(op.block.content[0]?.metadata).toEqual({ source: 'init-text' })
+  })
+})
+
+describe('OperationsEngine.buildClearDocumentOps', () => {
+  test('returns null when the document is already empty', () => {
+    const pipeline = makePipeline({ markdown: false })
+
+    expect(makeEngine().buildClearDocumentOps(pipeline.context)).toBeNull()
+  })
+
+  test('inserts an empty paragraph after the last block, then deletes the originals', () => {
+    const pipeline = makePipeline({
+      initialContent: {
+        blocks: [
+          {
+            ...blockBase(),
+            content: [textNode('Hello')],
+            type: 'paragraph',
+          },
+          {
+            ...blockBase(),
+            content: [textNode('World')],
+            type: 'paragraph',
+          },
+        ],
+      },
+      markdown: false,
+    })
+    const { state, selection } = pipeline.context
+    const originalOrder = [...state.blockOrderById]
+    const lastBlockId = originalOrder.at(-1)
+    if (!lastBlockId) {
+      throw new Error('Expected a last block')
+    }
+    const lastBlock = getBlock(state, lastBlockId)
+
+    const intent = makeEngine().buildClearDocumentOps(pipeline.context)
+    expect(intent).not.toBeNull()
+    if (intent === null) {
+      throw new Error('intent is null')
+    }
+
+    const { label, ops } = intent
+    expect(label).toBe('clear-document')
+    expect(ops).toHaveLength(originalOrder.length + 2)
+
+    const [insertOp, ...rest] = ops
+    if (insertOp === undefined || insertOp.__type !== 'insert_block') {
+      throw new Error('Expected insert_block first')
+    }
+    const insert: InsertBlockOp = insertOp
+
+    expect(insert.afterBlockId).toBe(lastBlockId)
+    expect(isParagraphBlock(insert.block)).toBe(true)
+    expect(insert.block.posKey).toBe(after(lastBlock.posKey))
+    expect(insert.block.metadata).toEqual({ source: 'init-paragraph' })
+    const [text] = (insert.block as ParagraphBlock).content
+    if (text === undefined || !isTextNode(text)) {
+      throw new Error('Expected an empty text node')
+    }
+    expect(text.text).toBe('')
+    expect(text.metadata).toEqual({ source: 'init-text' })
+
+    const deleteOps = rest.slice(0, -1)
+    const selectionOp = rest.at(-1)
+    expect(deleteOps).toHaveLength(originalOrder.length)
+    for (const [index, op] of deleteOps.entries()) {
+      if (op === undefined || op.__type !== 'delete_block') {
+        throw new Error('Expected delete_block')
+      }
+      const deleteOp: DeleteBlockOp = op
+      expect(deleteOp.blockId).toBe(originalOrder[index])
+      expect(deleteOp.afterBlockId).toBe(
+        index > 0 ? (originalOrder[index - 1] ?? null) : null,
+      )
+      expect(deleteOp.snapshot.id).toBe(originalOrder[index])
+    }
+
+    if (selectionOp === undefined || selectionOp.__type !== 'set_selection') {
+      throw new Error('Expected trailing set_selection')
+    }
+    const setSelection: SetSelectionOp = selectionOp
+    expect(setSelection.prev).toBe(selection)
+    expect(setSelection.next).toEqual({
+      __type: 'cursor',
+      anchor: {
+        blockId: insert.block.id,
+        nodeId: text.id,
+        offset: 0,
+      },
+    })
   })
 })
 

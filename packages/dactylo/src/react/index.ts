@@ -1,6 +1,7 @@
 export {
   useBlock,
   useBlockOrderById,
+  useBlockTypeLabelFromSelection,
   useBlocks,
   useBulletLists,
   useCanEdit,
@@ -16,6 +17,7 @@ export {
   useDiscussion,
   useDiscussions,
   useDividers,
+  useDocument,
   useDocumentErrorListener,
   useDocumentStatus,
   useDocumentStatusListener,
@@ -37,6 +39,7 @@ export {
   useInlineNodes,
   useIsBlockWithInlineContentEmpty,
   useIsCommandTriggerBuffering,
+  useIsDocumentEmpty,
   useIsEmojisTriggerBuffering,
   useIsFocused,
   useIsMentionBuffering,
