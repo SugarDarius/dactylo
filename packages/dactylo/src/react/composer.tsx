@@ -1445,7 +1445,7 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insertText, isolateText, read } = useInlineNodes()
+ * const { insertText, isolateText, remove, read } = useInlineNodes()
  *
  * // commands
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
@@ -1461,6 +1461,9 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } }, 'ai-agent')
+ *
+ * remove({ blockId, nodeId })
+ * remove({ blockId, nodeId }, 'ai-agent')
  *
  * // tools
  * const node = read({ blockId, nodeId })
@@ -1533,7 +1536,14 @@ export function useInlineNodes() {
     editor.nodes.tools.read(opts),
   )
 
-  return { addDiscussion, insertText, isolateText, read } as const
+  const remove = useStableCallback(
+    (
+      opts: { blockId: BlockId; nodeId: NodeId },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.delete(opts, source),
+  )
+
+  return { addDiscussion, insertText, isolateText, read, remove } as const
 }
 /**
  * Returns whether a mention is currently being buffered.

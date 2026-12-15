@@ -27,6 +27,8 @@ import type { Block, BlockId, BlockType } from './blocks'
 import { logOnceIf, warn, warnIf } from './console'
 import { DeleteContentForwardOpsBuilder } from './delete-content-forward-ops-builder'
 import { DeleteContentOpsBuilder } from './delete-content-ops-builder'
+import { DeleteInlineNodeOpsBuilder } from './delete-inline-node-ops-builder'
+import type { DeleteInlineNodeOpsInput } from './delete-inline-node-ops-builder'
 import { collectMatchingDiscussableNodes } from './discussion'
 import {
   computeInsertBlockPosKey,
@@ -230,6 +232,9 @@ export class OperationsEngine {
   /** Remove discussion ops builder. */
   readonly #removeDiscussionOpsBuilder: RemoveDiscussionOpsBuilder
 
+  /** Delete inline node ops builder. */
+  readonly #deleteInlineNodeOpsBuilder: DeleteInlineNodeOpsBuilder
+
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
     this.#initialMetadata = options.initialMetadata
@@ -274,6 +279,10 @@ export class OperationsEngine {
     })
     this.#addDiscussionOpsBuilder = new AddDiscussionOpsBuilder()
     this.#removeDiscussionOpsBuilder = new RemoveDiscussionOpsBuilder()
+
+    this.#deleteInlineNodeOpsBuilder = new DeleteInlineNodeOpsBuilder({
+      initialMetadata: this.#initialMetadata,
+    })
   }
 
   // --- Runtime ----─────────────────────────────────────────---------
@@ -1039,99 +1048,6 @@ export class OperationsEngine {
     )
 
     return { label: 'confirm-emojis-trigger-inline-buffer', ops }
-  }
-
-  /** Builds operations to insert a text (char, replacement or emoji). */
-  buildInsertTextOps(
-    context: EditorContext,
-    text: string,
-  ): BuilderOpsIntent | null {
-    return this.#insertTextOpsBuilder.build(context, {
-      text,
-    })
-  }
-
-  /**
-   * Builds operations to insert text at a given editable-text node offset.
-   * Returns `null` when the target cannot receive the text.
-   */
-  buildInsertTextAtOps(
-    context: EditorContext,
-    opts: {
-      blockId: BlockId
-      nodeId: NodeId
-      offset: number
-      text: string
-    },
-  ): BuilderOpsIntent | null {
-    const { blockId, nodeId, offset, text } = opts
-
-    if (text.length === 0) {
-      return null
-    }
-
-    const block = context.state.blocks.get(blockId)
-    if (!block || !isBlockWithInlineContent(block)) {
-      warnIf(
-        this.#debug,
-        `Cannot insert text into block ${blockId} because it is missing or has no inline content.`,
-        'OperationsEngine/buildInsertTextAtOps',
-      )
-      return null
-    }
-
-    const found = findNodeInBlockWithInlineContent(block, nodeId)
-    if (!found || !isInlineNodeWithEditableText(found.node)) {
-      warnIf(
-        this.#debug,
-        `Cannot insert text into node ${nodeId} because it is missing or not an editable-text node.`,
-        'OperationsEngine/buildInsertTextAtOps',
-      )
-      return null
-    }
-
-    if (offset < 0 || offset > found.node.text.length) {
-      warnIf(
-        this.#debug,
-        `Cannot insert text at offset ${offset} in node ${nodeId}.`,
-        'OperationsEngine/buildInsertTextAtOps',
-      )
-      return null
-    }
-
-    return {
-      label: 'insert-text',
-      ops: buildCursorInsertTextOps(
-        { blockId, nodeId, offset },
-        context.selection,
-        text,
-      ),
-    }
-  }
-
-  /**
-   * Builds operations to isolate a text run.
-   *
-   */
-  buildIsolateTextOps(
-    context: EditorContext,
-    input: IsolateTextOpsInput,
-  ): [BuilderOpsIntent, NodeId[]] | null {
-    const intent = this.#isolateTextOpsBuilder.build(context, input)
-    if (intent === null) {
-      return null
-    }
-
-    const ids: NodeId[] = []
-    for (const op of intent.ops) {
-      if (op.__type === 'split_text') {
-        ids.push(op.middle.id)
-      } else if (op.__type === 'update_inline_node') {
-        ids.push(op.patch.id)
-      }
-    }
-
-    return [intent, ids]
   }
 
   /** Builds operations to delete content. */
@@ -2399,5 +2315,108 @@ export class OperationsEngine {
     )
 
     return { label: 'delete', ops }
+  }
+
+  // --- Inline nodes operations ───────────────────────────────────---
+
+  /** Builds operations to insert a text (char, replacement or emoji). */
+  buildInsertTextOps(
+    context: EditorContext,
+    text: string,
+  ): BuilderOpsIntent | null {
+    return this.#insertTextOpsBuilder.build(context, {
+      text,
+    })
+  }
+
+  /**
+   * Builds operations to insert text at a given editable-text node offset.
+   * Returns `null` when the target cannot receive the text.
+   */
+  buildInsertTextAtOps(
+    context: EditorContext,
+    opts: {
+      blockId: BlockId
+      nodeId: NodeId
+      offset: number
+      text: string
+    },
+  ): BuilderOpsIntent | null {
+    const { blockId, nodeId, offset, text } = opts
+
+    if (text.length === 0) {
+      return null
+    }
+
+    const block = context.state.blocks.get(blockId)
+    if (!block || !isBlockWithInlineContent(block)) {
+      warnIf(
+        this.#debug,
+        `Cannot insert text into block ${blockId} because it is missing or has no inline content.`,
+        'OperationsEngine/buildInsertTextAtOps',
+      )
+      return null
+    }
+
+    const found = findNodeInBlockWithInlineContent(block, nodeId)
+    if (!found || !isInlineNodeWithEditableText(found.node)) {
+      warnIf(
+        this.#debug,
+        `Cannot insert text into node ${nodeId} because it is missing or not an editable-text node.`,
+        'OperationsEngine/buildInsertTextAtOps',
+      )
+      return null
+    }
+
+    if (offset < 0 || offset > found.node.text.length) {
+      warnIf(
+        this.#debug,
+        `Cannot insert text at offset ${offset} in node ${nodeId}.`,
+        'OperationsEngine/buildInsertTextAtOps',
+      )
+      return null
+    }
+
+    return {
+      label: 'insert-text',
+      ops: buildCursorInsertTextOps(
+        { blockId, nodeId, offset },
+        context.selection,
+        text,
+      ),
+    }
+  }
+
+  /**
+   * Builds operations to isolate a text run.
+   *
+   */
+  buildIsolateTextOps(
+    context: EditorContext,
+    input: IsolateTextOpsInput,
+  ): [BuilderOpsIntent, NodeId[]] | null {
+    const intent = this.#isolateTextOpsBuilder.build(context, input)
+    if (intent === null) {
+      return null
+    }
+
+    const ids: NodeId[] = []
+    for (const op of intent.ops) {
+      if (op.__type === 'split_text') {
+        ids.push(op.middle.id)
+      } else if (op.__type === 'update_inline_node') {
+        ids.push(op.patch.id)
+      }
+    }
+
+    return [intent, ids]
+  }
+
+  /** Builds operations to delete an {@link InlineNode} by block and node IDs. */
+  buildDeleteInlineNodeOps(
+    context: EditorContext,
+    input: DeleteInlineNodeOpsInput,
+  ): BuilderOpsIntent | null {
+    return this.#deleteInlineNodeOpsBuilder.build(context, input)
   }
 }

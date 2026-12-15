@@ -3059,6 +3059,35 @@ export class TransactionPipeline {
   }
 
   /**
+   * Deletes an {@link InlineNode} by its block and node IDs.
+   * Returns `false` when the target is missing or no ops were applied.
+   */
+  deleteInlineNode(
+    opts: { blockId: BlockId; nodeId: NodeId },
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    const intent = this.#operationsEngine.buildDeleteInlineNodeOps(
+      this.#context,
+      opts,
+    )
+
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('nodes', 'delete', label),
+      pushToHistory: true,
+      source,
+    })
+
+    return true
+  }
+
+  // --- Discussions operations ───────────────────────────────────────
+
+  /**
    * Adds a discussion to a text run: carves `[from, to)` out of a {@link DiscussableInlineNode}
    * and writes discussions in the middle. Cursor / no text spans is a no-op.
    *

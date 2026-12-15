@@ -435,6 +435,7 @@ export type DactyloCommand =
   /** Inline nodes commands. */
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
+  | 'nodes/delete'
   | 'nodes/add-discussion'
 
   /** Discussions commands. */
@@ -1354,6 +1355,28 @@ export interface DactyloInlineNodesCommands {
         },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => NodeId[]
+
+  /**
+   * Deletes an {@link InlineNode} by its block and node IDs.
+   *
+   * After the node is gone, the block is repaired so it stays a valid typing surface:
+   * adjacent text that can join is merged, a line break or mention
+   * keeps an empty text node after it for the caret,
+   * and leftover empty structure (a lone line break, empty link, empty content)
+   * collapses to one unmarked empty {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the delete command was successful.
+   *
+   * @example
+   * ```ts
+   * const deleted = editor.nodes.commands.delete({ blockId, nodeId })
+   * const deleted = editor.nodes.commands.delete({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly delete: (
+    opts: { blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
 
   /**
    * Adds a discussion to a text run.
@@ -3394,6 +3417,28 @@ export class Dactylo {
             'nodes/add-discussion',
             () => this.#pipeline.addDiscussion(opts, source),
             emptyArray<NodeId>,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Deletes an {@link InlineNode} by its block and node IDs.
+         *
+         * After the node is gone, the block is repaired so it stays a valid typing surface:
+         * adjacent text that can join is merged, a line break or mention
+         * keeps an empty text node after it for the caret,
+         * and leftover empty structure (a lone line break, empty link, empty content)
+         * collapses to one unmarked empty {@link TextNode}.
+         *
+         * Returns a boolean indicating whether the delete command was successful.
+         */
+        delete: (
+          opts: { blockId: BlockId; nodeId: NodeId },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/delete',
+            () => this.#pipeline.deleteInlineNode(opts, source),
+            negate,
             { payload: { opts, source } },
           ),
 

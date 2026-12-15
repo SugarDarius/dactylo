@@ -293,6 +293,17 @@ export function isEmptyEditableRunway(node: InlineNode): boolean {
   return isInlineNodeWithEditableText(node) && node.text.length === 0
 }
 
+/**
+ * Whether the node is a caret atom.
+ * {@link LineBreakNode} and {@link MentionNode} are considered as caret atoms
+ * as they need to live before a canonical text node node.
+ */
+export function isCaretAtom(
+  node: InlineNode,
+): node is LineBreakNode | MentionNode {
+  return isLineBreakNode(node) || isMentionNode(node)
+}
+
 /** Collects trailing empty runways, never the first remaining node of the block. */
 export function collectTrailingEmptyRunways(
   content: readonly InlineNode[],
