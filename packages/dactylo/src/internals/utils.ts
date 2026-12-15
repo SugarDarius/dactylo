@@ -58,6 +58,29 @@ export function canUseDOM(): boolean {
   )
 }
 
+/** Checks whether the current browser is a WebKit browser.  */
+export function isWebkit(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    /AppleWebKit(?!.*Chrome)/iu.test(navigator.userAgent)
+  )
+}
+
+/**
+ * Checks whether the current browser is a WebKit editing engine.
+ *
+ * Blink reports `'chrome' in window` and also supports `-webkit-*`.
+ * Safari / iOS WebKit do not.
+ */
+export function isWebKitEditingEngine(): boolean {
+  return (
+    isWebkit() &&
+    typeof CSS !== 'undefined' &&
+    CSS.supports('-webkit-touch-callout', 'none') &&
+    !('chrome' in globalThis)
+  )
+}
+
 /** Normalizes a URL to a full URL. */
 export function normalizeUrl(url: string): string {
   const trimmed = url.trim()

@@ -168,6 +168,49 @@ describe('DOMManager', () => {
     expect(editable.contains(document.activeElement)).toBe(true)
   })
 
+  test('paintCaretAt reclaims the caret when the outer editable holds focus', async () => {
+    const editable = mountEditable()
+    const cursor = createCursor({
+      blockId: BLOCK_ID,
+      nodeId: NODE_ID,
+      offset: 5,
+    })
+
+    const manager = new DOMManager({
+      commitSelection: () => {
+        throw new Error('paint must not commit a selection')
+      },
+      getIMEComposingState: () => false,
+      getSelection: () => cursor,
+    })
+    manager.attach(editable)
+
+    editable.tabIndex = 0
+    editable.focus()
+
+    const blocks = editable.querySelector('[dactylo-blocks]')
+    if (!blocks) {
+      throw new Error('Expected [dactylo-blocks]')
+    }
+
+    const leaked = document.createRange()
+    leaked.setStart(blocks, 0)
+    leaked.collapse(true)
+    const domSelection = window.getSelection()
+    if (!domSelection) {
+      throw new Error('Expected window.getSelection()')
+    }
+    domSelection.removeAllRanges()
+    domSelection.addRange(leaked)
+
+    manager.paintCaretAt()
+    await nextMicrotask()
+
+    const blockContent = editable.querySelector('[dactylo-block-content]')
+    expect(document.activeElement).toBe(blockContent)
+    expect(caretOffset()).toBe(5)
+  })
+
   test('paintCaretAt does not steal focus from an outside typing field', async () => {
     const editable = mountEditable()
     const cursor = createCursor({

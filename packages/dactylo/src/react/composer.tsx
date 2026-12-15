@@ -2563,6 +2563,8 @@ export function useInlineNodeSelectionCoverageTopology(
 export function useEditableBlock(block: BlockWithInlineContent) {
   const editableId = useId()
 
+  const { editor } = useComposer()
+
   const canEdit = useCanEdit()
 
   const withActiveSelection = useIsSelectedBlock(block.id)
@@ -2570,6 +2572,41 @@ export function useEditableBlock(block: BlockWithInlineContent) {
   const isEmpty = useIsBlockWithInlineContentEmpty(block.id)
 
   const isActive = canEdit && withActiveSelection
+
+  /**
+   * Internally, mutating a block type (lists/or quote blocks → paragraph)
+   * remounts components consuming this hook.
+   * However, the model caret stays on the same block/offset.
+   *
+   * So this hook needs to paint the caret/range on mount
+   * to ensure the new `[dactylo-block-content]` becomes the editing host
+   * only because {@link useEditable} paints only when `cursorSelection` / `rangeSelection` change, so it skips.
+   *
+   * It allows to avoid some browsers like Safari (Webkit) to leak the the caret
+   * on an ancestor host like `[dactylo-editable]`.
+   *
+   * We're not using subscriptions from {@link useCursorSelection} and {@link useRangeSelection}
+   * because we want this side-effect to run on every caret moves.
+   *
+   * Using `editor.getContext()` is a one-shot read at the moment the effect runs.
+   * It allows no extra render nor no second paint on typing.
+   */
+  useIsomorphicLayoutEffect(() => {
+    if (!isActive) {
+      return
+    }
+
+    const { selection } = editor.getContext()
+    if (isCursorSelection(selection) && selection.anchor.blockId === block.id) {
+      return editor.dom.commands.paintCaret()
+    }
+
+    if (isRangeSelection(selection) && selection.focus.blockId === block.id) {
+      return editor.dom.commands.paintRange()
+    }
+
+    return noop
+  }, [isActive, block.id, editor])
 
   return {
     canEdit,
