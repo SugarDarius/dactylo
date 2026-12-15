@@ -2248,10 +2248,11 @@ export function useEditable() {
 
   /**
    * Model selection is source of truth.
+   *
    * After a portaled menu closes, DOM focus often lands on `body` or a leftover guard.
    * Paint again unless a typing field (sidebar input) holds focus.
    */
-  const reclaimDomSelection = useStableCallback(() => {
+  const onDocumentFocusInOrOut = useStableCallback(() => {
     if (!editor.selection.tools.isFocused()) {
       return
     }
@@ -2400,8 +2401,8 @@ export function useEditable() {
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('selectionchange', onSelectionChange)
-    document.addEventListener('focusin', reclaimDomSelection)
-    document.addEventListener('focusout', reclaimDomSelection)
+    document.addEventListener('focusin', onDocumentFocusInOrOut)
+    document.addEventListener('focusout', onDocumentFocusInOrOut)
 
     /**
      * Attach a native DOM event handler for `beforeinput` as React build-in `onBeforeInput`
@@ -2439,8 +2440,8 @@ export function useEditable() {
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('selectionchange', onSelectionChange)
-      document.removeEventListener('focusin', reclaimDomSelection)
-      document.removeEventListener('focusout', reclaimDomSelection)
+      document.removeEventListener('focusin', onDocumentFocusInOrOut)
+      document.removeEventListener('focusout', onDocumentFocusInOrOut)
 
       editable.removeEventListener('beforeinput', onBeforeInput)
 
@@ -2471,7 +2472,7 @@ export function useEditable() {
     onMouseDown,
     onPointerUp,
     onSelectionChange,
-    reclaimDomSelection,
+    onDocumentFocusInOrOut,
     onCompositionStart,
     onCompositionUpdate,
     onCompositionEnd,
