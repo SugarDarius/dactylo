@@ -6628,9 +6628,7 @@ describe('Dactylo export', () => {
       },
     })
 
-    expect(editor.export.toMarkdown()).toBe(
-      '## Title\n\nHello@user\\_1\n\n---',
-    )
+    expect(editor.export.toMarkdown()).toBe('## Title\n\nHello@user\\_1\n\n---')
     expect(
       editor.export.toMarkdown({
         resolveMentionsText: () => ({ user_1: 'Jane' }),
