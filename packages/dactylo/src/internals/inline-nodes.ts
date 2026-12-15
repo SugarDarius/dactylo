@@ -263,10 +263,14 @@ export function isDiscussableInlineNode(
  */
 export function getDiscussableInlineNodeText(
   node: DiscussableInlineNode,
+  mentionCharacter: string,
   resolvedMentionsTexts: Readonly<Record<string, string>>,
 ): string {
   if (isMentionNode(node)) {
-    return resolvedMentionsTexts[node.entity.id] ?? ''
+    return (
+      resolvedMentionsTexts[node.entity.id] ??
+      `${mentionCharacter}${node.entity.id}`
+    )
   }
   return node.text
 }

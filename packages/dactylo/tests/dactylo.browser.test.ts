@@ -5007,9 +5007,9 @@ describe('Dactylo blocks.tools.read', () => {
 describe('Dactylo discussions.tools', () => {
   const CREATED_AT = '2026-11-23T00:00:00.000Z'
 
-  function editorWithDiscussions() {
+  function editorWithDiscussions(mentions?: { character?: string }) {
     return makeEditor({
-      mentions: { enabled: true },
+      mentions: { enabled: true, ...mentions },
       initialContent: {
         blocks: [
           {
@@ -5077,7 +5077,7 @@ describe('Dactylo discussions.tools', () => {
       createdAt: CREATED_AT,
       id: 'thread-1',
       resolved: false,
-      text: 'Hello',
+      text: 'Hello@user-jane',
       updatedAt: null,
     })
   })
@@ -5094,6 +5094,14 @@ describe('Dactylo discussions.tools', () => {
       'thread-1',
       'thread-2',
     ])
+  })
+
+  test('list unresolved mentions fall back to the configured mention character plus entity id', () => {
+    const [thread] = editorWithDiscussions({
+      character: '#',
+    }).discussions.tools.list()
+
+    expect(thread?.text).toBe('Hello#user-jane')
   })
 
   test('list resolveMentionsText is called once with distinct entity ids', () => {
@@ -6599,7 +6607,9 @@ describe('Dactylo export', () => {
       },
     })
 
-    expect(editor.export.toMarkdown()).toBe('## Title\n\nHello\n\n---')
+    expect(editor.export.toMarkdown()).toBe(
+      '## Title\n\nHello@user\\_1\n\n---',
+    )
     expect(
       editor.export.toMarkdown({
         resolveMentionsText: () => ({ user_1: 'Jane' }),
@@ -6710,7 +6720,31 @@ describe('Dactylo export', () => {
     expect(afterType).toBe('Hi')
   })
 
-  test('toMarkdown named export does not poison the nameless cache', () => {
+  test('toMarkdown uses the configured mention character for unresolved mentions', () => {
+    const editor = makeEditor({
+      mentions: { character: '#' },
+      initialContent: {
+        blocks: [
+          {
+            ...exportBlockBase(),
+            content: [
+              exportTextNode('Hello '),
+              {
+                ...exportNodeBase(),
+                entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+                type: 'mention',
+              },
+            ],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+
+    expect(editor.export.toMarkdown()).toBe('Hello \\#user\\_1')
+  })
+
+  test('toMarkdown named export does not poison the unresolved-mention cache', () => {
     const editor = makeEditor({
       initialContent: {
         blocks: [
@@ -6730,14 +6764,14 @@ describe('Dactylo export', () => {
       },
     })
 
-    const nameless = editor.export.toMarkdown()
+    const unresolved = editor.export.toMarkdown()
     const named = editor.export.toMarkdown({
       resolveMentionsText: () => ({ user_1: 'Jane' }),
     })
 
-    expect(nameless).toBe('Hello ')
+    expect(unresolved).toBe('Hello @user\\_1')
     expect(named).toBe('Hello Jane')
-    expect(editor.export.toMarkdown()).toBe(nameless)
+    expect(editor.export.toMarkdown()).toBe(unresolved)
     expect(
       editor.export.toMarkdown({
         resolveMentionsText: () => ({ user_1: 'Janet' }),

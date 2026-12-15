@@ -49,7 +49,9 @@ describe('collectDiscussions', () => {
       paragraph([createTextNode({ text: 'Hello' }), createLineBreakNode()]),
     )
 
-    expect(collectDiscussions(state, { query: {} })).toEqual([])
+    expect(
+      collectDiscussions(state, { mentionCharacter: '@', query: {} }),
+    ).toEqual([])
   })
 
   test('groups one discussion across nodes and concatenates text in document order', () => {
@@ -65,7 +67,9 @@ describe('collectDiscussions', () => {
     const block = paragraph([hello, createLineBreakNode(), world])
     const state = documentWith(block)
 
-    expect(collectDiscussions(state, { query: {} })).toEqual([
+    expect(
+      collectDiscussions(state, { mentionCharacter: '@', query: {} }),
+    ).toEqual([
       {
         anchors: [
           { blockId: block.id, nodeId: hello.id },
@@ -93,7 +97,10 @@ describe('collectDiscussions', () => {
     const block = paragraph([first, second])
     const state = documentWith(block)
 
-    const collected = collectDiscussions(state, { query: {} })
+    const collected = collectDiscussions(state, {
+      mentionCharacter: '@',
+      query: {},
+    })
 
     expect(collected.map((item) => item.id)).toEqual(['thread-b', 'thread-a'])
     expect(collected[1]?.text).toBe('abc')
@@ -110,15 +117,16 @@ describe('collectDiscussions', () => {
     const state = documentWith(paragraph([node]))
 
     const unresolved = collectDiscussions(state, {
+      mentionCharacter: '@',
       query: { unresolved: true },
     })
-    const all = collectDiscussions(state, { query: {} })
+    const all = collectDiscussions(state, { mentionCharacter: '@', query: {} })
 
     expect(unresolved.map((item) => item.id)).toEqual(['open'])
     expect(all.map((item) => item.id)).toEqual(['open', 'done'])
   })
 
-  test('mentions contribute empty text unless resolveMentionsText is provided', () => {
+  test('unresolved mentions fall back to mentionCharacter plus entity id', () => {
     const mention = createMentionNode({
       discussions: [discussion('thread-1')],
       entity: { data: { name: 'Jane' }, id: 'user-jane' },
@@ -129,7 +137,12 @@ describe('collectDiscussions', () => {
     })
     const state = documentWith(paragraph([mention, after]))
 
-    expect(collectDiscussions(state, { query: {} })[0]?.text).toBe(' hello')
+    expect(
+      collectDiscussions(state, { mentionCharacter: '@', query: {} })[0]?.text,
+    ).toBe('@user-jane hello')
+    expect(
+      collectDiscussions(state, { mentionCharacter: '#', query: {} })[0]?.text,
+    ).toBe('#user-jane hello')
   })
 
   test('resolveMentionsText is called once with distinct entity ids', () => {
@@ -151,6 +164,7 @@ describe('collectDiscussions', () => {
     )
 
     const [collected] = collectDiscussions(state, {
+      mentionCharacter: '@',
       query: {},
       resolveMentionsText,
     })
@@ -173,6 +187,7 @@ describe('collectDiscussions', () => {
     const resolveMentionsText = vi.fn(() => ({ 'user-jane': 'Jane' }))
 
     const collected = collectDiscussions(state, {
+      mentionCharacter: '@',
       query: { unresolved: true },
       resolveMentionsText,
     })
@@ -197,7 +212,9 @@ describe('collectDiscussions', () => {
     )
 
     expect(
-      collectDiscussions(state, { query: {} }).map((item) => item.id),
+      collectDiscussions(state, { mentionCharacter: '@', query: {} }).map(
+        (item) => item.id,
+      ),
     ).toEqual(['thread-1', 'thread-2'])
   })
 
@@ -214,10 +231,17 @@ describe('collectDiscussions', () => {
 
     const [collected] = collectDiscussions(state, {
       id: 'done',
+      mentionCharacter: '@',
       query: {},
     })
 
-    expect(collectDiscussions(state, { id: 'missing', query: {} })).toEqual([])
+    expect(
+      collectDiscussions(state, {
+        id: 'missing',
+        mentionCharacter: '@',
+        query: {},
+      }),
+    ).toEqual([])
     expect(collected?.id).toBe('done')
     expect(collected?.text).toBe('done')
   })
@@ -231,6 +255,7 @@ describe('collectDiscussions', () => {
 
     const collected = collectDiscussions(state, {
       id: 'thread-b',
+      mentionCharacter: '@',
       query: {},
     })
 
@@ -252,6 +277,7 @@ describe('collectDiscussions', () => {
 
     const [collected] = collectDiscussions(state, {
       id: 'target',
+      mentionCharacter: '@',
       query: {},
       resolveMentionsText,
     })
