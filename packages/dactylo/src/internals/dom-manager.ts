@@ -106,10 +106,37 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether document focus is already on this editor, or on nothing.
+ * Whether this event target is inside a portaled popup (menu, listbox, dialog).
+ * Those render outside the composer root but still belong to composer surrounding shell:
+ * a toolbar dropdown must not blur the model selection.
+ */
+export function isPortaledPopupTarget(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  if (!element) {
+    return false
+  }
+
+  return (
+    element.closest('[role="menu"], [role="listbox"], [role="dialog"]') !== null
+  )
+}
+
+/**
+ * Whether it is safe to write the native caret/range onto `surface`.
  *
- * External controls (e.g sidebar inputs) must keep focus because
- * writing a contenteditable selection would steal it.
+ * Inside this editor, or on nothing (`body`): yes.
+ *
+ * Outside typing fields (sidebar inputs, textareas): no — writing would steal
+ * their caret.
+ *
+ * Toolbar buttons, portaled menus, and leftover focus guards: yes.
+ * The model selection is the source of truth.
+ * Painting reclaims the DOM caret after surrounding shell takes focus.
  */
 export function isFocusInsideEditor(surface: HTMLElement): boolean {
   const active = document.activeElement
@@ -121,7 +148,11 @@ export function isFocusInsideEditor(surface: HTMLElement): boolean {
     ? surface
     : (surface.closest(`[${EDITABLE_ATTR_NAME}]`) ?? surface)
 
-  return root.contains(active)
+  if (root.contains(active)) {
+    return true
+  }
+
+  return !isTypingTarget(active)
 }
 
 /**
