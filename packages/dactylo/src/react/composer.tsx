@@ -50,7 +50,7 @@ import type {
   InlineNodeJsonInput,
 } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
-import { isTypingTarget } from '../internals/dom-manager'
+import { isPortaledPopupTarget, isTypingTarget } from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import type { InlineDiscussion } from '../internals/inline-discussions'
@@ -2179,6 +2179,10 @@ export function useEditable() {
   })
 
   const onKeydown = useStableCallback((event: KeyboardEvent) => {
+    if (pointerDownAtRef.current === 'composer') {
+      pointerDownAtRef.current = 'editable'
+    }
+
     sendKeydown(event)
   })
 
@@ -2210,9 +2214,9 @@ export function useEditable() {
 
   /**
    * Drop the model selection only when focus left the composer (not another
-   * block, not toolbar / sidebar). A surrounding shell click often focuses a control
-   * whose `relatedTarget` is a portal, so `pointerdown` inside the root
-   * wins over `relatedTarget`.
+   * block, not toolbar / sidebar, not a portaled menu).
+   * A surrounding shell click often focuses a control whose `relatedTarget` is a portal,
+   * so `pointerdown` inside the root or a popup wins over `relatedTarget`.
    */
   const onFocusOut = useStableCallback((event: FocusEvent) => {
     const current = event.currentTarget
@@ -2235,7 +2239,43 @@ export function useEditable() {
       return
     }
 
+    if (isPortaledPopupTarget(next)) {
+      return
+    }
+
     blur()
+  })
+
+  /**
+   * Model selection is source of truth.
+   * After a portaled menu closes, DOM focus often lands on `body` or a leftover guard.
+   * Paint again unless a typing field (sidebar input) holds focus.
+   */
+  const reclaimDomSelection = useStableCallback(() => {
+    if (!editor.selection.tools.isFocused()) {
+      return
+    }
+
+    const editable = editableRef.current
+    const active = document.activeElement
+    if (editable && active instanceof Node && editable.contains(active)) {
+      return
+    }
+
+    if (isTypingTarget(active) || isPortaledPopupTarget(active)) {
+      return
+    }
+
+    const { selection } = editor.getContext()
+    if (isCursorSelection(selection)) {
+      editor.dom.commands.paintCaret()
+    } else if (isRangeSelection(selection)) {
+      editor.dom.commands.paintRange()
+    }
+
+    if (pointerDownAtRef.current === 'composer') {
+      pointerDownAtRef.current = 'editable'
+    }
   })
 
   /**
@@ -2243,8 +2283,9 @@ export function useEditable() {
    * Remembers whether the gesture started in the editable, composer chrome
    * (toolbar, sidebar), or outside.
    *
-   * Toolbar buttons `preventDefault` so the editable keeps DOM focus and the
-   * native range highlight. Typing targets (sidebar inputs) still take focus.
+   * Do not `preventDefault` here. Canceling `pointerdown` suppresses the
+   * compatibility `click` that menus and popovers need to open.
+   * Focus is blocked on `mousedown` instead.
    */
   const onPointerDown = useStableCallback((event: PointerEvent) => {
     pointerSelectingRef.current = true
@@ -2262,22 +2303,24 @@ export function useEditable() {
     }
 
     const root = editable.closest(`[${ROOT_ATTR_NAME}]`)
-    pointerDownAtRef.current = root?.contains(target) ? 'composer' : 'outside'
-
-    if (pointerDownAtRef.current === 'composer' && !isTypingTarget(target)) {
-      event.preventDefault()
-    }
+    pointerDownAtRef.current =
+      root?.contains(target) || isPortaledPopupTarget(target)
+        ? 'composer'
+        : 'outside'
   })
 
   /**
-   * Clears the click flag. Sync the DOM caret only when the gesture started
-   * in the editable — a toolbar click must not read a collapsed window
-   * selection back into the model and wipe a range.
+   * Clears the click flag, except a composer-chrome press: keep `'composer'`
+   * through the following `focusout` (portaled menu teardown) so we do not blur the model.
+   * Keydown or the next `pointerdown` ends the gesture.
+   * Sync the DOM caret only when the gesture started in the editable.
    */
   const onPointerUp = useStableCallback((event: PointerEvent) => {
     const startedInEditable = pointerDownAtRef.current === 'editable'
     pointerSelectingRef.current = false
-    pointerDownAtRef.current = 'outside'
+    if (pointerDownAtRef.current !== 'composer') {
+      pointerDownAtRef.current = 'outside'
+    }
 
     if (event.defaultPrevented || !startedInEditable) {
       return
@@ -2287,8 +2330,10 @@ export function useEditable() {
   })
 
   /**
-   * Safari applies focus on `mousedown`, not `pointerdown`. Same chrome rule:
-   * don't let toolbar buttons steal the editable's selection.
+   * Safari applies focus on `mousedown`, not `pointerdown`.
+   * Cancel default on surrounding shell that is not a typing target
+   * so toolbar buttons keep the  editable's caret and native range highlight.
+   * Sidebar inputs still focus.
    */
   const onMouseDown = useStableCallback((event: MouseEvent) => {
     if (
@@ -2355,6 +2400,8 @@ export function useEditable() {
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('selectionchange', onSelectionChange)
+    document.addEventListener('focusin', reclaimDomSelection)
+    document.addEventListener('focusout', reclaimDomSelection)
 
     /**
      * Attach a native DOM event handler for `beforeinput` as React build-in `onBeforeInput`
@@ -2392,6 +2439,8 @@ export function useEditable() {
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('selectionchange', onSelectionChange)
+      document.removeEventListener('focusin', reclaimDomSelection)
+      document.removeEventListener('focusout', reclaimDomSelection)
 
       editable.removeEventListener('beforeinput', onBeforeInput)
 
@@ -2422,6 +2471,7 @@ export function useEditable() {
     onMouseDown,
     onPointerUp,
     onSelectionChange,
+    reclaimDomSelection,
     onCompositionStart,
     onCompositionUpdate,
     onCompositionEnd,

@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, test } from 'vitest'
 
 import type { BlockId } from '../../src/internals/blocks'
-import { DOMManager } from '../../src/internals/dom-manager'
+import {
+  DOMManager,
+  isFocusInsideEditor,
+  isPortaledPopupTarget,
+  isTypingTarget,
+} from '../../src/internals/dom-manager'
 import type { NodeId } from '../../src/internals/inline-nodes'
 import { createCursor, createRange } from '../../src/internals/selection'
 import type { Selection } from '../../src/internals/selection'
@@ -133,6 +138,61 @@ describe('DOMManager', () => {
     await nextMicrotask()
 
     expect(caretOffset()).toBe(5)
+  })
+
+  test('paintCaretAt reclaims the caret when a toolbar button holds focus', async () => {
+    const editable = mountEditable()
+    const cursor = createCursor({
+      blockId: BLOCK_ID,
+      nodeId: NODE_ID,
+      offset: 5,
+    })
+
+    const manager = new DOMManager({
+      commitSelection: () => {
+        throw new Error('paint must not commit a selection')
+      },
+      getIMEComposingState: () => false,
+      getSelection: () => cursor,
+    })
+    manager.attach(editable)
+
+    const button = document.createElement('button')
+    document.body.append(button)
+    button.focus()
+
+    manager.paintCaretAt()
+    await nextMicrotask()
+
+    expect(caretOffset()).toBe(5)
+    expect(editable.contains(document.activeElement)).toBe(true)
+  })
+
+  test('paintCaretAt does not steal focus from an outside typing field', async () => {
+    const editable = mountEditable()
+    const cursor = createCursor({
+      blockId: BLOCK_ID,
+      nodeId: NODE_ID,
+      offset: 5,
+    })
+
+    const manager = new DOMManager({
+      commitSelection: () => {
+        throw new Error('paint must not commit a selection')
+      },
+      getIMEComposingState: () => false,
+      getSelection: () => cursor,
+    })
+    manager.attach(editable)
+
+    const textarea = document.createElement('textarea')
+    document.body.append(textarea)
+    textarea.focus()
+
+    manager.paintCaretAt()
+    await nextMicrotask()
+
+    expect(document.activeElement).toBe(textarea)
   })
 
   test('paintCaretAt cancel drops a stale paint before it flushes', async () => {
@@ -438,5 +498,137 @@ describe('DOMManager', () => {
     setDomCaret(editable, 2)
 
     expect(manager.getActiveRange()).toBeNull()
+  })
+})
+
+describe('isTypingTarget', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  test('returns false for null and non-node targets', () => {
+    expect(isTypingTarget(null)).toBe(false)
+    expect(isTypingTarget(window)).toBe(false)
+  })
+
+  test('returns false for toolbar buttons and icons inside them', () => {
+    const button = document.createElement('button')
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    button.append(icon)
+    document.body.append(button)
+
+    expect(isTypingTarget(button)).toBe(false)
+    expect(isTypingTarget(icon)).toBe(false)
+  })
+
+  test('returns false for button and submit inputs', () => {
+    const button = document.createElement('input')
+    button.type = 'button'
+    const submit = document.createElement('input')
+    submit.type = 'submit'
+
+    expect(isTypingTarget(button)).toBe(false)
+    expect(isTypingTarget(submit)).toBe(false)
+  })
+
+  test('returns true for text fields, selects, and nested contenteditables', () => {
+    const textarea = document.createElement('textarea')
+    const select = document.createElement('select')
+    const text = document.createElement('input')
+    text.type = 'text'
+    const checkbox = document.createElement('input')
+    checkbox.type = 'checkbox'
+    const editable = document.createElement('div')
+    editable.contentEditable = 'true'
+
+    expect(isTypingTarget(textarea)).toBe(true)
+    expect(isTypingTarget(select)).toBe(true)
+    expect(isTypingTarget(text)).toBe(true)
+    expect(isTypingTarget(checkbox)).toBe(true)
+    expect(isTypingTarget(editable)).toBe(true)
+  })
+})
+
+describe('isPortaledPopupTarget', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  test('returns false for null and ordinary toolbar controls', () => {
+    const button = document.createElement('button')
+    document.body.append(button)
+
+    expect(isPortaledPopupTarget(null)).toBe(false)
+    expect(isPortaledPopupTarget(button)).toBe(false)
+  })
+
+  test('returns true for menu items and nested icons', () => {
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    const item = document.createElement('div')
+    item.setAttribute('role', 'menuitem')
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    item.append(icon)
+    menu.append(item)
+    document.body.append(menu)
+
+    expect(isPortaledPopupTarget(menu)).toBe(true)
+    expect(isPortaledPopupTarget(item)).toBe(true)
+    expect(isPortaledPopupTarget(icon)).toBe(true)
+  })
+
+  test('returns true for listbox and dialog popups', () => {
+    const listbox = document.createElement('div')
+    listbox.setAttribute('role', 'listbox')
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    document.body.append(listbox, dialog)
+
+    expect(isPortaledPopupTarget(listbox)).toBe(true)
+    expect(isPortaledPopupTarget(dialog)).toBe(true)
+  })
+})
+
+describe('isFocusInsideEditor', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  test('returns true when nothing or the editor holds focus', () => {
+    const surface = document.createElement('div')
+    surface.setAttribute('dactylo-editable', '')
+    surface.contentEditable = 'true'
+    document.body.append(surface)
+
+    expect(isFocusInsideEditor(surface)).toBe(true)
+
+    surface.focus()
+    expect(isFocusInsideEditor(surface)).toBe(true)
+  })
+
+  test('returns false when an outside typing field holds focus', () => {
+    const surface = document.createElement('div')
+    surface.setAttribute('dactylo-editable', '')
+    const textarea = document.createElement('textarea')
+    document.body.append(surface, textarea)
+    textarea.focus()
+
+    expect(isFocusInsideEditor(surface)).toBe(false)
+  })
+
+  test('returns true when a toolbar button or portaled menu holds focus', () => {
+    const surface = document.createElement('div')
+    surface.setAttribute('dactylo-editable', '')
+    const button = document.createElement('button')
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    menu.tabIndex = 0
+    document.body.append(surface, button, menu)
+
+    button.focus()
+    expect(isFocusInsideEditor(surface)).toBe(true)
+
+    menu.focus()
+    expect(isFocusInsideEditor(surface)).toBe(true)
   })
 })
