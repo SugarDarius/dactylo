@@ -3935,6 +3935,7 @@ export class Dactylo {
             () =>
               collectDiscussions(this.#pipeline.context.state, {
                 query: { unresolved: opts?.query?.unresolved },
+                mentionCharacter: this.#config.mentions.character,
                 resolveMentionsText: opts?.resolveMentionsText,
               }),
             emptyArray<DiscussionWithContext>,
@@ -3965,6 +3966,7 @@ export class Dactylo {
                 this.#pipeline.context.state,
                 {
                   id,
+                  mentionCharacter: this.#config.mentions.character,
                   query: {},
                   resolveMentionsText: opts?.resolveMentionsText,
                 },
@@ -4123,7 +4125,7 @@ export class Dactylo {
             serializeDocumentToMarkdown(
               this.#pipeline.context.state,
               this.#documentMarkdownExportCache,
-              opts,
+              { ...opts, mentionCharacter: this.#config.mentions.character },
             ),
           () => '',
           { alwaysExecute: true, payload: { opts } },

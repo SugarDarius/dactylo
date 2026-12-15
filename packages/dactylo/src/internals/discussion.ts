@@ -110,13 +110,14 @@ export function collectMatchingDiscussableNodes(
 export function collectDiscussions(
   state: DocumentState,
   opts: {
+    mentionCharacter: string
     resolveMentionsText?: ResolveMentionsTextCallback
     query: CollectDiscussionsQuery
     /** When set, only this discussion id is collected. */
     id?: string
   },
 ): DiscussionWithContext[] {
-  const { resolveMentionsText, query, id } = opts
+  const { mentionCharacter, resolveMentionsText, query, id } = opts
   const { unresolved = false } = query
 
   const matches = (discussion: InlineDiscussion) => {
@@ -145,7 +146,11 @@ export function collectDiscussions(
   >()
 
   for (const { blockId, node } of matching) {
-    const text = getDiscussableInlineNodeText(node, mentionsTexts)
+    const text = getDiscussableInlineNodeText(
+      node,
+      mentionCharacter,
+      mentionsTexts,
+    )
     const anchor: DiscussionAnchor = {
       blockId,
       nodeId: node.id,

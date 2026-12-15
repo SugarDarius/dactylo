@@ -134,21 +134,27 @@ describe('serializeInlineNode', () => {
     expect(serializeInlineNode(createLineBreakNode(), cache())).toBe('\\\n')
   })
 
-  test('mentions contribute empty text unless mentionsText is provided', () => {
+  test('unresolved mentions fall back to mentionCharacter plus entity id', () => {
     const mention = createMentionNode({
       entity: { data: { name: 'Jane' }, id: 'user-jane' },
     })
-    const exportCache = cache()
 
-    expect(serializeInlineNode(mention, exportCache)).toBe('')
     expect(
-      serializeInlineNode(mention, exportCache, {
+      serializeInlineNode(mention, cache(), { mentionCharacter: '@' }),
+    ).toBe('@user-jane')
+    expect(
+      serializeInlineNode(mention, cache(), { mentionCharacter: '#' }),
+    ).toBe('\\#user-jane')
+    expect(
+      serializeInlineNode(mention, cache(), {
+        mentionCharacter: '@',
         mentionsText: { 'user-jane': 'Jane' },
         reuseStructuralCache: false,
       }),
     ).toBe('Jane')
     expect(
-      serializeInlineNode(mention, exportCache, {
+      serializeInlineNode(mention, cache(), {
+        mentionCharacter: '@',
         mentionsText: { 'user-jane': '**Jane**' },
         reuseStructuralCache: false,
       }),
@@ -298,7 +304,9 @@ describe('serializeDocumentToMarkdown', () => {
       }),
     ])
 
-    expect(serializeDocumentToMarkdown(state, cache())).toBe('')
+    expect(
+      serializeDocumentToMarkdown(state, cache(), { mentionCharacter: '@' }),
+    ).toBe('')
   })
 
   test('joins tight lists with one newline and other blocks with a blank line', () => {
@@ -322,9 +330,9 @@ describe('serializeDocumentToMarkdown', () => {
       }),
     ])
 
-    expect(serializeDocumentToMarkdown(state, cache())).toBe(
-      'Hello\n\n- a\n- b\n\nWorld',
-    )
+    expect(
+      serializeDocumentToMarkdown(state, cache(), { mentionCharacter: '@' }),
+    ).toBe('Hello\n\n- a\n- b\n\nWorld')
   })
 
   test('walks blockOrderById and skips missing ids', () => {
@@ -344,6 +352,7 @@ describe('serializeDocumentToMarkdown', () => {
         blockOrderById: [...state.blockOrderById, 'bl_missing' as BlockId],
       },
       cache(),
+      { mentionCharacter: '@' },
     )
 
     expect(markdown).toBe('A\n\nB')
@@ -357,8 +366,12 @@ describe('serializeDocumentToMarkdown', () => {
       }),
     ])
     const exportCache = cache()
-    const first = serializeDocumentToMarkdown(state, exportCache)
-    const second = serializeDocumentToMarkdown(state, exportCache)
+    const first = serializeDocumentToMarkdown(state, exportCache, {
+      mentionCharacter: '@',
+    })
+    const second = serializeDocumentToMarkdown(state, exportCache, {
+      mentionCharacter: '@',
+    })
 
     expect(first).toBe('Hello')
     expect(exportCache.state).toBe(state)
@@ -378,21 +391,27 @@ describe('serializeDocumentToMarkdown', () => {
     })
     const exportCache = cache()
     const beforeState = putBlocks(createDocumentState(), [first, second])
-    expect(serializeDocumentToMarkdown(beforeState, exportCache)).toBe('A\n\nB')
+    expect(
+      serializeDocumentToMarkdown(beforeState, exportCache, {
+        mentionCharacter: '@',
+      }),
+    ).toBe('A\n\nB')
 
     const mutatedFirst = {
       ...first,
       content: [textNode('A!')],
     }
     const afterState = putBlocks(createDocumentState(), [mutatedFirst, second])
-    const afterMarkdown = serializeDocumentToMarkdown(afterState, exportCache)
+    const afterMarkdown = serializeDocumentToMarkdown(afterState, exportCache, {
+      mentionCharacter: '@',
+    })
 
     expect(afterMarkdown).toBe('A!\n\nB')
     expect(exportCache.state).toBe(afterState)
     expect(exportCache.markdown).toBe(afterMarkdown)
   })
 
-  test('mentions contribute empty text unless resolveMentionsText is provided', () => {
+  test('unresolved mentions fall back to mentionCharacter plus entity id', () => {
     const mention = createMentionNode({
       entity: { data: { name: 'Jane' }, id: 'user-jane' },
     })
@@ -403,9 +422,15 @@ describe('serializeDocumentToMarkdown', () => {
       }),
     ])
 
-    expect(serializeDocumentToMarkdown(state, cache())).toBe('Hello !')
+    expect(
+      serializeDocumentToMarkdown(state, cache(), { mentionCharacter: '@' }),
+    ).toBe('Hello @user-jane!')
+    expect(
+      serializeDocumentToMarkdown(state, cache(), { mentionCharacter: '#' }),
+    ).toBe('Hello \\#user-jane!')
     expect(
       serializeDocumentToMarkdown(state, cache(), {
+        mentionCharacter: '@',
         resolveMentionsText: () => ({ 'user-jane': 'Jane' }),
       }),
     ).toBe('Hello Jane!')
@@ -432,6 +457,7 @@ describe('serializeDocumentToMarkdown', () => {
     )
 
     const markdown = serializeDocumentToMarkdown(state, cache(), {
+      mentionCharacter: '@',
       resolveMentionsText,
     })
 
@@ -450,12 +476,15 @@ describe('serializeDocumentToMarkdown', () => {
     const resolveMentionsText = vi.fn(() => ({}))
 
     expect(
-      serializeDocumentToMarkdown(state, cache(), { resolveMentionsText }),
+      serializeDocumentToMarkdown(state, cache(), {
+        mentionCharacter: '@',
+        resolveMentionsText,
+      }),
     ).toBe('Hello')
     expect(resolveMentionsText).not.toHaveBeenCalled()
   })
 
-  test('named export does not poison the nameless document cache', () => {
+  test('named export does not poison the unresolved-mention document cache', () => {
     const mention = createMentionNode({
       entity: { data: { name: 'Jane' }, id: 'user-jane' },
     })
@@ -466,21 +495,27 @@ describe('serializeDocumentToMarkdown', () => {
       }),
     ])
     const exportCache = cache()
-    const nameless = serializeDocumentToMarkdown(state, exportCache)
+    const unresolved = serializeDocumentToMarkdown(state, exportCache, {
+      mentionCharacter: '@',
+    })
     const named = serializeDocumentToMarkdown(state, exportCache, {
+      mentionCharacter: '@',
       resolveMentionsText: () => ({ 'user-jane': 'Jane' }),
     })
-    const namelessAgain = serializeDocumentToMarkdown(state, exportCache)
+    const unresolvedAgain = serializeDocumentToMarkdown(state, exportCache, {
+      mentionCharacter: '@',
+    })
     const renamed = serializeDocumentToMarkdown(state, exportCache, {
+      mentionCharacter: '@',
       resolveMentionsText: () => ({ 'user-jane': 'Janet' }),
     })
 
-    expect(nameless).toBe('Hello ')
+    expect(unresolved).toBe('Hello @user-jane')
     expect(named).toBe('Hello Jane')
-    expect(namelessAgain).toBe(nameless)
+    expect(unresolvedAgain).toBe(unresolved)
     expect(exportCache.state).toBe(state)
-    expect(exportCache.markdown).toBe(nameless)
+    expect(exportCache.markdown).toBe(unresolved)
     expect(renamed).toBe('Hello Janet')
-    expect(exportCache.markdown).toBe(nameless)
+    expect(exportCache.markdown).toBe(unresolved)
   })
 })
