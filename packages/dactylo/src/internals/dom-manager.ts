@@ -22,6 +22,7 @@ import {
 } from './selection'
 import type { RangeSelection, Selection, TextCursor } from './selection'
 import type { CancelCallback } from './types'
+import { isWebKitEditingEngine } from './utils'
 
 export function getSelectionFromEditable(
   editable: HTMLDivElement,
@@ -156,6 +157,42 @@ export function isFocusInsideEditor(surface: HTMLElement): boolean {
 }
 
 /**
+ * Browsers editing engines like Webkit (Safari) can leak caret to an ancestor host
+ * after a block using nested `contentEditable` surfaces is updated into the DOM.
+ *
+ * Engines like Blink (Chrome) must not take this path:
+ * toggling the ancestor's `contentEditable` on every caret paint breaks them.
+ */
+export function writeSelectionIntoNestedHost(
+  inner: HTMLElement,
+  write: () => void,
+): void {
+  const root = inner.hasAttribute(EDITABLE_ATTR_NAME)
+    ? inner
+    : inner.closest(`[${EDITABLE_ATTR_NAME}]`)
+
+  const isolate =
+    root instanceof HTMLElement &&
+    root !== inner &&
+    root.getAttribute('contenteditable') === 'true'
+
+  if (isolate && root instanceof HTMLElement) {
+    root.contentEditable = 'false'
+  }
+
+  try {
+    if (document.activeElement !== inner) {
+      inner.focus({ preventScroll: true })
+    }
+    write()
+  } finally {
+    if (isolate && root instanceof HTMLElement) {
+      root.contentEditable = 'true'
+    }
+  }
+}
+
+/**
  * Paints a collapsed caret at cursor position in the DOM
  * and focuses the `editable` element.
  */
@@ -196,7 +233,26 @@ export function paintCaretAt(editable: HTMLElement, cursor: TextCursor): void {
     return
   }
 
+  /** Detect if the caret is leaked on an ancestor host like `[dactylo-editable]`. */
+  const leaked =
+    document.activeElement !== editable ||
+    !domSelection.anchorNode ||
+    !editable.contains(domSelection.anchorNode)
+
+  if (isWebKitEditingEngine() && leaked) {
+    writeSelectionIntoNestedHost(editable, () => {
+      domSelection.setBaseAndExtent(
+        clamped.node,
+        clamped.offset,
+        clamped.node,
+        clamped.offset,
+      )
+    })
+    return
+  }
+
   const range = document.createRange()
+
   range.setStart(clamped.node, clamped.offset)
   range.collapse(true)
 
