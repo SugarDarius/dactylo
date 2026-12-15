@@ -71,6 +71,7 @@ describe('metadata aliases', () => {
     expectTypeOf(
       editor.nodes.commands.insertText,
     ).returns.toEqualTypeOf<boolean>()
+    expectTypeOf(editor.nodes.commands.delete).returns.toEqualTypeOf<boolean>()
 
     expectTypeOf<Extract<InsertBlockSpec, { type: 'heading' }>>().toExtend<{
       type: 'heading'
