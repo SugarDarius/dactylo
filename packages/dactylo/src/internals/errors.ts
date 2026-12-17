@@ -52,6 +52,9 @@ export type DactyloErrorCode =
   /** Failed to resolve a block in the document. */
   | 'UNKNOWN_BLOCK_IN_DOCUMENT'
 
+  /** Unexpected invariant violation in discussions. */
+  | 'DISCUSSIONS_INVARIANT_VIOLATION'
+
   /** Node is not found in the block. */
   | 'UNKNOWN_NODE_IN_BLOCK'
 

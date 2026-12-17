@@ -11,6 +11,8 @@ import {
 } from '../../src/internals/document'
 import { createEditorContext } from '../../src/internals/editor-context'
 import type { EditorContext } from '../../src/internals/editor-context'
+import { DactyloError } from '../../src/internals/errors'
+import { createInlineDiscussion } from '../../src/internals/inline-discussions'
 import {
   createLineBreakNode,
   createLinkNode,
@@ -454,6 +456,35 @@ describe('AddDiscussionOpsBuilder', () => {
 
     expect(intent.skipHistory).toBe(true)
   })
+
+  test('throws when the discussion id already exists in the document', () => {
+    const hello = createTextNode({
+      discussions: [createInlineDiscussion(DISCUSSION)],
+      text: 'hello',
+    })
+    const world = createTextNode({ text: 'world' })
+    const { block, context } = contextWithContent([hello, world])
+    const before = snapshot(context)
+
+    try {
+      builder.build(context, {
+        blockId: block.id,
+        from: 0,
+        nodeId: world.id,
+        discussion: DISCUSSION,
+        to: world.text.length,
+      })
+    } catch (error) {
+      expect(error).toBeInstanceOf(DactyloError)
+      expect(error instanceof DactyloError ? error.code : undefined).toBe(
+        'DISCUSSIONS_INVARIANT_VIOLATION',
+      )
+      expect(snapshot(context)).toEqual(before)
+      return
+    }
+
+    expect.unreachable('Expected build to throw')
+  })
 })
 
 describe('TransactionPipeline addDiscussion', () => {
@@ -699,5 +730,66 @@ describe('TransactionPipeline addDiscussion', () => {
     expect(worldAfter.discussions).toEqual([STAMPED])
 
     assertUndoRedo(pipeline, before)
+  })
+
+  test('throws when the discussion id already exists in the document', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+
+    const blockId = pipeline.insertBlock(
+      {
+        spec: {
+          content: [
+            { text: 'hello', type: 'text' },
+            { text: 'world', type: 'text' },
+          ],
+          type: 'paragraph',
+        },
+      },
+      'user',
+    )
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [hello, world] = nthInlineBlock(pipeline.context, 1).content
+    if (!hello || !world || !isTextNode(hello) || !isTextNode(world)) {
+      throw new Error('Expected hello / world text nodes')
+    }
+
+    pipeline.addDiscussion(
+      {
+        blockId,
+        from: 0,
+        nodeId: hello.id,
+        discussion: DISCUSSION,
+        to: hello.text.length,
+      },
+      'user',
+    )
+
+    const before = snapshot(pipeline.context)
+
+    try {
+      pipeline.addDiscussion(
+        {
+          blockId,
+          from: 0,
+          nodeId: world.id,
+          discussion: DISCUSSION,
+          to: world.text.length,
+        },
+        'user',
+      )
+    } catch (error) {
+      expect(error).toBeInstanceOf(DactyloError)
+      expect(error instanceof DactyloError ? error.code : undefined).toBe(
+        'DISCUSSIONS_INVARIANT_VIOLATION',
+      )
+      expect(snapshot(pipeline.context)).toEqual(before)
+      return
+    }
+
+    expect.unreachable('Expected addDiscussion to throw')
   })
 })

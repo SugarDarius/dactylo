@@ -5223,6 +5223,61 @@ describe('Dactylo addDiscussion', () => {
     expect(suffix.discussions).toEqual([])
     expect(middle.url).toEqual(docs.url)
   })
+
+  test('throws when the discussion id already exists in the document', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          { text: 'hello', type: 'text' },
+          { text: 'world', type: 'text' },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [hello, world] = nthInlineBlock(editor.getContext(), 1).content
+    if (!hello || !world || !isTextNode(hello) || !isTextNode(world)) {
+      throw new Error('Expected hello / world text nodes')
+    }
+
+    editor.nodes.commands.addDiscussion({
+      blockId,
+      from: 0,
+      nodeId: hello.id,
+      discussion,
+      to: hello.text.length,
+    })
+
+    const before = snapshot(editor.getContext())
+    const restoreErrorLog = silenceDactyloErrorLog()
+
+    try {
+      editor.nodes.commands.addDiscussion({
+        blockId,
+        from: 0,
+        nodeId: world.id,
+        discussion,
+        to: world.text.length,
+      })
+    } catch (error) {
+      expect(error).toBeInstanceOf(DactyloError)
+      expect(error instanceof DactyloError ? error.code : undefined).toBe(
+        'DISCUSSIONS_INVARIANT_VIOLATION',
+      )
+      expect(snapshot(editor.getContext())).toEqual(before)
+      return
+    } finally {
+      restoreErrorLog()
+    }
+
+    expect.unreachable('Expected addDiscussion to throw')
+  })
 })
 
 describe('Dactylo nodes.tools.read', () => {

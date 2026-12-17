@@ -1440,6 +1440,8 @@ export interface DactyloInlineNodesCommands {
    * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
    * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
    *
+   * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
+   *
    * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
    *
    * @example
@@ -3439,6 +3441,8 @@ export class Dactylo {
          *
          * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
          * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+         *
+         * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
          *
          * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
          */
