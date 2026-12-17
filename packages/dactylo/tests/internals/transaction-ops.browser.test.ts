@@ -581,17 +581,16 @@ describe('TransactionPipeline block commands', () => {
 
     const before = snapshot(pipeline.context)
 
-    expect(pipeline.duplicateBlock(sourceId, 'user')).toBe(true)
-
-    const order = pipeline.context.state.blockOrderById
-    // oxlint-disable-next-line prefer-destructuring
-    const cloneId = order[1]
+    const cloneId = pipeline.duplicateBlock(sourceId, 'user')
     if (!cloneId) {
       throw new Error('Expected a duplicated block')
     }
 
+    const order = pipeline.context.state.blockOrderById
+
     expect(order).toHaveLength(2)
     expect(order[0]).toBe(sourceId)
+    expect(order[1]).toBe(cloneId)
     expect(cloneId).not.toBe(sourceId)
     expect(blockTexts(pipeline.context)).toEqual(['Hello', 'Hello'])
     expect(requireCursor(pipeline.context).blockId).toBe(cloneId)

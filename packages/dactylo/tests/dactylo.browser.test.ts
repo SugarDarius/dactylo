@@ -1521,8 +1521,12 @@ describe('Dactylo blocks', () => {
     editor.blocks.commands.insert({ spec: { level: 1, type: 'heading' } })
 
     const paragraphId = nthInlineBlock(editor.getContext(), 0).id
-    expect(editor.blocks.commands.duplicate(paragraphId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(paragraphId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
+    expect(nthInlineBlock(editor.getContext(), 1).id).toBe(cloneId)
     expect(blockTexts(editor.getContext())).toEqual(['Hello', 'Hello', ''])
 
     expect(editor.blocks.commands.move(paragraphId, { type: 'end' })).toBe(true)
@@ -2951,7 +2955,10 @@ describe('Dactylo mentions', () => {
       events.push(event)
     })
 
-    expect(editor.blocks.commands.duplicate(sourceId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(sourceId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
     const clone = nthInlineBlock(editor.getContext(), 2)
     const mention = clone.content.find(isMentionNode)
@@ -2959,6 +2966,7 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a cloned mention node')
     }
 
+    expect(clone.id).toBe(cloneId)
     expect(clone.id).not.toBe(sourceId)
     const sourceBlock = editor.getContext().state.blocks.get(sourceId)
     const sourceMention =
@@ -2992,7 +3000,10 @@ describe('Dactylo mentions', () => {
     })
 
     const sourceId = firstInlineBlock(editor.getContext()).id
-    expect(editor.blocks.commands.duplicate(sourceId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(sourceId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
     const dividerId = editor.blocks.commands.insert({
       spec: { type: 'divider' },
@@ -3000,8 +3011,13 @@ describe('Dactylo mentions', () => {
     if (!dividerId) {
       throw new Error('Expected an inserted divider')
     }
-    expect(editor.blocks.commands.duplicate(dividerId)).toBe(true)
+    const duplicatedDividerId = editor.blocks.commands.duplicate(dividerId)
+    if (!duplicatedDividerId) {
+      throw new Error('Expected a duplicated divider')
+    }
 
+    expect(cloneId).not.toBe(sourceId)
+    expect(duplicatedDividerId).not.toBe(dividerId)
     expect(events).toEqual([])
   })
 })
@@ -6014,7 +6030,7 @@ describe('Dactylo read-only mode', () => {
       editor.blocks.commands.insert({ spec: { type: 'divider' } }),
     ).toBeNull()
     expect(editor.blocks.commands.delete(paragraphId)).toBe(false)
-    expect(editor.blocks.commands.duplicate(paragraphId)).toBe(false)
+    expect(editor.blocks.commands.duplicate(paragraphId)).toBeNull()
     expect(editor.blocks.commands.move(paragraphId, { type: 'end' })).toBe(
       false,
     )

@@ -1157,18 +1157,20 @@ export interface DactyloBlocksCommands {
 
   /**
    * Duplicates a {@link Block} by ID.
-   * Returns a boolean indicating whether the duplicate command was successful.
+   *
+   * Returns the {@link BlockId} of the duplicated block on success,
+   * or `null` if no ops were applied.
    *
    * @example
    * ```ts
-   * editor.blocks.commands.duplicate(blockId)
-   * editor.blocks.commands.duplicate(blockId, 'ai-agent')
+   * const cloneId = editor.blocks.commands.duplicate(blockId)
+   * const cloneId = editor.blocks.commands.duplicate(blockId, 'ai-agent')
    * ```
    */
   readonly duplicate: (
     blockId: BlockId,
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ) => boolean
+  ) => BlockId | null
 
   /**
    * Moves a {@link Block} by ID to a new document position.
@@ -3294,7 +3296,9 @@ export class Dactylo {
 
         /**
          * Duplicates a {@link Block} by ID.
-         * Returns a boolean indicating whether the patch command was successful.
+         *
+         * Returns the {@link BlockId} of the duplicated block on success,
+         * or `null` if no ops were applied.
          */
         duplicate: (
           blockId: BlockId,
@@ -3303,7 +3307,7 @@ export class Dactylo {
           this.#safeExecuteCommand(
             'blocks/duplicate',
             () => this.#pipeline.duplicateBlock(blockId, source),
-            negate,
+            nullish,
             { payload: { blockId, source } },
           ),
 

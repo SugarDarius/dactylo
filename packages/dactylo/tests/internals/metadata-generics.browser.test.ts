@@ -59,7 +59,7 @@ describe('metadata aliases', () => {
     expectTypeOf(editor.blocks.commands.delete).returns.toEqualTypeOf<boolean>()
     expectTypeOf(
       editor.blocks.commands.duplicate,
-    ).returns.toEqualTypeOf<boolean>()
+    ).returns.toEqualTypeOf<BlockId | null>()
     expectTypeOf(editor.blocks.commands.move).returns.toEqualTypeOf<boolean>()
     expectTypeOf(editor.blocks.commands.mutate)
       .parameter(1)

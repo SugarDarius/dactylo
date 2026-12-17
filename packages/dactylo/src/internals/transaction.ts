@@ -2812,21 +2812,24 @@ export class TransactionPipeline {
     return true
   }
 
-  /** Duplicates a {@link Block} by ID. */
+  /**
+   * Duplicates a {@link Block} by ID.
+   * Returns the ID of the cloned block.
+   */
   duplicateBlock(
     blockId: BlockId,
     source: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ): boolean {
+  ): BlockId | null {
     const tuple = this.#operationsEngine.buildDuplicateBlockOps(
       this.#context,
       blockId,
     )
 
     if (tuple === null) {
-      return false
+      return null
     }
 
-    const [intent, , mentions] = tuple
+    const [intent, cloneId, mentions] = tuple
 
     const { ops, label } = intent
     this.#commit(ops, {
@@ -2839,7 +2842,7 @@ export class TransactionPipeline {
       this.#notifyMentions(mentions, 'duplicate-block', source)
     }
 
-    return true
+    return cloneId
   }
 
   /** Moves a {@link Block} by ID to a new document position. */

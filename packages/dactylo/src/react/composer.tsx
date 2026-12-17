@@ -773,8 +773,8 @@ export function useDomActiveRange(): Range | null {
  *   read,
  * } = useBlocks()
  *
- * duplicate(blockId)
- * duplicate(blockId, 'ai-agent')
+ * const blockId = duplicate(blockId)
+ * const blockId = duplicate(blockId, 'ai-agent')
  *
  * move(blockId, { type: 'after', blockId: targetId })
  * move(blockId, { type: 'start' }, 'ai-agent')
