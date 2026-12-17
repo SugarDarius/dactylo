@@ -76,7 +76,7 @@ import { EventSource } from './internals/event-source'
 import type { HistoryEvent, HistoryStackOptions } from './internals/history'
 import type { IMECompositionEvent } from './internals/ime-composition-manager'
 import type { InlineBufferPointer } from './internals/inline-buffer'
-import type { InlineNode, NodeId } from './internals/inline-nodes'
+import type { InlineNode, MentionUID, NodeId } from './internals/inline-nodes'
 import type { MarkKey } from './internals/marks'
 import { extractMention } from './internals/mention'
 import type {
@@ -85,6 +85,7 @@ import type {
 } from './internals/mention'
 import type {
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
@@ -437,6 +438,7 @@ export type DactyloCommand =
   | 'blocks/patch'
 
   /** Inline nodes commands. */
+  | 'nodes/insert'
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
   | 'nodes/delete'
@@ -650,7 +652,7 @@ export interface DactyloEventsApi {
    * @example
    * ```ts
    * const unsub = editor.events.mentionDidCreated.subscribe((event) => {
-   *  console.log(event.blockId, event.nodeId, event.entity, event.metadata)
+   *  console.log(event.uid, event.entity, event.metadata)
    * })
    * ```
    */
@@ -1339,6 +1341,55 @@ export interface DactyloInlineNodesCommands {
   ) => boolean
 
   /**
+   * Inserts an {@link InlineNode} into a block from a spec.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * After a mention or line break, an empty unmarked {@link TextNode} is
+   * inserted when the next sibling is not already editable text, so the caret
+   * still has a typing surface.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```ts
+   * // Inserts a mention at the current caret.
+   * const nodeId = editor.nodes.commands.insert({
+   *   spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } },
+   * })
+   *
+   * // Inserts a line break at a snapshot selection (popovers, dialogs, …).
+   * const nodeId = editor.nodes.commands.insert(
+   *   { spec: { type: 'line_break' }, at: selection },
+   *   'user',
+   * )
+   *
+   * // Inserts a link at a specific offset.
+   * const nodeId = editor.nodes.commands.insert({
+   *   spec: { type: 'link', text: 'Dactylo', url: { href: 'https://example.com', title: '' } },
+   *   blockId,
+   *   nodeId,
+   *   offset: 0,
+   * })
+   * ```
+   */
+  readonly insert: (
+    opts: { spec: InsertInlineNodeSpec } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
    * Isolates a text run to its own {@link TextNode}.
    *
    * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
@@ -1506,25 +1557,26 @@ export interface DactyloMentionsTools {
   readonly getPointer: () => InlineBufferPointer | null
 
   /**
-   * Extracts a mention by it's node id from the {@link DocumentState}.
+   * Extracts a mention by its occurrence {@link MentionUID} from the {@link DocumentState}.
    *
    * Returns a {@link MentionWithContext} if found with the context around it.
    * Otherwise returns `null` if the mention is not found.
    *
    * 👉🏻 Use this tool if you want to get the mention's content and the context
    * around it to display in an email notification. Discussions are omitted.
+   * `uid` survives JSON import/export; kitchen node ids do not.
    *
    * Always executable: you can extract a mention no matter if the editor is editable or not.
    *
    * @example
    * ```ts
-   * const mention = editor.mentions.tools.extract(nodeId)
-   * const mention = editor.mentions.tools.extract(nodeId, { neighbors: 1 })
-   * const mention = editor.mentions.tools.extract(nodeId, { neighbors: { prev: 1, next: 2 } })
+   * const mention = editor.mentions.tools.extract(uid)
+   * const mention = editor.mentions.tools.extract(uid, { neighbors: 1 })
+   * const mention = editor.mentions.tools.extract(uid, { neighbors: { prev: 1, next: 2 } })
    * ```
    */
   readonly extract: (
-    nodeId: NodeId,
+    uid: MentionUID,
     query?: ExtractMentionQuery,
   ) => MentionWithContext | null
 }
@@ -3506,6 +3558,39 @@ export class Dactylo {
           ),
 
         /**
+         * Inserts an {@link InlineNode} into a block from a spec.
+         *
+         * Pass `blockId`, `nodeId`, and `offset` to insert at one
+         * {@link InlineNodeWithEditableText} and ignore the live selection.
+         * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+         *
+         * After a mention or line break, an empty unmarked {@link TextNode} is
+         * inserted when the next sibling is not already editable text, so the caret
+         * still has a typing surface.
+         *
+         * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+         */
+        insert: (
+          opts: { spec: InsertInlineNodeSpec } & (
+            | {
+                blockId: BlockId
+                nodeId: NodeId
+                offset: number
+              }
+            | {
+                at?: Selection | null
+              }
+          ),
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/insert',
+            () => this.#pipeline.insertInlineNode(opts, source),
+            nullish,
+            { payload: { opts, source } },
+          ),
+
+        /**
          * Inserts text into the document.
          *
          * Pass `blockId`, `nodeId`, and `offset` to write into one
@@ -3665,7 +3750,7 @@ export class Dactylo {
       },
       tools: {
         /**
-         * Extracts a mention by it's node id from the {@link DocumentState}.
+         * Extracts a mention by its occurrence {@link MentionUID} from the {@link DocumentState}.
          *
          * Returns a {@link MentionWithContext} if found with the context around it.
          * Otherwise returns `null` if the mention is not found.
@@ -3675,13 +3760,13 @@ export class Dactylo {
          * 👉🏻 Use this tool if you want to get the mention's content and the context
          * around it to display in an email notification. Discussions are omitted.
          */
-        extract: (nodeId: NodeId, query: ExtractMentionQuery = {}) =>
+        extract: (uid: MentionUID, query: ExtractMentionQuery = {}) =>
           this.#safeExecuteTool(
             'mentions/extract',
             () =>
               extractMention(
                 this.#pipeline.context.state,
-                nodeId,
+                uid,
                 this.#documentJsonExportCache,
                 query,
               ),

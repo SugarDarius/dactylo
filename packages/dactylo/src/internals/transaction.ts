@@ -44,7 +44,7 @@ import { IMECompositionManager } from './ime-composition-manager'
 import type { IMECompositionEvent } from './ime-composition-manager'
 import { InlineBuffer } from './inline-buffer'
 import type { InlineBufferEvent } from './inline-buffer'
-import type { MentionNode, NodeId } from './inline-nodes'
+import type { MentionNode, MentionUID, NodeId } from './inline-nodes'
 import { detectPlatformShortcut } from './keyboard'
 import type { MarkKey } from './marks'
 import type { Operation } from './operations'
@@ -52,6 +52,7 @@ import { buildReindexNumberedListItemsOps } from './operations-builder'
 import type {
   BuilderOpsIntent,
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   OperationsBuilderInitialMetadata,
@@ -603,11 +604,8 @@ export type EmojisTriggerBufferEvent = InlineBufferEvent<'emojis-trigger'>
 
 /** Event emitted when a mention that was created after a mention buffer was confirmed. */
 export interface MentionDidCreatedEvent {
-  /** {@link BlockId} where the mention was created. */
-  readonly blockId: BlockId
-
-  /** Created {@link MentionNode}'s node id. */
-  readonly nodeId: NodeId
+  /** {@link MentionUID} of the mention that was created. */
+  readonly uid: MentionUID
 
   /** Entity related to the mention that was created. */
   readonly entity: {
@@ -628,6 +626,7 @@ export interface MentionDidCreatedEvent {
   readonly from:
     | 'confirm-buffered-inline-mention'
     | 'insert-block'
+    | 'insert-node'
     | 'patch-block'
     | 'duplicate-block'
     | 'replace-document'
@@ -1649,12 +1648,7 @@ export class TransactionPipeline {
     })
 
     for (const group of mentionGroups) {
-      this.#notifyMentions(
-        group.blockId,
-        group.mentions,
-        'replace-document',
-        source,
-      )
+      this.#notifyMentions(group.mentions, 'replace-document', source)
     }
 
     return true
@@ -1713,18 +1707,16 @@ export class TransactionPipeline {
 
   /** Notifies the mentions that were created. */
   #notifyMentions(
-    blockId: BlockId,
     mentions: MentionNode[],
     from: MentionDidCreatedEvent['from'],
     source: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ): void {
     for (const mention of mentions) {
       this.#eventSources.mentionDidCreated.notify({
-        blockId,
         createdAt: mention.createdAt,
         entity: mention.entity,
         metadata: mention.metadata,
-        nodeId: mention.id,
+        uid: mention.uid,
         from,
         source,
       })
@@ -1803,12 +1795,7 @@ export class TransactionPipeline {
       syncInlineBuffers: false,
     })
 
-    this.#notifyMentions(
-      pointer.blockId,
-      [mention],
-      'confirm-buffered-inline-mention',
-      source,
-    )
+    this.#notifyMentions([mention], 'confirm-buffered-inline-mention', source)
 
     return true
   }
@@ -2960,7 +2947,7 @@ export class TransactionPipeline {
     })
 
     if (mentions !== null && mentions.length > 0) {
-      this.#notifyMentions(blockId, mentions, 'insert-block', source)
+      this.#notifyMentions(mentions, 'insert-block', source)
     }
 
     return blockId
@@ -2996,7 +2983,7 @@ export class TransactionPipeline {
     })
 
     if (mentions !== null && mentions.length > 0) {
-      this.#notifyMentions(opts.blockId, mentions, 'patch-block', source)
+      this.#notifyMentions(mentions, 'patch-block', source)
     }
 
     return true
@@ -3016,7 +3003,7 @@ export class TransactionPipeline {
       return false
     }
 
-    const [intent, cloneBlockId, mentions] = tuple
+    const [intent, , mentions] = tuple
 
     const { ops, label } = intent
     this.#commit(ops, {
@@ -3026,7 +3013,7 @@ export class TransactionPipeline {
     })
 
     if (mentions !== null && mentions.length > 0) {
-      this.#notifyMentions(cloneBlockId, mentions, 'duplicate-block', source)
+      this.#notifyMentions(mentions, 'duplicate-block', source)
     }
 
     return true
@@ -3233,6 +3220,43 @@ export class TransactionPipeline {
     })
 
     return ids
+  }
+
+  /**
+   * Inserts an {@link InlineNode} from a spec at an editable-text offset or the
+   * current selection.
+   *
+   * Returns the inserted node id, or `null` when no ops were applied.
+   */
+  insertInlineNode(
+    opts: { spec: InsertInlineNodeSpec } & (
+      | { blockId: BlockId; nodeId: NodeId; offset: number }
+      | { at?: Selection | null }
+    ),
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): NodeId | null {
+    const tuple = this.#operationsEngine.buildInsertInlineNodeOps(
+      this.#context,
+      opts,
+    )
+
+    if (tuple === null) {
+      return null
+    }
+
+    const [intent, nodeId, mentionGroups] = tuple
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('nodes', 'insert', label),
+      pushToHistory: true,
+      source,
+    })
+
+    for (const group of mentionGroups) {
+      this.#notifyMentions(group.mentions, 'insert-node', source)
+    }
+
+    return nodeId
   }
 
   /**

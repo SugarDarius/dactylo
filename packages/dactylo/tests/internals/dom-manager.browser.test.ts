@@ -7,6 +7,7 @@ import {
   isFocusInsideEditor,
   isPortaledPopupTarget,
   isTypingTarget,
+  shouldReclaimCaretOnFocusEvent,
 } from '../../src/internals/dom-manager'
 import type { NodeId } from '../../src/internals/inline-nodes'
 import { createCursor, createRange } from '../../src/internals/selection'
@@ -629,6 +630,44 @@ describe('isPortaledPopupTarget', () => {
 
     expect(isPortaledPopupTarget(listbox)).toBe(true)
     expect(isPortaledPopupTarget(dialog)).toBe(true)
+  })
+})
+
+describe('shouldReclaimCaretOnFocusEvent', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  test('returns true when focus lands on body or a leftover guard', () => {
+    expect(shouldReclaimCaretOnFocusEvent(document.body, null)).toBe(true)
+
+    const button = document.createElement('button')
+    document.body.append(button)
+
+    expect(shouldReclaimCaretOnFocusEvent(document.body, button)).toBe(true)
+  })
+
+  test('returns false when focus is moving to a typing field', () => {
+    const input = document.createElement('input')
+    input.type = 'url'
+    document.body.append(input)
+
+    expect(shouldReclaimCaretOnFocusEvent(document.body, input)).toBe(false)
+    expect(shouldReclaimCaretOnFocusEvent(input, null)).toBe(false)
+  })
+
+  test('returns false when focus is moving to a field inside a portaled dialog', () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const href = document.createElement('input')
+    href.type = 'url'
+    const text = document.createElement('input')
+    dialog.append(href, text)
+    document.body.append(dialog)
+
+    expect(shouldReclaimCaretOnFocusEvent(document.body, href)).toBe(false)
+    expect(shouldReclaimCaretOnFocusEvent(href, text)).toBe(false)
+    expect(shouldReclaimCaretOnFocusEvent(document.body, dialog)).toBe(false)
   })
 })
 

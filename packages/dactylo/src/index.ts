@@ -198,6 +198,7 @@ export {
   isFocusInsideEditor,
   isPortaledPopupTarget,
   isTypingTarget,
+  shouldReclaimCaretOnFocusEvent,
 } from './internals/dom-manager'
 export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
@@ -210,6 +211,7 @@ export type {
   InlineNodeWithEditableText,
   LinkNode,
   MentionNode,
+  MentionUID,
   NodeId,
   TextNode,
 } from './internals/inline-nodes'
@@ -248,6 +250,7 @@ export type {
 } from './internals/operations'
 export type {
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,

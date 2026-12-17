@@ -50,7 +50,11 @@ import type {
   InlineNodeJsonInput,
 } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
-import { isPortaledPopupTarget, isTypingTarget } from '../internals/dom-manager'
+import {
+  isPortaledPopupTarget,
+  isTypingTarget,
+  shouldReclaimCaretOnFocusEvent,
+} from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import type { InlineDiscussion } from '../internals/inline-discussions'
@@ -61,6 +65,7 @@ import type {
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
 import type {
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchMetadataPolicy,
@@ -1450,13 +1455,18 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insertText, isolateText, remove, read } = useInlineNodes()
+ * const { insert, insertText, isolateText, remove, read } = useInlineNodes()
  *
  * // commands
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
  * addDiscussion({ discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
  * addDiscussion({ at: selection, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ *
+ * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } })
+ * insert({ spec: { type: 'line_break' }, at: selection })
+ * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
+ * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
  *
  * insertText({ text: 'Hello' })
  * insertText({ text: '🎉', at: selection })
@@ -1500,6 +1510,22 @@ export function useInlineNodes() {
       },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.addDiscussion(opts, source),
+  )
+
+  const insert = useStableCallback(
+    (
+      opts: { spec: InsertInlineNodeSpec } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.insert(opts, source),
   )
 
   const insertText = useStableCallback(
@@ -1548,7 +1574,14 @@ export function useInlineNodes() {
     ) => editor.nodes.commands.delete(opts, source),
   )
 
-  return { addDiscussion, insertText, isolateText, read, remove } as const
+  return {
+    addDiscussion,
+    insert,
+    insertText,
+    isolateText,
+    read,
+    remove,
+  } as const
 }
 /**
  * Returns whether a mention is currently being buffered.
@@ -2260,9 +2293,11 @@ export function useEditable() {
    * Model selection is source of truth.
    *
    * After a portaled menu closes, DOM focus often lands on `body` or a leftover guard.
-   * Paint again unless a typing field (sidebar input) holds focus.
+   *
+   * Paint again unless a typing field (inputs, textareas, …) holds focus,
+   * or focus is moving into one: `activeElement` is `body` for a tick, and painting then steals the field.
    */
-  const onDocumentFocusInOrOut = useStableCallback(() => {
+  const onDocumentFocusInOrOut = useStableCallback((event: FocusEvent) => {
     if (!editor.selection.tools.isFocused()) {
       return
     }
@@ -2273,7 +2308,7 @@ export function useEditable() {
       return
     }
 
-    if (isTypingTarget(active) || isPortaledPopupTarget(active)) {
+    if (!shouldReclaimCaretOnFocusEvent(active, event.relatedTarget)) {
       return
     }
 

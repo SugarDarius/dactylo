@@ -19,6 +19,7 @@ import type {
   InlineNodeJsonInput,
 } from '../../src/internals/document-json-input'
 import {
+  generateMentionUID,
   isLineBreakNode,
   isLinkNode,
   isMentionNode,
@@ -159,6 +160,28 @@ describe('createInlineNodeFromJsonInput', () => {
       data: { email: 'jane@example.com' },
       id: 'user_1',
     })
+    expect(node.uid).toMatch(/^mn_[A-Za-z0-9_-]{21}$/u)
+  })
+
+  test('preserves a mention uid from JSON and mints a new node id', () => {
+    const uid = generateMentionUID()
+    const node = createInlineNodeFromJsonInput(
+      {
+        ...nodeBase(),
+        entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+        type: 'mention',
+        uid,
+      },
+      JSON_OPTS,
+    )
+
+    expect(isMentionNode(node)).toBe(true)
+    if (!isMentionNode(node)) {
+      return
+    }
+
+    expect(node.uid).toBe(uid)
+    expect(node.id.startsWith('nd_')).toBe(true)
   })
 
   test('mints a line break node', () => {

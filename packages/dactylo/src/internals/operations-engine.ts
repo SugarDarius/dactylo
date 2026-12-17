@@ -69,6 +69,8 @@ import {
   isTextNode,
 } from './inline-nodes'
 import type { InlineNode, MentionNode, NodeId } from './inline-nodes'
+import { InsertInlineNodeOpsBuilder } from './insert-inline-node-ops-builder'
+import type { InsertInlineNodeOpsInput } from './insert-inline-node-ops-builder'
 import {
   buildCursorInsertTextOps,
   InsertTextOpsBuilder,
@@ -242,6 +244,9 @@ export class OperationsEngine {
   /** Delete inline node ops builder. */
   readonly #deleteInlineNodeOpsBuilder: DeleteInlineNodeOpsBuilder
 
+  /** Insert inline node ops builder. */
+  readonly #insertInlineNodeOpsBuilder: InsertInlineNodeOpsBuilder
+
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
     this.#initialMetadata = options.initialMetadata
@@ -288,6 +293,9 @@ export class OperationsEngine {
     this.#removeDiscussionOpsBuilder = new RemoveDiscussionOpsBuilder()
 
     this.#deleteInlineNodeOpsBuilder = new DeleteInlineNodeOpsBuilder({
+      initialMetadata: this.#initialMetadata,
+    })
+    this.#insertInlineNodeOpsBuilder = new InsertInlineNodeOpsBuilder({
       initialMetadata: this.#initialMetadata,
     })
   }
@@ -2491,5 +2499,30 @@ export class OperationsEngine {
     input: DeleteInlineNodeOpsInput,
   ): BuilderOpsIntent | null {
     return this.#deleteInlineNodeOpsBuilder.build(context, input)
+  }
+
+  /**
+   * Builds operations to insert an {@link InlineNode} from a spec.
+   *
+   * Returns a tuple containing the operations, the created node id, and
+   * created {@link MentionNode}s grouped by block id.
+   */
+  buildInsertInlineNodeOps(
+    context: EditorContext,
+    input: InsertInlineNodeOpsInput,
+  ):
+    | [
+        BuilderOpsIntent,
+        NodeId,
+        { blockId: BlockId; mentions: MentionNode[] }[],
+      ]
+    | null {
+    const result = this.#insertInlineNodeOpsBuilder.buildInsert(context, input)
+
+    if (result === null) {
+      return null
+    }
+
+    return [result.intent, result.nodeId, result.mentionGroups]
   }
 }
