@@ -8,8 +8,10 @@ import type {
   HBM,
   InlineNodeJsonInput,
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   Metadata,
   NBM,
+  NodeId,
   PatchBlockSpec,
   PatchMetadataPolicy,
   PBM,
@@ -71,6 +73,28 @@ describe('metadata aliases', () => {
     expectTypeOf(
       editor.nodes.commands.insertText,
     ).returns.toEqualTypeOf<boolean>()
+    expectTypeOf(
+      editor.nodes.commands.insert,
+    ).returns.toEqualTypeOf<NodeId | null>()
+    expectTypeOf<Extract<InsertInlineNodeSpec, { type: 'text' }>>().toExtend<{
+      type: 'text'
+      text?: string
+      metadata?: TNM
+    }>()
+    expectTypeOf<Extract<InsertInlineNodeSpec, { type: 'link' }>>().toExtend<{
+      type: 'link'
+      text: string
+      url: { href: string; title: string }
+    }>()
+    expectTypeOf<
+      Extract<InsertInlineNodeSpec, { type: 'mention' }>
+    >().toExtend<{
+      type: 'mention'
+      entity: { id: string }
+    }>()
+    expectTypeOf<
+      Extract<InsertInlineNodeSpec, { type: 'line_break' }>
+    >().toExtend<{ type: 'line_break' }>()
     expectTypeOf(editor.nodes.commands.delete).returns.toEqualTypeOf<boolean>()
 
     expectTypeOf<Extract<InsertBlockSpec, { type: 'heading' }>>().toExtend<{

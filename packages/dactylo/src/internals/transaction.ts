@@ -47,6 +47,7 @@ import { buildReindexNumberedListItemsOps } from './operations-builder'
 import type {
   BuilderOpsIntent,
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   OperationsBuilderInitialMetadata,
@@ -617,6 +618,7 @@ export interface MentionDidCreatedEvent {
   readonly from:
     | 'confirm-buffered-inline-mention'
     | 'insert-block'
+    | 'insert-node'
     | 'patch-block'
     | 'duplicate-block'
     | 'replace-document'
@@ -3056,6 +3058,43 @@ export class TransactionPipeline {
     })
 
     return ids
+  }
+
+  /**
+   * Inserts an {@link InlineNode} from a spec at an editable-text offset or the
+   * current selection.
+   *
+   * Returns the inserted node id, or `null` when no ops were applied.
+   */
+  insertInlineNode(
+    opts: { spec: InsertInlineNodeSpec } & (
+      | { blockId: BlockId; nodeId: NodeId; offset: number }
+      | { at?: Selection | null }
+    ),
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): NodeId | null {
+    const tuple = this.#operationsEngine.buildInsertInlineNodeOps(
+      this.#context,
+      opts,
+    )
+
+    if (tuple === null) {
+      return null
+    }
+
+    const [intent, nodeId, mentionGroups] = tuple
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('nodes', 'insert', label),
+      pushToHistory: true,
+      source,
+    })
+
+    for (const group of mentionGroups) {
+      this.#notifyMentions(group.blockId, group.mentions, 'insert-node', source)
+    }
+
+    return nodeId
   }
 
   /**

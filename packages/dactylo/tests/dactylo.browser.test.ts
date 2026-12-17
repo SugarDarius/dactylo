@@ -4815,6 +4815,184 @@ describe('Dactylo nodes delete', () => {
   })
 })
 
+describe('Dactylo nodes insert', () => {
+  const jane = { data: { name: 'jane' }, id: 'jane' }
+
+  test('inserts at the live caret', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const before = snapshot(editor.getContext())
+
+    const nodeId = editor.nodes.commands.insert({
+      spec: { entity: jane, type: 'mention' },
+    })
+    if (!nodeId) {
+      throw new Error('Expected an inserted mention')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.content).toHaveLength(3)
+    const [_hello, mention, runway] = after.content
+    if (!mention || !isMentionNode(mention)) {
+      throw new Error('Expected the inserted mention')
+    }
+    if (!runway || !isTextNode(runway) || runway.text !== '') {
+      throw new Error('Expected an empty caret runway')
+    }
+    expect(mention.id).toBe(nodeId)
+    expect(requireCursor(editor.getContext()).nodeId).toBe(runway.id)
+
+    const undone = snapshot(editor.getContext())
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(snapshot(editor.getContext())).toEqual(undone)
+  })
+
+  test('inserts at an explicit offset', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const { blockId, nodeId } = requireCursor(editor.getContext())
+
+    const insertedId = editor.nodes.commands.insert({
+      blockId,
+      nodeId,
+      offset: 2,
+      spec: { text: 'X', type: 'text' },
+    })
+    if (!insertedId) {
+      throw new Error('Expected an inserted text node')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.content).toHaveLength(3)
+    const [prefix, inserted, suffix] = after.content
+    if (!prefix || !isTextNode(prefix) || prefix.text !== 'He') {
+      throw new Error('Expected He')
+    }
+    if (!inserted || !isTextNode(inserted) || inserted.text !== 'X') {
+      throw new Error('Expected X')
+    }
+    if (!suffix || !isTextNode(suffix) || suffix.text !== 'llo') {
+      throw new Error('Expected llo')
+    }
+    expect(inserted.id).toBe(insertedId)
+    expect(requireCursor(editor.getContext())).toMatchObject({
+      nodeId: inserted.id,
+      offset: 1,
+    })
+  })
+
+  test('inserts via at after blur', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const cursor = requireCursor(editor.getContext())
+    editor.selection.commands.blur()
+
+    const nodeId = editor.nodes.commands.insert({
+      at: {
+        __type: 'cursor',
+        anchor: { ...cursor, offset: cursor.offset },
+      },
+      spec: { type: 'line_break' },
+    })
+    if (!nodeId) {
+      throw new Error('Expected an inserted line break')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.content).toHaveLength(3)
+    const [_hello, lineBreak, runway] = after.content
+    if (!lineBreak || !isLineBreakNode(lineBreak)) {
+      throw new Error('Expected the inserted line break')
+    }
+    if (!runway || !isTextNode(runway) || runway.text !== '') {
+      throw new Error('Expected an empty caret runway')
+    }
+    expect(lineBreak.id).toBe(nodeId)
+    expect(requireCursor(editor.getContext()).nodeId).toBe(runway.id)
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(
+      editor.nodes.commands.insert(
+        { spec: { entity: jane, type: 'mention' } },
+        'ai-agent',
+      ),
+    ).not.toBeNull()
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+
+  test('events.mentionDidCreated fires with from insert-node', () => {
+    const editor = makeTypingEditor()
+    const events: MentionDidCreatedEvent[] = []
+    editor.events.mentionDidCreated.subscribe((event) => {
+      events.push(event)
+    })
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+
+    const nodeId = editor.nodes.commands.insert({
+      spec: { entity: jane, metadata: { bgColor: 'blue' }, type: 'mention' },
+    })
+    if (!nodeId) {
+      throw new Error('Expected an inserted mention')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    const mention = after.content.find(isMentionNode)
+    if (!mention) {
+      throw new Error('Expected the inserted mention')
+    }
+
+    expect(events).toEqual([
+      {
+        blockId: after.id,
+        createdAt: mention.createdAt,
+        entity: jane,
+        from: 'insert-node',
+        metadata: { bgColor: 'blue' },
+        nodeId: mention.id,
+        source: 'user',
+      },
+    ])
+  })
+
+  test('insert emits nodes/insert with the spec payload', () => {
+    const editor = makeTypingEditor()
+    const commands: DactyloCommandEvent[] = []
+    editor.events.commands.subscribe((event) => {
+      commands.push(event)
+    })
+    editor.selection.commands.focus()
+    const opts = { spec: { text: 'Hi', type: 'text' as const } }
+
+    const nodeId = editor.nodes.commands.insert(opts, 'ai-agent')
+    if (!nodeId) {
+      throw new Error('Expected an inserted text node')
+    }
+
+    expect(commands.at(-1)).toEqual(
+      expect.objectContaining({
+        command: 'nodes/insert',
+        payload: { opts, source: 'ai-agent' },
+        status: 'success',
+      }),
+    )
+  })
+})
+
 describe('Dactylo addDiscussion', () => {
   const discussion = { data: { pending: true }, id: 'discussion-1' }
   const stamped = {
@@ -5869,6 +6047,9 @@ describe('Dactylo read-only mode', () => {
       }),
     ).toBe(false)
     expect(editor.nodes.commands.insertText({ text: 'x' })).toBe(false)
+    expect(
+      editor.nodes.commands.insert({ spec: { text: 'x', type: 'text' } }),
+    ).toBeNull()
     expect(
       editor.nodes.commands.isolateText({
         metadata: { value: { fontSize: 24 } },

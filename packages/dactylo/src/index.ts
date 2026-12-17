@@ -248,6 +248,7 @@ export type {
 } from './internals/operations'
 export type {
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,

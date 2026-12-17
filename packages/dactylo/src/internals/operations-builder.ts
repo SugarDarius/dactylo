@@ -5,6 +5,7 @@ import type {
   HBM,
   LBNM,
   LNM,
+  MNED,
   MNM,
   NBM,
   PBM,
@@ -263,6 +264,58 @@ export type InsertBlockSpec = Relax<
 
       /** Metadata to attach. */
       readonly metadata?: DBM
+    }
+>
+
+/** Describes which inline node to create when inserting into a block. */
+export type InsertInlineNodeSpec = Relax<
+  | {
+      readonly type: 'text'
+
+      /** Text content. Defaults to an empty string. */
+      readonly text?: string
+
+      /** Marks decorating the text. */
+      readonly marks?: Partial<Marks>
+
+      /** Metadata to attach. */
+      readonly metadata?: TNM
+    }
+  | {
+      readonly type: 'link'
+
+      /** URL of the link. */
+      readonly url: {
+        readonly href: string
+        readonly title: string
+      }
+
+      /** Text content of the link. */
+      readonly text: string
+
+      /** Marks decorating the text. */
+      readonly marks?: Partial<Marks>
+
+      /** Metadata to attach. */
+      readonly metadata?: LNM
+    }
+  | {
+      readonly type: 'mention'
+
+      /** Entity related to the mention. */
+      readonly entity: {
+        readonly id: string
+        readonly data: MNED
+      }
+
+      /** Metadata to attach. */
+      readonly metadata?: MNM
+    }
+  | {
+      readonly type: 'line_break'
+
+      /** Metadata to attach. */
+      readonly metadata?: LBNM
     }
 >
 

@@ -85,6 +85,7 @@ import type {
 } from './internals/mention'
 import type {
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
@@ -433,6 +434,7 @@ export type DactyloCommand =
   | 'blocks/patch'
 
   /** Inline nodes commands. */
+  | 'nodes/insert'
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
   | 'nodes/delete'
@@ -1310,6 +1312,55 @@ export interface DactyloInlineNodesCommands {
   ) => boolean
 
   /**
+   * Inserts an {@link InlineNode} into a block from a spec.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * After a mention or line break, an empty unmarked {@link TextNode} is
+   * inserted when the next sibling is not already editable text, so the caret
+   * still has a typing surface.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```ts
+   * // Inserts a mention at the current caret.
+   * const nodeId = editor.nodes.commands.insert({
+   *   spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } },
+   * })
+   *
+   * // Inserts a line break at a snapshot selection (popovers, dialogs, …).
+   * const nodeId = editor.nodes.commands.insert(
+   *   { spec: { type: 'line_break' }, at: selection },
+   *   'user',
+   * )
+   *
+   * // Inserts a link at a specific offset.
+   * const nodeId = editor.nodes.commands.insert({
+   *   spec: { type: 'link', text: 'Dactylo', url: { href: 'https://example.com', title: '' } },
+   *   blockId,
+   *   nodeId,
+   *   offset: 0,
+   * })
+   * ```
+   */
+  readonly insert: (
+    opts: { spec: InsertInlineNodeSpec } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
    * Isolates a text run to its own {@link TextNode}.
    *
    * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
@@ -1477,7 +1528,7 @@ export interface DactyloMentionsTools {
   readonly getPointer: () => InlineBufferPointer | null
 
   /**
-   * Extracts a mention by it's node id from the {@link DocumentState}.
+   * Extracts a mention by its node id from the {@link DocumentState}.
    *
    * Returns a {@link MentionWithContext} if found with the context around it.
    * Otherwise returns `null` if the mention is not found.
@@ -3439,6 +3490,39 @@ export class Dactylo {
             'nodes/delete',
             () => this.#pipeline.deleteInlineNode(opts, source),
             negate,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Inserts an {@link InlineNode} into a block from a spec.
+         *
+         * Pass `blockId`, `nodeId`, and `offset` to insert at one
+         * {@link InlineNodeWithEditableText} and ignore the live selection.
+         * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+         *
+         * After a mention or line break, an empty unmarked {@link TextNode} is
+         * inserted when the next sibling is not already editable text, so the caret
+         * still has a typing surface.
+         *
+         * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+         */
+        insert: (
+          opts: { spec: InsertInlineNodeSpec } & (
+            | {
+                blockId: BlockId
+                nodeId: NodeId
+                offset: number
+              }
+            | {
+                at?: Selection | null
+              }
+          ),
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/insert',
+            () => this.#pipeline.insertInlineNode(opts, source),
+            nullish,
             { payload: { opts, source } },
           ),
 

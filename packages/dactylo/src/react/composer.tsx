@@ -61,6 +61,7 @@ import type {
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
 import type {
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchMetadataPolicy,
@@ -1445,13 +1446,18 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insertText, isolateText, remove, read } = useInlineNodes()
+ * const { insert, insertText, isolateText, remove, read } = useInlineNodes()
  *
  * // commands
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
  * addDiscussion({ discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
  * addDiscussion({ at: selection, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ *
+ * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } })
+ * insert({ spec: { type: 'line_break' }, at: selection })
+ * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
+ * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
  *
  * insertText({ text: 'Hello' })
  * insertText({ text: '🎉', at: selection })
@@ -1495,6 +1501,22 @@ export function useInlineNodes() {
       },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.addDiscussion(opts, source),
+  )
+
+  const insert = useStableCallback(
+    (
+      opts: { spec: InsertInlineNodeSpec } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.insert(opts, source),
   )
 
   const insertText = useStableCallback(
@@ -1543,7 +1565,14 @@ export function useInlineNodes() {
     ) => editor.nodes.commands.delete(opts, source),
   )
 
-  return { addDiscussion, insertText, isolateText, read, remove } as const
+  return {
+    addDiscussion,
+    insert,
+    insertText,
+    isolateText,
+    read,
+    remove,
+  } as const
 }
 /**
  * Returns whether a mention is currently being buffered.
