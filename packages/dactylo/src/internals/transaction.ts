@@ -2721,8 +2721,8 @@ export class TransactionPipeline {
           source: 'user',
         })
 
-        for (const { blockId, mention } of mentions) {
-          this.#notifyMentions(blockId, [mention], 'paste', 'user')
+        for (const { mention } of mentions) {
+          this.#notifyMentions([mention], 'paste', 'user')
         }
 
         return true
