@@ -52,6 +52,7 @@ import type {
   MutateBlockSpec,
   OperationsBuilderInitialMetadata,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from './operations-builder'
 import { OperationsEngine } from './operations-engine'
@@ -3083,6 +3084,40 @@ export class TransactionPipeline {
     }
 
     return nodeId
+  }
+
+  /**
+   * Patches an existing {@link InlineNode} in place based on the given spec.
+   * Returns `false` when the target is missing, the spec type does not match,
+   * or no ops were applied.
+   */
+  patchInlineNode(
+    opts: {
+      spec: PatchInlineNodeSpec
+      blockId: BlockId
+      nodeId: NodeId
+    },
+    source: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ): boolean {
+    const intent = this.#operationsEngine.buildPatchInlineNodeOps(
+      this.#context,
+      opts.blockId,
+      opts.nodeId,
+      opts.spec,
+    )
+
+    if (intent === null) {
+      return false
+    }
+
+    const { ops, label } = intent
+    this.#commit(ops, {
+      label: transactionPolicyLabel('nodes', label),
+      pushToHistory: true,
+      source,
+    })
+
+    return true
   }
 
   /**

@@ -89,6 +89,7 @@ import type {
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
 import type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'
@@ -435,6 +436,7 @@ export type DactyloCommand =
 
   /** Inline nodes commands. */
   | 'nodes/insert'
+  | 'nodes/patch'
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
   | 'nodes/delete'
@@ -1361,6 +1363,44 @@ export interface DactyloInlineNodesCommands {
     ),
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => NodeId | null
+
+  /**
+   * Patches an {@link InlineNode} in place based on the given spec.
+   *
+   * Metadata can be patched by providing the `metadata` property in the spec.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * Spec `type` must match the live node. A mismatch is a no-op.
+   *
+   * When the live selection sits in the patched node, offsets are clamped to
+   * the node's new text length.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```ts
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } },
+   *   blockId,
+   *   nodeId,
+   * })
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'link', url: { href: 'https://example.com', title: '' } },
+   *   blockId,
+   *   nodeId,
+   * })
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } },
+   *   blockId,
+   *   nodeId,
+   * }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
 
   /**
    * Isolates a text run to its own {@link TextNode}.
@@ -3532,6 +3572,35 @@ export class Dactylo {
             'nodes/insert',
             () => this.#pipeline.insertInlineNode(opts, source),
             nullish,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Patches an {@link InlineNode} in place based on the given spec.
+         *
+         * Metadata can be patched by providing the `metadata` property in the spec.
+         * By default metadata are replaced with the provided ones.
+         * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+         *
+         * Spec `type` must match the live node. A mismatch is a no-op.
+         *
+         * When the live selection sits in the patched node, offsets are clamped to
+         * the node's new text length.
+         *
+         * Returns a boolean indicating whether the patch command was successful.
+         */
+        patch: (
+          opts: {
+            spec: PatchInlineNodeSpec
+            blockId: BlockId
+            nodeId: NodeId
+          },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/patch',
+            () => this.#pipeline.patchInlineNode(opts, source),
+            negate,
             { payload: { opts, source } },
           ),
 

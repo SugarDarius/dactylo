@@ -9,10 +9,14 @@ import type {
   InlineNodeJsonInput,
   InsertBlockSpec,
   InsertInlineNodeSpec,
+  LBNM,
+  LNM,
   Metadata,
+  MNM,
   NBM,
   NodeId,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
   PBM,
   TextNodeJsonInput,
@@ -95,6 +99,34 @@ describe('metadata aliases', () => {
     expectTypeOf<
       Extract<InsertInlineNodeSpec, { type: 'line_break' }>
     >().toExtend<{ type: 'line_break' }>()
+    expectTypeOf(editor.nodes.commands.patch).parameter(0).toExtend<{
+      spec: PatchInlineNodeSpec
+      blockId: unknown
+      nodeId: unknown
+    }>()
+    expectTypeOf(editor.nodes.commands.patch).returns.toEqualTypeOf<boolean>()
+    expectTypeOf<Extract<PatchInlineNodeSpec, { type: 'text' }>>().toExtend<{
+      type: 'text'
+      text?: string
+      metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+    }>()
+    expectTypeOf<Extract<PatchInlineNodeSpec, { type: 'link' }>>().toExtend<{
+      type: 'link'
+      text?: string
+      url?: { href: string; title: string }
+      metadata?: { value: LNM; policy?: PatchMetadataPolicy }
+    }>()
+    expectTypeOf<Extract<PatchInlineNodeSpec, { type: 'mention' }>>().toExtend<{
+      type: 'mention'
+      entity?: { id: string }
+      metadata?: { value: MNM; policy?: PatchMetadataPolicy }
+    }>()
+    expectTypeOf<
+      Extract<PatchInlineNodeSpec, { type: 'line_break' }>
+    >().toExtend<{
+      type: 'line_break'
+      metadata?: { value: LBNM; policy?: PatchMetadataPolicy }
+    }>()
     expectTypeOf(editor.nodes.commands.delete).returns.toEqualTypeOf<boolean>()
 
     expectTypeOf<Extract<InsertBlockSpec, { type: 'heading' }>>().toExtend<{
@@ -205,6 +237,40 @@ describe('metadata aliases', () => {
         // @ts-expect-error patch metadata is { value, policy? }, not the bag
         metadata: { source: 'import' },
         type: 'paragraph',
+      },
+    })
+  })
+
+  test('node patch metadata is { value, policy? }, not the bag', () => {
+    const editor = new Dactylo()
+    const [blockId] = editor.getContext().state.blockOrderById
+    if (!blockId) {
+      throw new Error('Expected the initial paragraph')
+    }
+    const block = editor.getContext().state.blocks.get(blockId)
+    if (!block || !isParagraphBlock(block)) {
+      throw new Error('Expected the initial paragraph')
+    }
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected the empty text node')
+    }
+
+    editor.nodes.commands.patch({
+      blockId,
+      nodeId: node.id,
+      spec: {
+        metadata: { policy: 'merge', value: { source: 'import' } },
+        type: 'text',
+      },
+    })
+    editor.nodes.commands.patch({
+      blockId,
+      nodeId: node.id,
+      spec: {
+        // @ts-expect-error patch metadata is { value, policy? }, not the bag
+        metadata: { source: 'import' },
+        type: 'text',
       },
     })
   })

@@ -68,6 +68,7 @@ import type {
   InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from '../internals/operations-builder'
 import type { ResolveMentionsTextCallback } from '../internals/resolve-mentions-text'
@@ -1450,7 +1451,7 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insert, insertText, isolateText, remove, read } = useInlineNodes()
+ * const { insert, insertText, isolateText, patch, remove, read } = useInlineNodes()
  *
  * // commands
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
@@ -1462,6 +1463,10 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  * insert({ spec: { type: 'line_break' }, at: selection })
  * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
  * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
+ *
+ * patch({ spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } }, blockId, nodeId })
+ * patch({ spec: { type: 'link', url: { href: 'https://example.com', title: '' } }, blockId, nodeId })
+ * patch({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } }, blockId, nodeId }, 'ai-agent')
  *
  * insertText({ text: 'Hello' })
  * insertText({ text: '🎉', at: selection })
@@ -1523,6 +1528,13 @@ export function useInlineNodes() {
     ) => editor.nodes.commands.insert(opts, source),
   )
 
+  const patch = useStableCallback(
+    (
+      opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.patch(opts, source),
+  )
+
   const insertText = useStableCallback(
     (
       opts:
@@ -1574,6 +1586,7 @@ export function useInlineNodes() {
     insert,
     insertText,
     isolateText,
+    patch,
     read,
     remove,
   } as const
