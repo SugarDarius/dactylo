@@ -1,6 +1,7 @@
 # Dactylo
 
 A headless, block-based rich-text markdown editor. The document is a list of blocks and inline nodes trees, and every edit — keyboard, UI, or an AI agent — goes through the same transactional pipeline.
+Developers just focus on the UI and UX in their app.
 
 Users write in a familiar editor. Underneath, Dactylo keeps a typed document you can query, mutate, undo, and render yourself. Just type™.
 
@@ -264,7 +265,6 @@ export function Editor() {
 | Blocks API                   | ✅ **Done**        | Mutate and reads blocks                                                                                     |
 | Inline nodes API             | 🚧 **In Progress** | Mutate and reads inline nodes                                                                               |
 | Insert text API              | ✅ **Done**        | Insert text anywhere you can                                                                                |
-| Insert link API              | 🚧 **In Progress** | Insert link anywhere you can                                                                                |
 | Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                             |
 | Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                            |
 | Export JSON and Markdown API | ✅ **Done**        | Export document state as JSON and Markdown                                                                  |
