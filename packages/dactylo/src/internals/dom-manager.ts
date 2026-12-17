@@ -128,6 +128,27 @@ export function isPortaledPopupTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether a document `focusin` / `focusout` should write the model caret
+ * back into the editable.
+ *
+ * Skip when focus is on, or moving to, a typing field or portaled popup.
+ * During that move `document.activeElement` is often `body` for a tick.
+ *
+ * Painting then would steal focus and the field never receives it.
+ */
+export function shouldReclaimCaretOnFocusEvent(
+  active: EventTarget | null,
+  relatedTarget: EventTarget | null,
+): boolean {
+  return !(
+    isTypingTarget(active) ||
+    isPortaledPopupTarget(active) ||
+    isTypingTarget(relatedTarget) ||
+    isPortaledPopupTarget(relatedTarget)
+  )
+}
+
+/**
  * Whether it is safe to write the native caret/range onto `surface`.
  *
  * Inside this editor, or on nothing (`body`): yes.

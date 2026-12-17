@@ -50,7 +50,11 @@ import type {
   InlineNodeJsonInput,
 } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
-import { isPortaledPopupTarget, isTypingTarget } from '../internals/dom-manager'
+import {
+  isPortaledPopupTarget,
+  isTypingTarget,
+  shouldReclaimCaretOnFocusEvent,
+} from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import type { InlineDiscussion } from '../internals/inline-discussions'
@@ -2279,9 +2283,11 @@ export function useEditable() {
    * Model selection is source of truth.
    *
    * After a portaled menu closes, DOM focus often lands on `body` or a leftover guard.
-   * Paint again unless a typing field (sidebar input) holds focus.
+   *
+   * Paint again unless a typing field (inputs, textareas, …) holds focus,
+   * or focus is moving into one: `activeElement` is `body` for a tick, and painting then steals the field.
    */
-  const onDocumentFocusInOrOut = useStableCallback(() => {
+  const onDocumentFocusInOrOut = useStableCallback((event: FocusEvent) => {
     if (!editor.selection.tools.isFocused()) {
       return
     }
@@ -2292,7 +2298,7 @@ export function useEditable() {
       return
     }
 
-    if (isTypingTarget(active) || isPortaledPopupTarget(active)) {
+    if (!shouldReclaimCaretOnFocusEvent(active, event.relatedTarget)) {
       return
     }
 

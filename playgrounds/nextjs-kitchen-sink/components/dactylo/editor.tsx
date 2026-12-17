@@ -80,6 +80,7 @@ import {
   Heading5,
   Heading6,
   Italic,
+  Link,
   List,
   ListOrdered,
   Lock,
@@ -698,6 +699,111 @@ export function FontColorMenu() {
   )
 }
 
+export function InsertLinkButton() {
+  const canEdit = useCanEdit()
+  const selection = useSelection()
+  const { insert } = useInlineNodes()
+  const [open, setOpen] = useState(false)
+  const [selectionAt, setSelectionAt] = useState<Selection | null>(null)
+  const [href, setHref] = useState('')
+  const [text, setText] = useState('')
+
+  return (
+    <Popover
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          setSelectionAt(selection)
+        } else {
+          setHref('')
+          setText('')
+        }
+        setOpen(nextOpen)
+      }}
+      open={open}
+    >
+      <Tooltip>
+        <PopoverTrigger
+          disabled={!canEdit}
+          render={
+            <TooltipTrigger
+              render={
+                <Button
+                  disabled={!canEdit}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
+                  size='icon'
+                  variant='ghost'
+                >
+                  <Link className='size-3.5' />
+                </Button>
+              }
+            />
+          }
+        />
+        <TooltipContent>Insert link</TooltipContent>
+      </Tooltip>
+      <PopoverContent align='start'>
+        <form
+          className='flex flex-col gap-2.5'
+          onSubmit={(event) => {
+            event.preventDefault()
+            const url = href.trim()
+            if (url.length === 0) {
+              return
+            }
+
+            insert({
+              at: selectionAt,
+              spec: {
+                text: text.trim() || url,
+                type: 'link',
+                url: { href: url, title: '' },
+              },
+            })
+            setOpen(false)
+            setHref('')
+            setText('')
+          }}
+        >
+          <label className='flex flex-col gap-1'>
+            <span>URL</span>
+            <Input
+              autoComplete='off'
+              autoFocus={true}
+              name='href'
+              onChange={(event) => {
+                setHref(event.target.value)
+              }}
+              placeholder='https://'
+              required={true}
+              type='url'
+              value={href}
+            />
+          </label>
+          <label className='flex flex-col gap-1'>
+            <span>
+              Text <span className='text-muted-foreground'>(optional)</span>
+            </span>
+            <Input
+              autoComplete='off'
+              name='text'
+              onChange={(event) => {
+                setText(event.target.value)
+              }}
+              placeholder='Link text'
+              value={text}
+            />
+          </label>
+          <Button size='sm' type='submit'>
+            Insert
+          </Button>
+        </form>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 const COMMAND_GROUPS = ['Basic Blocks', 'Lists', 'Advanced'] as const
 
 export type CommandItem = {
@@ -1239,6 +1345,7 @@ export function Toolbar() {
           </DropdownMenu>
           <EmojiPickerButton />
           <FontColorMenu />
+          <InsertLinkButton />
         </div>
         <Separator orientation='vertical' />
         <div className='flex items-center'>
