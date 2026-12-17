@@ -15,7 +15,7 @@ import {
   serializeInlineNodeToJson,
 } from './document-json-output'
 import { isMentionNode } from './inline-nodes'
-import type { NodeId } from './inline-nodes'
+import type { MentionUID } from './inline-nodes'
 import { assertNever, nonNegativeNumber, omit } from './utils'
 
 /** Inline node JSON output without `discussions`. */
@@ -47,8 +47,8 @@ export type NeighborBlockJsonOutputWithoutDiscussions =
  *  - Adjacent blocks in document tree, up to the requested radius.
  *
  * Owned model properties (`id`, `posKey`, `parentId`, `__type`) are omitted.
- * Dates are ISO strings. Inline `discussions` are omitted throughout
- * (the mention, its owning block, and neighbors).
+ * `uid` is kept and dates are ISO strings.
+ * Inline `discussions` are omitted throughout (the mention, its owning block, and neighbors).
  */
 export interface MentionWithContext extends Omit<
   MentionNodeJsonOutput,
@@ -203,7 +203,7 @@ export function resolveMentionBlockNeighborsAt(
 }
 
 /**
- * Extracts a mention by its node's ID from {@link DocumentState}
+ * Extracts a mention by its {@link MentionUID} from {@link DocumentState}
  * and gets the neighbor blocks based on the {@link ExtractMentionQuery} parameter.
  *
  * Returns a JSON {@link MentionWithContext} if found, otherwise `null`.
@@ -213,7 +213,7 @@ export function resolveMentionBlockNeighborsAt(
  */
 export function extractMention(
   state: DocumentState,
-  nodeId: NodeId,
+  uid: MentionUID,
   cache: DocumentJsonExportCache,
   query: ExtractMentionQuery = {},
 ): MentionWithContext | null {
@@ -231,7 +231,7 @@ export function extractMention(
     }
 
     for (const [index, node] of block.content.entries()) {
-      if (!isMentionNode(node) || node.id !== nodeId) {
+      if (!isMentionNode(node) || node.uid !== uid) {
         continue
       }
 

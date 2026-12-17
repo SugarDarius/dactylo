@@ -211,6 +211,7 @@ export type {
   InlineNodeWithEditableText,
   LinkNode,
   MentionNode,
+  MentionUID,
   NodeId,
   TextNode,
 } from './internals/inline-nodes'

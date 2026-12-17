@@ -44,6 +44,7 @@ import type {
 import { DactyloError } from '../src/internals/errors'
 import type { HistoryEvent } from '../src/internals/history'
 import {
+  generateMentionUID,
   generateNodeId,
   isDiscussableInlineNode,
   isInlineNodeWithEditableText,
@@ -796,12 +797,11 @@ describe('Dactylo document', () => {
 
     expect(events).toEqual([
       {
-        blockId: inserted.id,
         createdAt: mention.createdAt,
         entity,
         from: 'replace-document',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2253,10 +2253,11 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a mention node')
     }
 
-    const extracted = editor.mentions.tools.extract(node.id)
+    const extracted = editor.mentions.tools.extract(node.uid)
     const json = editor.export.toJSON()
 
     expect(extracted).not.toHaveProperty('id')
+    expect(extracted?.uid).toBe(node.uid)
     expect(extracted).not.toHaveProperty('discussions')
     expect(extracted?.type).toBe('mention')
     expect(extracted?.entity).toEqual(entity)
@@ -2271,10 +2272,15 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a paragraph export')
     }
     expect(exportedBlock.content[0]).toHaveProperty('discussions')
+    const exportedMention = exportedBlock.content.find(
+      (inline) => inline.type === 'mention',
+    )
+    expect(exportedMention).toHaveProperty('uid', node.uid)
+    expect(exportedMention).not.toHaveProperty('id')
 
     editor.setEditable(false)
-    expect(editor.mentions.tools.extract(node.id)?.type).toBe('mention')
-    expect(editor.mentions.tools.extract(generateNodeId())).toBeNull()
+    expect(editor.mentions.tools.extract(node.uid)?.type).toBe('mention')
+    expect(editor.mentions.tools.extract(generateMentionUID())).toBeNull()
   })
 
   test('extract includes neighboring blocks when requested', () => {
@@ -2293,7 +2299,7 @@ describe('Dactylo mentions', () => {
     hardBreak(editor)
     typeText(editor, 'after')
 
-    const extracted = editor.mentions.tools.extract(node.id, { neighbors: 1 })
+    const extracted = editor.mentions.tools.extract(node.uid, { neighbors: 1 })
     const json = editor.export.toJSON()
 
     expect(extracted?.neighbors.prev).toEqual([])
@@ -2308,6 +2314,29 @@ describe('Dactylo mentions', () => {
       omitBlockDiscussions(exportedNeighbor),
     )
     expect(extracted?.neighbors.next[0]).not.toBe(exportedNeighbor)
+  })
+
+  test('extract finds a mention by uid after JSON import on another editor', () => {
+    const editor = makeMentionsEditor()
+    editor.selection.commands.focus()
+    typeMentionQuery(editor, 'john')
+    expect(editor.mentions.commands.confirm({ entity })).toBe(true)
+
+    const node = firstInlineBlock(editor.getContext()).content.find(
+      isMentionNode,
+    )
+    if (!node) {
+      throw new Error('Expected a mention node')
+    }
+
+    const imported = makeMentionsEditor({
+      initialContent: editor.export.toJSON(),
+    })
+    const extracted = imported.mentions.tools.extract(node.uid)
+
+    expect(extracted?.uid).toBe(node.uid)
+    expect(extracted?.entity).toEqual(entity)
+    expect(extracted?.type).toBe('mention')
   })
 
   test('confirm and dismiss return false when no buffer is active', () => {
@@ -2634,12 +2663,11 @@ describe('Dactylo mentions', () => {
 
     expect(events).toEqual([
       {
-        blockId: block.id,
         createdAt: mention.createdAt,
         entity,
         from: 'confirm-buffered-inline-mention',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2743,12 +2771,11 @@ describe('Dactylo mentions', () => {
 
     expect(events).toEqual([
       {
-        blockId,
         createdAt: mention.createdAt,
         entity,
         from: 'insert-block',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2786,23 +2813,22 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected two mention nodes')
     }
 
+    expect(first.uid).not.toBe(second.uid)
     expect(events).toEqual([
       {
-        blockId,
         createdAt: first.createdAt,
         entity,
         from: 'insert-block',
         metadata: {},
-        nodeId: first.id,
+        uid: first.uid,
         source: 'ai-agent',
       },
       {
-        blockId,
         createdAt: second.createdAt,
         entity: other,
         from: 'insert-block',
         metadata: {},
-        nodeId: second.id,
+        uid: second.uid,
         source: 'ai-agent',
       },
     ])
@@ -2856,12 +2882,11 @@ describe('Dactylo mentions', () => {
 
     expect(events).toEqual([
       {
-        blockId,
         createdAt: mention.createdAt,
         entity,
         from: 'patch-block',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2935,14 +2960,22 @@ describe('Dactylo mentions', () => {
     }
 
     expect(clone.id).not.toBe(sourceId)
+    const sourceBlock = editor.getContext().state.blocks.get(sourceId)
+    const sourceMention =
+      sourceBlock && 'content' in sourceBlock
+        ? sourceBlock.content.find(isMentionNode)
+        : undefined
+    if (!sourceMention) {
+      throw new Error('Expected a source mention node')
+    }
+    expect(mention.uid).not.toBe(sourceMention.uid)
     expect(events).toEqual([
       {
-        blockId: clone.id,
         createdAt: mention.createdAt,
         entity,
         from: 'duplicate-block',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -4958,12 +4991,11 @@ describe('Dactylo nodes insert', () => {
 
     expect(events).toEqual([
       {
-        blockId: after.id,
         createdAt: mention.createdAt,
         entity: jane,
         from: 'insert-node',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])

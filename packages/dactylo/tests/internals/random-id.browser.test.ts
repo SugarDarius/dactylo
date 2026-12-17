@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { generateBlockId } from '../../src/internals/blocks'
-import { generateNodeId } from '../../src/internals/inline-nodes'
+import {
+  generateMentionUID,
+  generateNodeId,
+} from '../../src/internals/inline-nodes'
 import { generateRandomId, URL_ALPHABET } from '../../src/internals/random-id'
 
 const URL_SAFE_PATTERN = /^[A-Za-z0-9_-]+$/u
@@ -96,5 +99,11 @@ describe('generateBlockId', () => {
 describe('generateNodeId', () => {
   test('returns a 24-character URL-safe node id', () => {
     expect(generateNodeId()).toMatch(/^nd_[A-Za-z0-9_-]{21}$/u)
+  })
+})
+
+describe('generateMentionUID', () => {
+  test('returns a 24-character URL-safe mention occurrence id', () => {
+    expect(generateMentionUID()).toMatch(/^mn_[A-Za-z0-9_-]{21}$/u)
   })
 })

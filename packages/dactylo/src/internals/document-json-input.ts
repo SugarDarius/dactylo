@@ -30,12 +30,14 @@ import {
   createLinkNode,
   createMentionNode,
   createTextNode,
+  isMentionUID,
 } from './inline-nodes'
 import type {
   InlineNode,
   LineBreakNode,
   LinkNode,
   MentionNode,
+  MentionUID,
   TextNode,
 } from './inline-nodes'
 import { createBaseMarks } from './marks'
@@ -57,7 +59,7 @@ export type LinkNodeJsonInput = ToDiscussionsJsonInput<
 
 /** JSON input schema for {@link MentionNode}. */
 export type MentionNodeJsonInput = ToDiscussionsJsonInput<
-  ToJsonInput<MentionNode>
+  Omit<ToJsonInput<MentionNode>, 'uid'> & { readonly uid?: MentionUID }
 >
 
 /** JSON input schema for {@link LineBreakNode}. */
@@ -221,6 +223,19 @@ export function expectString(
 ): asserts value is string {
   if (typeof value !== 'string') {
     documentJsonInputError(`${label} must be a string.`, payload)
+  }
+}
+
+/** Throws if `value` is not a {@link MentionUID}. */
+export function expectMentionUID(
+  value: string,
+  payload: Record<string, unknown>,
+): asserts value is MentionUID {
+  if (!isMentionUID(value)) {
+    documentJsonInputError(
+      `Mention UID must be a 24 characters long string starting with "mn_".`,
+      payload,
+    )
   }
 }
 
@@ -460,6 +475,10 @@ export function validateInlineNode(
       if (!isJsonValue(value.entity.data)) {
         documentJsonInputError('entity.data must be a JSON value.', payload)
       }
+      if (value.uid !== undefined) {
+        expectString(value.uid, 'uid', payload)
+        expectMentionUID(value.uid, payload)
+      }
       break
     }
     case 'line_break': {
@@ -638,6 +657,7 @@ export function createInlineNodeFromJsonInput(
           id: jsonNode.entity.id,
         },
         metadata: jsonNode.metadata ?? opts.initialMetadata.mentions,
+        uid: jsonNode.uid,
         updatedAt: jsonNode.updatedAt
           ? new Date(jsonNode.updatedAt)
           : undefined,

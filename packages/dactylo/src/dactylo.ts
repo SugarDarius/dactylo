@@ -76,7 +76,7 @@ import { EventSource } from './internals/event-source'
 import type { HistoryEvent, HistoryStackOptions } from './internals/history'
 import type { IMECompositionEvent } from './internals/ime-composition-manager'
 import type { InlineBufferPointer } from './internals/inline-buffer'
-import type { InlineNode, NodeId } from './internals/inline-nodes'
+import type { InlineNode, MentionUID, NodeId } from './internals/inline-nodes'
 import type { MarkKey } from './internals/marks'
 import { extractMention } from './internals/mention'
 import type {
@@ -648,7 +648,7 @@ export interface DactyloEventsApi {
    * @example
    * ```ts
    * const unsub = editor.events.mentionDidCreated.subscribe((event) => {
-   *  console.log(event.blockId, event.nodeId, event.entity, event.metadata)
+   *  console.log(event.uid, event.entity, event.metadata)
    * })
    * ```
    */
@@ -1528,25 +1528,26 @@ export interface DactyloMentionsTools {
   readonly getPointer: () => InlineBufferPointer | null
 
   /**
-   * Extracts a mention by its node id from the {@link DocumentState}.
+   * Extracts a mention by its occurrence {@link MentionUID} from the {@link DocumentState}.
    *
    * Returns a {@link MentionWithContext} if found with the context around it.
    * Otherwise returns `null` if the mention is not found.
    *
    * 👉🏻 Use this tool if you want to get the mention's content and the context
    * around it to display in an email notification. Discussions are omitted.
+   * `uid` survives JSON import/export; kitchen node ids do not.
    *
    * Always executable: you can extract a mention no matter if the editor is editable or not.
    *
    * @example
    * ```ts
-   * const mention = editor.mentions.tools.extract(nodeId)
-   * const mention = editor.mentions.tools.extract(nodeId, { neighbors: 1 })
-   * const mention = editor.mentions.tools.extract(nodeId, { neighbors: { prev: 1, next: 2 } })
+   * const mention = editor.mentions.tools.extract(uid)
+   * const mention = editor.mentions.tools.extract(uid, { neighbors: 1 })
+   * const mention = editor.mentions.tools.extract(uid, { neighbors: { prev: 1, next: 2 } })
    * ```
    */
   readonly extract: (
-    nodeId: NodeId,
+    uid: MentionUID,
     query?: ExtractMentionQuery,
   ) => MentionWithContext | null
 }
@@ -3686,7 +3687,7 @@ export class Dactylo {
       },
       tools: {
         /**
-         * Extracts a mention by it's node id from the {@link DocumentState}.
+         * Extracts a mention by its occurrence {@link MentionUID} from the {@link DocumentState}.
          *
          * Returns a {@link MentionWithContext} if found with the context around it.
          * Otherwise returns `null` if the mention is not found.
@@ -3696,13 +3697,13 @@ export class Dactylo {
          * 👉🏻 Use this tool if you want to get the mention's content and the context
          * around it to display in an email notification. Discussions are omitted.
          */
-        extract: (nodeId: NodeId, query: ExtractMentionQuery = {}) =>
+        extract: (uid: MentionUID, query: ExtractMentionQuery = {}) =>
           this.#safeExecuteTool(
             'mentions/extract',
             () =>
               extractMention(
                 this.#pipeline.context.state,
-                nodeId,
+                uid,
                 this.#documentJsonExportCache,
                 query,
               ),

@@ -1,13 +1,17 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  cloneInlineNode,
   createLineBreakNode,
   createLinkNode,
+  createMentionNode,
   createTextNode,
+  generateMentionUID,
   generateNodeId,
   isInlineContentEmpty,
   isInlineContentTextEmpty,
   isInlineContentWithoutVisibleText,
+  isMentionNode,
 } from '../../src/internals/inline-nodes'
 import type { MentionNode } from '../../src/internals/inline-nodes'
 
@@ -19,6 +23,7 @@ function mention(): MentionNode {
     id: generateNodeId(),
     metadata: {},
     discussions: [],
+    uid: generateMentionUID(),
     updatedAt: null,
   }
 }
@@ -88,5 +93,24 @@ describe('isInlineContentTextEmpty', () => {
     expect(isInlineContentTextEmpty([emptyLink()])).toBe(true)
     expect(isInlineContentTextEmpty([createLineBreakNode()])).toBe(true)
     expect(isInlineContentTextEmpty([mention()])).toBe(true)
+  })
+})
+
+describe('cloneInlineNode', () => {
+  test('mints a new mention uid on clone', () => {
+    const source = createMentionNode({
+      entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+    })
+    const clone = cloneInlineNode(source)
+
+    expect(isMentionNode(clone)).toBe(true)
+    if (!isMentionNode(clone)) {
+      return
+    }
+
+    expect(clone.id).not.toBe(source.id)
+    expect(clone.uid).not.toBe(source.uid)
+    expect(clone.uid).toMatch(/^mn_[A-Za-z0-9_-]{21}$/u)
+    expect(clone.entity).toEqual(source.entity)
   })
 })
