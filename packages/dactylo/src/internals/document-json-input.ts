@@ -671,6 +671,14 @@ export function createInlineContentFromJsonInput(
   content: readonly InlineNodeJsonInput[],
   opts: { initialMetadata: OperationsBuilderInitialMetadata },
 ): InlineNode[] {
+  /**
+   * Invariant UX:
+   *
+   * When a {@link BlockWithInlineContent} is provided from a JSON input,
+   * to keep a consistent UX, where there is no inline content,
+   * we insert a single canonical {@link TextNode} with an empty-text
+   * to make the caret live properly when focusing the editor.
+   */
   if (content.length <= 0) {
     return [createTextNode({ metadata: opts.initialMetadata.text, text: '' })]
   }
