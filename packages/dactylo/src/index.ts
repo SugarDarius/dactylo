@@ -254,6 +254,7 @@ export type {
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
 export type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'

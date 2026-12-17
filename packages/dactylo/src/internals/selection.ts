@@ -467,3 +467,58 @@ export function createRangeSelectingInlineContentInBlock(
 
   return createRange(anchor, focus)
 }
+
+/**
+ * Clamps a {@link TextCursor} into the bounds of an {@link InlineNode}.
+ * Only when the text cursor points at it.
+ */
+export function clampCursorIntoInlineNode(
+  cursor: TextCursor,
+  blockId: BlockId,
+  node: InlineNode,
+): TextCursor {
+  if (cursor.blockId !== blockId || cursor.nodeId !== node.id) {
+    return cursor
+  }
+
+  const length = getInlineNodeTextLength(node)
+  return {
+    ...cursor,
+    offset: Math.min(Math.max(0, cursor.offset), length),
+  }
+}
+
+/**
+ * Clamps the live {@link Selection} into the bounds of an {@link InlineNode}.
+ * Endpoints outside that node are left alone.
+ *
+ * A {@link RangeSelection} that collapses becomes a {@link CursorSelection}.
+ */
+export function clampSelectionIntoInlineNode(
+  selection: Selection | null,
+  blockId: BlockId,
+  node: InlineNode,
+): Selection | null {
+  if (!isSelectionActive(selection)) {
+    return selection
+  }
+
+  if (isCursorSelection(selection)) {
+    return createCursor(
+      clampCursorIntoInlineNode(selection.anchor, blockId, node),
+    )
+  }
+
+  const anchor = clampCursorIntoInlineNode(selection.anchor, blockId, node)
+  const focus = clampCursorIntoInlineNode(selection.focus, blockId, node)
+
+  if (
+    anchor.blockId === focus.blockId &&
+    anchor.nodeId === focus.nodeId &&
+    anchor.offset === focus.offset
+  ) {
+    return createCursor(anchor)
+  }
+
+  return createRange(anchor, focus)
+}

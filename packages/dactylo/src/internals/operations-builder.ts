@@ -378,6 +378,82 @@ export function resolvePatchContent(opts: {
   return [patch, mentions]
 }
 
+/** Describes which inline node to patch. */
+export type PatchInlineNodeSpec = Relax<
+  | {
+      readonly type: 'text'
+
+      /** {@link TextNode}'s text. */
+      readonly text?: string
+
+      /** {@link TextNode}'s marks. Merged onto the existing bag when provided. */
+      readonly marks?: Partial<Marks>
+
+      /** {@link TextNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: TNM
+      }
+    }
+  | {
+      readonly type: 'link'
+
+      /** {@link LinkNode}'s URL. */
+      readonly url?: {
+        readonly href: string
+        readonly title: string
+      }
+
+      /** {@link LinkNode}'s text. */
+      readonly text?: string
+
+      /** {@link LinkNode}'s marks. Merged onto the existing bag when provided. */
+      readonly marks?: Partial<Marks>
+
+      /** {@link LinkNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: LNM
+      }
+    }
+  | {
+      readonly type: 'mention'
+
+      /** {@link MentionNode}'s entity. */
+      readonly entity?: {
+        readonly id: string
+        readonly data: MNED
+      }
+
+      /** {@link MentionNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: MNM
+      }
+    }
+  | {
+      readonly type: 'line_break'
+
+      /** {@link LineBreakNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: LBNM
+      }
+    }
+>
+
 /** Describes which block to patch. */
 export type PatchBlockSpec = Relax<
   | {

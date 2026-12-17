@@ -1542,8 +1542,12 @@ describe('Dactylo blocks', () => {
     editor.blocks.commands.insert({ spec: { level: 1, type: 'heading' } })
 
     const paragraphId = nthInlineBlock(editor.getContext(), 0).id
-    expect(editor.blocks.commands.duplicate(paragraphId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(paragraphId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
+    expect(nthInlineBlock(editor.getContext(), 1).id).toBe(cloneId)
     expect(blockTexts(editor.getContext())).toEqual(['Hello', 'Hello', ''])
 
     expect(editor.blocks.commands.move(paragraphId, { type: 'end' })).toBe(true)
@@ -2972,7 +2976,10 @@ describe('Dactylo mentions', () => {
       events.push(event)
     })
 
-    expect(editor.blocks.commands.duplicate(sourceId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(sourceId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
     const clone = nthInlineBlock(editor.getContext(), 2)
     const mention = clone.content.find(isMentionNode)
@@ -2980,6 +2987,7 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a cloned mention node')
     }
 
+    expect(clone.id).toBe(cloneId)
     expect(clone.id).not.toBe(sourceId)
     const sourceBlock = editor.getContext().state.blocks.get(sourceId)
     const sourceMention =
@@ -3013,7 +3021,10 @@ describe('Dactylo mentions', () => {
     })
 
     const sourceId = firstInlineBlock(editor.getContext()).id
-    expect(editor.blocks.commands.duplicate(sourceId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(sourceId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
     const dividerId = editor.blocks.commands.insert({
       spec: { type: 'divider' },
@@ -3021,8 +3032,13 @@ describe('Dactylo mentions', () => {
     if (!dividerId) {
       throw new Error('Expected an inserted divider')
     }
-    expect(editor.blocks.commands.duplicate(dividerId)).toBe(true)
+    const duplicatedDividerId = editor.blocks.commands.duplicate(dividerId)
+    if (!duplicatedDividerId) {
+      throw new Error('Expected a duplicated divider')
+    }
 
+    expect(cloneId).not.toBe(sourceId)
+    expect(duplicatedDividerId).not.toBe(dividerId)
     expect(events).toEqual([])
   })
 })
@@ -5046,6 +5062,170 @@ describe('Dactylo nodes insert', () => {
   })
 })
 
+describe('Dactylo nodes patch', () => {
+  const jane = { data: { name: 'jane' }, id: 'jane' }
+
+  test('patches text in place and clamps the caret', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node || !isTextNode(node)) {
+      throw new Error('Expected a text node')
+    }
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.patch({
+        blockId: block.id,
+        nodeId: node.id,
+        spec: { text: 'Hi', type: 'text' },
+      }),
+    ).toBe(true)
+
+    const [patched] = firstInlineBlock(editor.getContext()).content
+    if (!patched || !isTextNode(patched)) {
+      throw new Error('Expected the patched text node')
+    }
+    expect(patched.id).toBe(node.id)
+    expect(patched.text).toBe('Hi')
+    expect(requireCursor(editor.getContext()).offset).toBe(2)
+
+    const undone = snapshot(editor.getContext())
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(snapshot(editor.getContext())).toEqual(undone)
+  })
+
+  test('type mismatch is a no-op', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.patch({
+        blockId: block.id,
+        nodeId: node.id,
+        spec: {
+          text: 'Dactylo',
+          type: 'link',
+          url: { href: 'https://example.com', title: '' },
+        },
+      }),
+    ).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('patches a mention entity without mentionDidCreated', () => {
+    const editor = makeTypingEditor()
+    const events: MentionDidCreatedEvent[] = []
+    editor.events.mentionDidCreated.subscribe((event) => {
+      events.push(event)
+    })
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const insertedId = editor.nodes.commands.insert({
+      spec: { entity: jane, type: 'mention' },
+    })
+    if (!insertedId) {
+      throw new Error('Expected an inserted mention')
+    }
+    events.length = 0
+
+    const block = firstInlineBlock(editor.getContext())
+    const mention = block.content.find(isMentionNode)
+    if (!mention) {
+      throw new Error('Expected the inserted mention')
+    }
+    const { uid } = mention
+
+    expect(
+      editor.nodes.commands.patch({
+        blockId: block.id,
+        nodeId: mention.id,
+        spec: {
+          entity: { data: { name: 'ada' }, id: 'ada' },
+          type: 'mention',
+        },
+      }),
+    ).toBe(true)
+
+    const patched = firstInlineBlock(editor.getContext()).content.find(
+      isMentionNode,
+    )
+    if (!patched) {
+      throw new Error('Expected the patched mention')
+    }
+    expect(patched.uid).toBe(uid)
+    expect(patched.entity).toEqual({ data: { name: 'ada' }, id: 'ada' })
+    expect(events).toEqual([])
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(
+      editor.nodes.commands.patch(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: { metadata: { value: { a: 1 } }, type: 'text' },
+        },
+        'ai-agent',
+      ),
+    ).toBe(true)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+
+  test('emits nodes/patch with the spec payload', () => {
+    const editor = makeTypingEditor()
+    const commands: DactyloCommandEvent[] = []
+    editor.events.commands.subscribe((event) => {
+      commands.push(event)
+    })
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const opts = {
+      blockId: block.id,
+      nodeId: node.id,
+      spec: { text: 'Hi' as const, type: 'text' as const },
+    }
+
+    expect(editor.nodes.commands.patch(opts, 'ai-agent')).toBe(true)
+    expect(commands.at(-1)).toEqual(
+      expect.objectContaining({
+        command: 'nodes/patch',
+        payload: { opts, source: 'ai-agent' },
+        status: 'success',
+      }),
+    )
+  })
+})
+
 describe('Dactylo addDiscussion', () => {
   const discussion = { data: { pending: true }, id: 'discussion-1' }
   const stamped = {
@@ -5227,6 +5407,61 @@ describe('Dactylo addDiscussion', () => {
     expect(prefix.discussions).toEqual([])
     expect(suffix.discussions).toEqual([])
     expect(middle.url).toEqual(docs.url)
+  })
+
+  test('throws when the discussion id already exists in the document', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          { text: 'hello', type: 'text' },
+          { text: 'world', type: 'text' },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [hello, world] = nthInlineBlock(editor.getContext(), 1).content
+    if (!hello || !world || !isTextNode(hello) || !isTextNode(world)) {
+      throw new Error('Expected hello / world text nodes')
+    }
+
+    editor.nodes.commands.addDiscussion({
+      blockId,
+      from: 0,
+      nodeId: hello.id,
+      discussion,
+      to: hello.text.length,
+    })
+
+    const before = snapshot(editor.getContext())
+    const restoreErrorLog = silenceDactyloErrorLog()
+
+    try {
+      editor.nodes.commands.addDiscussion({
+        blockId,
+        from: 0,
+        nodeId: world.id,
+        discussion,
+        to: world.text.length,
+      })
+    } catch (error) {
+      expect(error).toBeInstanceOf(DactyloError)
+      expect(error instanceof DactyloError ? error.code : undefined).toBe(
+        'DISCUSSIONS_INVARIANT_VIOLATION',
+      )
+      expect(snapshot(editor.getContext())).toEqual(before)
+      return
+    } finally {
+      restoreErrorLog()
+    }
+
+    expect.unreachable('Expected addDiscussion to throw')
   })
 })
 
@@ -6035,7 +6270,7 @@ describe('Dactylo read-only mode', () => {
       editor.blocks.commands.insert({ spec: { type: 'divider' } }),
     ).toBeNull()
     expect(editor.blocks.commands.delete(paragraphId)).toBe(false)
-    expect(editor.blocks.commands.duplicate(paragraphId)).toBe(false)
+    expect(editor.blocks.commands.duplicate(paragraphId)).toBeNull()
     expect(editor.blocks.commands.move(paragraphId, { type: 'end' })).toBe(
       false,
     )
@@ -6112,6 +6347,13 @@ describe('Dactylo read-only mode', () => {
       editor.nodes.commands.delete({
         blockId: paragraphId,
         nodeId: readOnlyNode.id,
+      }),
+    ).toBe(false)
+    expect(
+      editor.nodes.commands.patch({
+        blockId: paragraphId,
+        nodeId: readOnlyNode.id,
+        spec: { text: 'x', type: 'text' },
       }),
     ).toBe(false)
 

@@ -89,6 +89,7 @@ import type {
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
 import type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'
@@ -439,6 +440,7 @@ export type DactyloCommand =
 
   /** Inline nodes commands. */
   | 'nodes/insert'
+  | 'nodes/patch'
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
   | 'nodes/delete'
@@ -1186,18 +1188,20 @@ export interface DactyloBlocksCommands {
 
   /**
    * Duplicates a {@link Block} by ID.
-   * Returns a boolean indicating whether the duplicate command was successful.
+   *
+   * Returns the {@link BlockId} of the duplicated block on success,
+   * or `null` if no ops were applied.
    *
    * @example
    * ```ts
-   * editor.blocks.commands.duplicate(blockId)
-   * editor.blocks.commands.duplicate(blockId, 'ai-agent')
+   * const cloneId = editor.blocks.commands.duplicate(blockId)
+   * const cloneId = editor.blocks.commands.duplicate(blockId, 'ai-agent')
    * ```
    */
   readonly duplicate: (
     blockId: BlockId,
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ) => boolean
+  ) => BlockId | null
 
   /**
    * Moves a {@link Block} by ID to a new document position.
@@ -1390,6 +1394,44 @@ export interface DactyloInlineNodesCommands {
   ) => NodeId | null
 
   /**
+   * Patches an {@link InlineNode} in place based on the given spec.
+   *
+   * Metadata can be patched by providing the `metadata` property in the spec.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * Spec `type` must match the live node. A mismatch is a no-op.
+   *
+   * When the live selection sits in the patched node, offsets are clamped to
+   * the node's new text length.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```ts
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } },
+   *   blockId,
+   *   nodeId,
+   * })
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'link', url: { href: 'https://example.com', title: '' } },
+   *   blockId,
+   *   nodeId,
+   * })
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } },
+   *   blockId,
+   *   nodeId,
+   * }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
    * Isolates a text run to its own {@link TextNode}.
    *
    * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
@@ -1466,6 +1508,8 @@ export interface DactyloInlineNodesCommands {
    *
    * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
    * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+   *
+   * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
    *
    * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
    *
@@ -3357,7 +3401,9 @@ export class Dactylo {
 
         /**
          * Duplicates a {@link Block} by ID.
-         * Returns a boolean indicating whether the patch command was successful.
+         *
+         * Returns the {@link BlockId} of the duplicated block on success,
+         * or `null` if no ops were applied.
          */
         duplicate: (
           blockId: BlockId,
@@ -3366,7 +3412,7 @@ export class Dactylo {
           this.#safeExecuteCommand(
             'blocks/duplicate',
             () => this.#pipeline.duplicateBlock(blockId, source),
-            negate,
+            nullish,
             { payload: { blockId, source } },
           ),
 
@@ -3499,6 +3545,8 @@ export class Dactylo {
          * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
          * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
          *
+         * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
+         *
          * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
          */
         addDiscussion: (
@@ -3587,6 +3635,35 @@ export class Dactylo {
             'nodes/insert',
             () => this.#pipeline.insertInlineNode(opts, source),
             nullish,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Patches an {@link InlineNode} in place based on the given spec.
+         *
+         * Metadata can be patched by providing the `metadata` property in the spec.
+         * By default metadata are replaced with the provided ones.
+         * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+         *
+         * Spec `type` must match the live node. A mismatch is a no-op.
+         *
+         * When the live selection sits in the patched node, offsets are clamped to
+         * the node's new text length.
+         *
+         * Returns a boolean indicating whether the patch command was successful.
+         */
+        patch: (
+          opts: {
+            spec: PatchInlineNodeSpec
+            blockId: BlockId
+            nodeId: NodeId
+          },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/patch',
+            () => this.#pipeline.patchInlineNode(opts, source),
+            negate,
             { payload: { opts, source } },
           ),
 
