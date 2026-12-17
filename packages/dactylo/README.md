@@ -193,7 +193,7 @@ export function Editor() {
 | Command & tool events                            | ✅ **Done**        | Subscribe and listen to dactylo aspect changes natively                                          |
 | Marks                                            | ✅ **Done**        | Apply marks in the editor (bold, code, italic, strikethrough, underline, subscript, superscript) |
 | Inline discussions                               | ✅ **Done**        | Store discussions data on `InlineNode`s to display as inline content in the UI                   |
-| Markdown inline shortcuts                        | 🚧 **In Progress** | Use Build-in markdown inline shortcuts for headings, divider, links, lists and marks             |
+| Markdown inline shortcuts                        | ✅ **Done**        | Use Build-in markdown inline shortcuts for headings, divider, links, lists and marks             |
 | Autolink detection                               | ✅ **Done**        | Automatically transform links from pastes into inline nodes (configurable)                       |
 | Mentions (`@…`)                                  | ✅ **Done**        | Enables build-in inline composition for inserting mentions (configurable)                        |
 | Command trigger (`/…`)                           | ✅ **Done**        | Enables build-in inline composition for triggering external commands (configurable)              |
@@ -252,9 +252,9 @@ export function Editor() {
 
 | Feature                      | Status             | Notes                                                                                                       |
 | ---------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Events API                   | 🚧 **In Progress** | Observe events from document state, transaction pipeline, history, errors, and editor's aspects             |
-| Tools API                    | 🚧 **In Progress** | Exposes tools api to read document state                                                                    |
-| Commands API                 | 🚧 **In Progress** | Exposes commands api to mutate document state                                                               |
+| Events API                   | ✅ **Done**        | Observe events from document state, transaction pipeline, history, errors, and editor's aspects             |
+| Tools API                    | ✅ **Done**        | Exposes tools api to read document state                                                                    |
+| Commands API                 | ✅ **Done**        | Exposes commands api to mutate document state                                                               |
 | Marks API                    | ✅ **Done**        | Apply marks on eligible inline nodes                                                                        |
 | Discussions API              | ✅ **Done**        | Reads and mutate inline discussions data on `InlineNode`s                                                   |
 | Document API                 | ✅ **Done**        | Init (with JSON or Markdown), replace, and reset document state                                             |
@@ -263,7 +263,7 @@ export function Editor() {
 | Selection API                | 🚧 **In Progress** | Mutate and reads Dactylo's selection                                                                        |
 | DOM API                      | ✅ **Done**        | Sync browser DOM native selection with Dactylo's selection                                                  |
 | Blocks API                   | ✅ **Done**        | Mutate and reads blocks                                                                                     |
-| Inline nodes API             | 🚧 **In Progress** | Mutate and reads inline nodes                                                                               |
+| Inline nodes API             | ✅ **Done**        | Mutate and reads inline nodes                                                                               |
 | Insert text API              | ✅ **Done**        | Insert text anywhere you can                                                                                |
 | Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                             |
 | Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                            |
