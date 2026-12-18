@@ -778,7 +778,7 @@ export interface TransactionPipelineOptions {
     /** Whether to abort the mention inline buffer if user types two (2) consecutive spaces. */
     readonly abortOnConsecutiveSpaces: boolean
 
-    /** Resolves the text of copied mentions, by entity id. */
+    /** Resolves the text of mention nodes, by entity id. */
     readonly resolveText?: ResolveMentionsTextCallback
   }
 
@@ -836,7 +836,7 @@ export interface TransactionPipelineMentionsConfig {
   /** Whether to abort the mention inline buffer if user types two (2) consecutive spaces. */
   readonly abortOnConsecutiveSpaces: boolean
 
-  /** Resolves the text of copied mentions, by entity id. */
+  /** Resolves the text of mention nodes, by entity id. */
   readonly resolveText?: ResolveMentionsTextCallback
 }
 

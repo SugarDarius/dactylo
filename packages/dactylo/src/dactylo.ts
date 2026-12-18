@@ -337,7 +337,7 @@ export interface DactyloStaticConfig {
      */
     readonly initialMetadata: MNM
 
-    /** Resolves the text of copied mentions, by entity id. */
+    /** Resolves the text of mention nodes by entity id. */
     readonly resolveText?: ResolveMentionsTextCallback
   }
 }
@@ -2306,7 +2306,8 @@ export type DactyloOptions = DactyloBaseOptions &
       readonly abortOnConsecutiveSpaces?: boolean
 
       /**
-       * Resolves the text of copied mentions written to the clipboard as `text/plain` and `text/html`.
+       * Resolves the text of {@link MentionNode}s for:
+       *  - Copied mentions written to the clipboard as `text/plain` and `text/html`.
        * Called once per copy with the distinct entity ids of the copied content.
        * Unresolved mentions fall back to the mention character followed by the entity id.
        *

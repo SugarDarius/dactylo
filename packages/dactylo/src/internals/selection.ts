@@ -310,7 +310,7 @@ export function createCursor(anchor: TextCursor): CursorSelection {
 /** Places a collapsed cursor at the end of the last text node in a block. */
 export function cursorAtBlockEnd(
   blockId: BlockId,
-  block: Pick<BlockWithInlineContent, 'content'>,
+  block: BlockWithInlineContent,
 ): CursorSelection {
   const last = findLastInlineNodeInBlock(block)
   const length = getInlineNodeTextLength(last)
@@ -332,7 +332,7 @@ export function isCursorAtBlockEnd(
 /** Places a collapsed cursor at the start of the first text node in a block. */
 export function cursorAtBlockStart(
   blockId: BlockId,
-  block: Pick<BlockWithInlineContent, 'content'>,
+  block: BlockWithInlineContent,
 ): CursorSelection | null {
   const first = findFirstInlineNodeInBlock(block)
   return createCursor({ blockId, nodeId: first.id, offset: 0 })

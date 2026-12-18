@@ -322,7 +322,7 @@ function serializeInlineContentToHtml(
       case 'link': {
         const href = escapeHtml(sanitizeLinkHref(node.url.href))
         const text = wrapWithMarkTags(escapeHtml(node.text), node.marks)
-        html += `<a href="${href}" title="${escapeHtml(node.url.title)}">${text}</a>`
+        html += `<a href="${href}" title="${escapeHtml(node.url.title)}" target="_blank" rel="noopener noreferrer">${text}</a>`
         break
       }
       case 'line_break': {

@@ -1,4 +1,5 @@
 import type {
+  Block,
   BulletListItemBlock,
   CheckboxListItemBlock,
   DividerBlock,
@@ -195,7 +196,7 @@ export interface DocumentJsonExportCache {
   json: DocumentJsonOutput | null
 
   /** Per-block JSON, keyed by live block identity. */
-  readonly blocks: WeakMap<UnpositionedBlock, BlockJsonOutput>
+  readonly blocks: WeakMap<Block | UnpositionedBlock, BlockJsonOutput>
 
   /** Per-node JSON, keyed by live inline-node identity. */
   readonly nodes: WeakMap<InlineNode, InlineNodeJsonOutput>
@@ -329,7 +330,7 @@ export function serializeInlineContentToJson(
  * and converts dates to ISO strings.
  */
 export function serializeBlockToJson(
-  block: UnpositionedBlock,
+  block: Block | UnpositionedBlock,
   cache?: DocumentJsonExportCache,
 ): BlockJsonOutput {
   const cached = cache?.blocks.get(block)
