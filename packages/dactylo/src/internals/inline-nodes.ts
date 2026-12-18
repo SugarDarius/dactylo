@@ -86,9 +86,26 @@ export interface LinkNode extends DiscussableNode<LNM> {
   readonly marks: Readonly<Marks>
 }
 
+/**
+ * Brand type for mention unique IDs.
+ *
+ * @example
+ * ```txt
+ * mn_1234567890
+ * ```
+ */
+export type MentionUID = Brand<`mn_${string}`, 'MentionUID'>
+
 /** Node representing a mention. */
 export interface MentionNode extends DiscussableNode<MNM> {
   readonly __type: 'mention'
+
+  /**
+   * Unique identifier for the mention occurrence.
+   * 👉🏻 Extra identifier to reference the mention occurrence in the document
+   * and make other operations like extracting the mention with its context easier.
+   */
+  readonly uid: MentionUID
 
   /** Entity related to the mention. */
   readonly entity: {
@@ -123,6 +140,16 @@ export type DiscussableInlineNode = TextNode | LinkNode | MentionNode
 /** Generates a 24 characters long unique node ID. */
 export function generateNodeId(): NodeId {
   return `nd_${generateRandomId(21)}` as NodeId
+}
+
+/** Generates a 24 characters long unique mention occurrence ID. */
+export function generateMentionUID(): MentionUID {
+  return `mn_${generateRandomId(21)}` as MentionUID
+}
+
+/** Whether the value is a {@link MentionUID}. */
+export function isMentionUID(value: string): value is MentionUID {
+  return value.startsWith('mn_') && value.length === 24
 }
 
 /**
@@ -222,6 +249,7 @@ export function createMentionNode(opts: {
   discussions?: InlineDiscussion[]
   createdAt?: Date
   updatedAt?: Date | null
+  uid?: MentionUID
 }): MentionNode {
   return {
     __type: 'mention',
@@ -233,6 +261,7 @@ export function createMentionNode(opts: {
     discussions: opts.discussions ?? [],
     id: generateNodeId(),
     metadata: (opts.metadata ?? {}) as MNM,
+    uid: opts.uid ?? generateMentionUID(),
     updatedAt: opts.updatedAt ?? null,
   }
 }
@@ -263,16 +292,30 @@ export function isDiscussableInlineNode(
  */
 export function getDiscussableInlineNodeText(
   node: DiscussableInlineNode,
+  mentionCharacter: string,
   resolvedMentionsTexts: Readonly<Record<string, string>>,
 ): string {
   if (isMentionNode(node)) {
-    return resolvedMentionsTexts[node.entity.id] ?? ''
+    return (
+      resolvedMentionsTexts[node.entity.id] ??
+      `${mentionCharacter}${node.entity.id}`
+    )
   }
   return node.text
 }
 
 /** Clones an inline node by copying properties and creating a new identity. */
 export function cloneInlineNode(node: InlineNode): InlineNode {
+  if (isMentionNode(node)) {
+    return {
+      ...node,
+      createdAt: new Date(),
+      id: generateNodeId(),
+      uid: generateMentionUID(),
+      updatedAt: null,
+    }
+  }
+
   return {
     ...node,
     createdAt: new Date(),
@@ -287,6 +330,17 @@ export function cloneInlineNode(node: InlineNode): InlineNode {
  */
 export function isEmptyEditableRunway(node: InlineNode): boolean {
   return isInlineNodeWithEditableText(node) && node.text.length === 0
+}
+
+/**
+ * Whether the node is a caret atom.
+ * {@link LineBreakNode} and {@link MentionNode} are considered as caret atoms
+ * as they need to live before a canonical text node node.
+ */
+export function isCaretAtom(
+  node: InlineNode,
+): node is LineBreakNode | MentionNode {
+  return isLineBreakNode(node) || isMentionNode(node)
 }
 
 /** Collects trailing empty runways, never the first remaining node of the block. */

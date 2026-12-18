@@ -44,6 +44,7 @@ import type {
 import { DactyloError } from '../src/internals/errors'
 import type { HistoryEvent } from '../src/internals/history'
 import {
+  generateMentionUID,
   generateNodeId,
   isDiscussableInlineNode,
   isInlineNodeWithEditableText,
@@ -796,12 +797,11 @@ describe('Dactylo document', () => {
 
     expect(events).toEqual([
       {
-        blockId: inserted.id,
         createdAt: mention.createdAt,
         entity,
         from: 'replace-document',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -1542,8 +1542,12 @@ describe('Dactylo blocks', () => {
     editor.blocks.commands.insert({ spec: { level: 1, type: 'heading' } })
 
     const paragraphId = nthInlineBlock(editor.getContext(), 0).id
-    expect(editor.blocks.commands.duplicate(paragraphId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(paragraphId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
+    expect(nthInlineBlock(editor.getContext(), 1).id).toBe(cloneId)
     expect(blockTexts(editor.getContext())).toEqual(['Hello', 'Hello', ''])
 
     expect(editor.blocks.commands.move(paragraphId, { type: 'end' })).toBe(true)
@@ -2274,10 +2278,11 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a mention node')
     }
 
-    const extracted = editor.mentions.tools.extract(node.id)
+    const extracted = editor.mentions.tools.extract(node.uid)
     const json = editor.export.toJSON()
 
     expect(extracted).not.toHaveProperty('id')
+    expect(extracted?.uid).toBe(node.uid)
     expect(extracted).not.toHaveProperty('discussions')
     expect(extracted?.type).toBe('mention')
     expect(extracted?.entity).toEqual(entity)
@@ -2292,10 +2297,15 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a paragraph export')
     }
     expect(exportedBlock.content[0]).toHaveProperty('discussions')
+    const exportedMention = exportedBlock.content.find(
+      (inline) => inline.type === 'mention',
+    )
+    expect(exportedMention).toHaveProperty('uid', node.uid)
+    expect(exportedMention).not.toHaveProperty('id')
 
     editor.setEditable(false)
-    expect(editor.mentions.tools.extract(node.id)?.type).toBe('mention')
-    expect(editor.mentions.tools.extract(generateNodeId())).toBeNull()
+    expect(editor.mentions.tools.extract(node.uid)?.type).toBe('mention')
+    expect(editor.mentions.tools.extract(generateMentionUID())).toBeNull()
   })
 
   test('extract includes neighboring blocks when requested', () => {
@@ -2314,7 +2324,7 @@ describe('Dactylo mentions', () => {
     hardBreak(editor)
     typeText(editor, 'after')
 
-    const extracted = editor.mentions.tools.extract(node.id, { neighbors: 1 })
+    const extracted = editor.mentions.tools.extract(node.uid, { neighbors: 1 })
     const json = editor.export.toJSON()
 
     expect(extracted?.neighbors.prev).toEqual([])
@@ -2329,6 +2339,29 @@ describe('Dactylo mentions', () => {
       omitBlockDiscussions(exportedNeighbor),
     )
     expect(extracted?.neighbors.next[0]).not.toBe(exportedNeighbor)
+  })
+
+  test('extract finds a mention by uid after JSON import on another editor', () => {
+    const editor = makeMentionsEditor()
+    editor.selection.commands.focus()
+    typeMentionQuery(editor, 'john')
+    expect(editor.mentions.commands.confirm({ entity })).toBe(true)
+
+    const node = firstInlineBlock(editor.getContext()).content.find(
+      isMentionNode,
+    )
+    if (!node) {
+      throw new Error('Expected a mention node')
+    }
+
+    const imported = makeMentionsEditor({
+      initialContent: editor.export.toJSON(),
+    })
+    const extracted = imported.mentions.tools.extract(node.uid)
+
+    expect(extracted?.uid).toBe(node.uid)
+    expect(extracted?.entity).toEqual(entity)
+    expect(extracted?.type).toBe('mention')
   })
 
   test('confirm and dismiss return false when no buffer is active', () => {
@@ -2655,12 +2688,11 @@ describe('Dactylo mentions', () => {
 
     expect(events).toEqual([
       {
-        blockId: block.id,
         createdAt: mention.createdAt,
         entity,
         from: 'confirm-buffered-inline-mention',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2764,12 +2796,11 @@ describe('Dactylo mentions', () => {
 
     expect(events).toEqual([
       {
-        blockId,
         createdAt: mention.createdAt,
         entity,
         from: 'insert-block',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2807,23 +2838,22 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected two mention nodes')
     }
 
+    expect(first.uid).not.toBe(second.uid)
     expect(events).toEqual([
       {
-        blockId,
         createdAt: first.createdAt,
         entity,
         from: 'insert-block',
         metadata: {},
-        nodeId: first.id,
+        uid: first.uid,
         source: 'ai-agent',
       },
       {
-        blockId,
         createdAt: second.createdAt,
         entity: other,
         from: 'insert-block',
         metadata: {},
-        nodeId: second.id,
+        uid: second.uid,
         source: 'ai-agent',
       },
     ])
@@ -2877,12 +2907,11 @@ describe('Dactylo mentions', () => {
 
     expect(events).toEqual([
       {
-        blockId,
         createdAt: mention.createdAt,
         entity,
         from: 'patch-block',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2947,7 +2976,10 @@ describe('Dactylo mentions', () => {
       events.push(event)
     })
 
-    expect(editor.blocks.commands.duplicate(sourceId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(sourceId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
     const clone = nthInlineBlock(editor.getContext(), 2)
     const mention = clone.content.find(isMentionNode)
@@ -2955,15 +2987,24 @@ describe('Dactylo mentions', () => {
       throw new Error('Expected a cloned mention node')
     }
 
+    expect(clone.id).toBe(cloneId)
     expect(clone.id).not.toBe(sourceId)
+    const sourceBlock = editor.getContext().state.blocks.get(sourceId)
+    const sourceMention =
+      sourceBlock && 'content' in sourceBlock
+        ? sourceBlock.content.find(isMentionNode)
+        : undefined
+    if (!sourceMention) {
+      throw new Error('Expected a source mention node')
+    }
+    expect(mention.uid).not.toBe(sourceMention.uid)
     expect(events).toEqual([
       {
-        blockId: clone.id,
         createdAt: mention.createdAt,
         entity,
         from: 'duplicate-block',
         metadata: { bgColor: 'blue' },
-        nodeId: mention.id,
+        uid: mention.uid,
         source: 'user',
       },
     ])
@@ -2980,7 +3021,10 @@ describe('Dactylo mentions', () => {
     })
 
     const sourceId = firstInlineBlock(editor.getContext()).id
-    expect(editor.blocks.commands.duplicate(sourceId)).toBe(true)
+    const cloneId = editor.blocks.commands.duplicate(sourceId)
+    if (!cloneId) {
+      throw new Error('Expected a duplicated block')
+    }
 
     const dividerId = editor.blocks.commands.insert({
       spec: { type: 'divider' },
@@ -2988,8 +3032,13 @@ describe('Dactylo mentions', () => {
     if (!dividerId) {
       throw new Error('Expected an inserted divider')
     }
-    expect(editor.blocks.commands.duplicate(dividerId)).toBe(true)
+    const duplicatedDividerId = editor.blocks.commands.duplicate(dividerId)
+    if (!duplicatedDividerId) {
+      throw new Error('Expected a duplicated divider')
+    }
 
+    expect(cloneId).not.toBe(sourceId)
+    expect(duplicatedDividerId).not.toBe(dividerId)
     expect(events).toEqual([])
   })
 })
@@ -4673,6 +4722,510 @@ describe('Dactylo isolateText', () => {
   })
 })
 
+describe('Dactylo nodes delete', () => {
+  test('returns false when the target is missing', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected the empty text node')
+    }
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.delete({
+        blockId: 'bl_missing' as BlockId,
+        nodeId: node.id,
+      }),
+    ).toBe(false)
+    expect(
+      editor.nodes.commands.delete({
+        blockId: block.id,
+        nodeId: generateNodeId(),
+      }),
+    ).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('collapses the last node of the first block to canonical empty text', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [hello] = block.content
+    if (!hello || !isTextNode(hello)) {
+      throw new Error('Expected Hello')
+    }
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.delete({ blockId: block.id, nodeId: hello.id }),
+    ).toBe(true)
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.id).toBe(block.id)
+    expect(after.content).toHaveLength(1)
+    const [placeholder] = after.content
+    if (!placeholder || !isTextNode(placeholder)) {
+      throw new Error('Expected canonical empty text')
+    }
+    expect(placeholder.text).toBe('')
+    expect(blockTexts(editor.getContext())).toEqual([''])
+
+    const undone = snapshot(editor.getContext())
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(snapshot(editor.getContext())).toEqual(undone)
+  })
+
+  test('restores a caret runway after a line break', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          { text: 'Hello', type: 'text' },
+          { type: 'line_break' },
+          { text: 'World', type: 'text' },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const block = nthInlineBlock(editor.getContext(), 1)
+    const [_hello, _break, world] = block.content
+    if (!world || !isTextNode(world)) {
+      throw new Error('Expected World')
+    }
+
+    expect(
+      editor.nodes.commands.delete({ blockId: block.id, nodeId: world.id }),
+    ).toBe(true)
+
+    const after = nthInlineBlock(editor.getContext(), 1)
+    expect(after.content).toHaveLength(3)
+    const [hello, lineBreak, runway] = after.content
+    if (!hello || !isTextNode(hello) || hello.text !== 'Hello') {
+      throw new Error('Expected Hello to remain')
+    }
+    if (!lineBreak || !isLineBreakNode(lineBreak)) {
+      throw new Error('Expected the line break to remain')
+    }
+    if (!runway || !isTextNode(runway) || runway.text !== '') {
+      throw new Error('Expected an empty caret runway')
+    }
+    expect(requireCursor(editor.getContext()).nodeId).toBe(runway.id)
+  })
+
+  test('joins adjacent text after deleting a mention between them', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          { text: 'Hello', type: 'text' },
+          {
+            entity: { data: { name: 'jane' }, id: 'jane' },
+            type: 'mention',
+          },
+          { text: 'World', type: 'text' },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const block = nthInlineBlock(editor.getContext(), 1)
+    const [, mention] = block.content
+    if (!mention || !isMentionNode(mention)) {
+      throw new Error('Expected a mention')
+    }
+
+    expect(
+      editor.nodes.commands.delete({ blockId: block.id, nodeId: mention.id }),
+    ).toBe(true)
+
+    const after = nthInlineBlock(editor.getContext(), 1)
+    expect(after.content).toHaveLength(1)
+    const [joined] = after.content
+    if (!joined || !isTextNode(joined)) {
+      throw new Error('Expected joined text')
+    }
+    expect(joined.text).toBe('HelloWorld')
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [hello] = block.content
+    if (!hello) {
+      throw new Error('Expected Hello')
+    }
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(
+      editor.nodes.commands.delete(
+        { blockId: block.id, nodeId: hello.id },
+        'ai-agent',
+      ),
+    ).toBe(true)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+})
+
+describe('Dactylo nodes insert', () => {
+  const jane = { data: { name: 'jane' }, id: 'jane' }
+
+  test('inserts at the live caret', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const before = snapshot(editor.getContext())
+
+    const nodeId = editor.nodes.commands.insert({
+      spec: { entity: jane, type: 'mention' },
+    })
+    if (!nodeId) {
+      throw new Error('Expected an inserted mention')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.content).toHaveLength(3)
+    const [_hello, mention, runway] = after.content
+    if (!mention || !isMentionNode(mention)) {
+      throw new Error('Expected the inserted mention')
+    }
+    if (!runway || !isTextNode(runway) || runway.text !== '') {
+      throw new Error('Expected an empty caret runway')
+    }
+    expect(mention.id).toBe(nodeId)
+    expect(requireCursor(editor.getContext()).nodeId).toBe(runway.id)
+
+    const undone = snapshot(editor.getContext())
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(snapshot(editor.getContext())).toEqual(undone)
+  })
+
+  test('inserts at an explicit offset', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const { blockId, nodeId } = requireCursor(editor.getContext())
+
+    const insertedId = editor.nodes.commands.insert({
+      blockId,
+      nodeId,
+      offset: 2,
+      spec: { text: 'X', type: 'text' },
+    })
+    if (!insertedId) {
+      throw new Error('Expected an inserted text node')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.content).toHaveLength(3)
+    const [prefix, inserted, suffix] = after.content
+    if (!prefix || !isTextNode(prefix) || prefix.text !== 'He') {
+      throw new Error('Expected He')
+    }
+    if (!inserted || !isTextNode(inserted) || inserted.text !== 'X') {
+      throw new Error('Expected X')
+    }
+    if (!suffix || !isTextNode(suffix) || suffix.text !== 'llo') {
+      throw new Error('Expected llo')
+    }
+    expect(inserted.id).toBe(insertedId)
+    expect(requireCursor(editor.getContext())).toMatchObject({
+      nodeId: inserted.id,
+      offset: 1,
+    })
+  })
+
+  test('inserts via at after blur', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const cursor = requireCursor(editor.getContext())
+    editor.selection.commands.blur()
+
+    const nodeId = editor.nodes.commands.insert({
+      at: {
+        __type: 'cursor',
+        anchor: { ...cursor, offset: cursor.offset },
+      },
+      spec: { type: 'line_break' },
+    })
+    if (!nodeId) {
+      throw new Error('Expected an inserted line break')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    expect(after.content).toHaveLength(3)
+    const [_hello, lineBreak, runway] = after.content
+    if (!lineBreak || !isLineBreakNode(lineBreak)) {
+      throw new Error('Expected the inserted line break')
+    }
+    if (!runway || !isTextNode(runway) || runway.text !== '') {
+      throw new Error('Expected an empty caret runway')
+    }
+    expect(lineBreak.id).toBe(nodeId)
+    expect(requireCursor(editor.getContext()).nodeId).toBe(runway.id)
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(
+      editor.nodes.commands.insert(
+        { spec: { entity: jane, type: 'mention' } },
+        'ai-agent',
+      ),
+    ).not.toBeNull()
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+
+  test('events.mentionDidCreated fires with from insert-node', () => {
+    const editor = makeTypingEditor()
+    const events: MentionDidCreatedEvent[] = []
+    editor.events.mentionDidCreated.subscribe((event) => {
+      events.push(event)
+    })
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+
+    const nodeId = editor.nodes.commands.insert({
+      spec: { entity: jane, metadata: { bgColor: 'blue' }, type: 'mention' },
+    })
+    if (!nodeId) {
+      throw new Error('Expected an inserted mention')
+    }
+
+    const after = firstInlineBlock(editor.getContext())
+    const mention = after.content.find(isMentionNode)
+    if (!mention) {
+      throw new Error('Expected the inserted mention')
+    }
+
+    expect(events).toEqual([
+      {
+        createdAt: mention.createdAt,
+        entity: jane,
+        from: 'insert-node',
+        metadata: { bgColor: 'blue' },
+        uid: mention.uid,
+        source: 'user',
+      },
+    ])
+  })
+
+  test('insert emits nodes/insert with the spec payload', () => {
+    const editor = makeTypingEditor()
+    const commands: DactyloCommandEvent[] = []
+    editor.events.commands.subscribe((event) => {
+      commands.push(event)
+    })
+    editor.selection.commands.focus()
+    const opts = { spec: { text: 'Hi', type: 'text' as const } }
+
+    const nodeId = editor.nodes.commands.insert(opts, 'ai-agent')
+    if (!nodeId) {
+      throw new Error('Expected an inserted text node')
+    }
+
+    expect(commands.at(-1)).toEqual(
+      expect.objectContaining({
+        command: 'nodes/insert',
+        payload: { opts, source: 'ai-agent' },
+        status: 'success',
+      }),
+    )
+  })
+})
+
+describe('Dactylo nodes patch', () => {
+  const jane = { data: { name: 'jane' }, id: 'jane' }
+
+  test('patches text in place and clamps the caret', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node || !isTextNode(node)) {
+      throw new Error('Expected a text node')
+    }
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.patch({
+        blockId: block.id,
+        nodeId: node.id,
+        spec: { text: 'Hi', type: 'text' },
+      }),
+    ).toBe(true)
+
+    const [patched] = firstInlineBlock(editor.getContext()).content
+    if (!patched || !isTextNode(patched)) {
+      throw new Error('Expected the patched text node')
+    }
+    expect(patched.id).toBe(node.id)
+    expect(patched.text).toBe('Hi')
+    expect(requireCursor(editor.getContext()).offset).toBe(2)
+
+    const undone = snapshot(editor.getContext())
+    editor.history.commands.undo()
+    expect(snapshot(editor.getContext())).toEqual(before)
+    editor.history.commands.redo()
+    expect(snapshot(editor.getContext())).toEqual(undone)
+  })
+
+  test('type mismatch is a no-op', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const before = snapshot(editor.getContext())
+
+    expect(
+      editor.nodes.commands.patch({
+        blockId: block.id,
+        nodeId: node.id,
+        spec: {
+          text: 'Dactylo',
+          type: 'link',
+          url: { href: 'https://example.com', title: '' },
+        },
+      }),
+    ).toBe(false)
+    expect(snapshot(editor.getContext())).toEqual(before)
+  })
+
+  test('patches a mention entity without mentionDidCreated', () => {
+    const editor = makeTypingEditor()
+    const events: MentionDidCreatedEvent[] = []
+    editor.events.mentionDidCreated.subscribe((event) => {
+      events.push(event)
+    })
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const insertedId = editor.nodes.commands.insert({
+      spec: { entity: jane, type: 'mention' },
+    })
+    if (!insertedId) {
+      throw new Error('Expected an inserted mention')
+    }
+    events.length = 0
+
+    const block = firstInlineBlock(editor.getContext())
+    const mention = block.content.find(isMentionNode)
+    if (!mention) {
+      throw new Error('Expected the inserted mention')
+    }
+    const { uid } = mention
+
+    expect(
+      editor.nodes.commands.patch({
+        blockId: block.id,
+        nodeId: mention.id,
+        spec: {
+          entity: { data: { name: 'ada' }, id: 'ada' },
+          type: 'mention',
+        },
+      }),
+    ).toBe(true)
+
+    const patched = firstInlineBlock(editor.getContext()).content.find(
+      isMentionNode,
+    )
+    if (!patched) {
+      throw new Error('Expected the patched mention')
+    }
+    expect(patched.uid).toBe(uid)
+    expect(patched.entity).toEqual({ data: { name: 'ada' }, id: 'ada' })
+    expect(events).toEqual([])
+  })
+
+  test('applies with an ai-agent source', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const applied: Transaction[] = []
+    editor.events.transactionDidApply.subscribe((transaction) => {
+      applied.push(transaction)
+    })
+
+    expect(
+      editor.nodes.commands.patch(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: { metadata: { value: { a: 1 } }, type: 'text' },
+        },
+        'ai-agent',
+      ),
+    ).toBe(true)
+    expect(applied.at(-1)?.policy?.source).toBe('ai-agent')
+  })
+
+  test('emits nodes/patch with the spec payload', () => {
+    const editor = makeTypingEditor()
+    const commands: DactyloCommandEvent[] = []
+    editor.events.commands.subscribe((event) => {
+      commands.push(event)
+    })
+    editor.selection.commands.focus()
+    typeText(editor, 'Hello')
+    const block = firstInlineBlock(editor.getContext())
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const opts = {
+      blockId: block.id,
+      nodeId: node.id,
+      spec: { text: 'Hi' as const, type: 'text' as const },
+    }
+
+    expect(editor.nodes.commands.patch(opts, 'ai-agent')).toBe(true)
+    expect(commands.at(-1)).toEqual(
+      expect.objectContaining({
+        command: 'nodes/patch',
+        payload: { opts, source: 'ai-agent' },
+        status: 'success',
+      }),
+    )
+  })
+})
+
 describe('Dactylo addDiscussion', () => {
   const discussion = { data: { pending: true }, id: 'discussion-1' }
   const stamped = {
@@ -4855,6 +5408,61 @@ describe('Dactylo addDiscussion', () => {
     expect(suffix.discussions).toEqual([])
     expect(middle.url).toEqual(docs.url)
   })
+
+  test('throws when the discussion id already exists in the document', () => {
+    const editor = makeTypingEditor()
+    editor.selection.commands.focus()
+
+    const blockId = editor.blocks.commands.insert({
+      spec: {
+        content: [
+          { text: 'hello', type: 'text' },
+          { text: 'world', type: 'text' },
+        ],
+        type: 'paragraph',
+      },
+    })
+    if (!blockId) {
+      throw new Error('Expected an inserted paragraph')
+    }
+
+    const [hello, world] = nthInlineBlock(editor.getContext(), 1).content
+    if (!hello || !world || !isTextNode(hello) || !isTextNode(world)) {
+      throw new Error('Expected hello / world text nodes')
+    }
+
+    editor.nodes.commands.addDiscussion({
+      blockId,
+      from: 0,
+      nodeId: hello.id,
+      discussion,
+      to: hello.text.length,
+    })
+
+    const before = snapshot(editor.getContext())
+    const restoreErrorLog = silenceDactyloErrorLog()
+
+    try {
+      editor.nodes.commands.addDiscussion({
+        blockId,
+        from: 0,
+        nodeId: world.id,
+        discussion,
+        to: world.text.length,
+      })
+    } catch (error) {
+      expect(error).toBeInstanceOf(DactyloError)
+      expect(error instanceof DactyloError ? error.code : undefined).toBe(
+        'DISCUSSIONS_INVARIANT_VIOLATION',
+      )
+      expect(snapshot(editor.getContext())).toEqual(before)
+      return
+    } finally {
+      restoreErrorLog()
+    }
+
+    expect.unreachable('Expected addDiscussion to throw')
+  })
 })
 
 describe('Dactylo nodes.tools.read', () => {
@@ -5028,9 +5636,9 @@ describe('Dactylo blocks.tools.read', () => {
 describe('Dactylo discussions.tools', () => {
   const CREATED_AT = '2026-11-23T00:00:00.000Z'
 
-  function editorWithDiscussions() {
+  function editorWithDiscussions(mentions?: { character?: string }) {
     return makeEditor({
-      mentions: { enabled: true },
+      mentions: { enabled: true, ...mentions },
       initialContent: {
         blocks: [
           {
@@ -5098,7 +5706,7 @@ describe('Dactylo discussions.tools', () => {
       createdAt: CREATED_AT,
       id: 'thread-1',
       resolved: false,
-      text: 'Hello',
+      text: 'Hello@user-jane',
       updatedAt: null,
     })
   })
@@ -5115,6 +5723,14 @@ describe('Dactylo discussions.tools', () => {
       'thread-1',
       'thread-2',
     ])
+  })
+
+  test('list unresolved mentions fall back to the configured mention character plus entity id', () => {
+    const [thread] = editorWithDiscussions({
+      character: '#',
+    }).discussions.tools.list()
+
+    expect(thread?.text).toBe('Hello#user-jane')
   })
 
   test('list resolveMentionsText is called once with distinct entity ids', () => {
@@ -5654,7 +6270,7 @@ describe('Dactylo read-only mode', () => {
       editor.blocks.commands.insert({ spec: { type: 'divider' } }),
     ).toBeNull()
     expect(editor.blocks.commands.delete(paragraphId)).toBe(false)
-    expect(editor.blocks.commands.duplicate(paragraphId)).toBe(false)
+    expect(editor.blocks.commands.duplicate(paragraphId)).toBeNull()
     expect(editor.blocks.commands.move(paragraphId, { type: 'end' })).toBe(
       false,
     )
@@ -5720,10 +6336,26 @@ describe('Dactylo read-only mode', () => {
     ).toBe(false)
     expect(editor.nodes.commands.insertText({ text: 'x' })).toBe(false)
     expect(
+      editor.nodes.commands.insert({ spec: { text: 'x', type: 'text' } }),
+    ).toBeNull()
+    expect(
       editor.nodes.commands.isolateText({
         metadata: { value: { fontSize: 24 } },
       }),
     ).toEqual([])
+    expect(
+      editor.nodes.commands.delete({
+        blockId: paragraphId,
+        nodeId: readOnlyNode.id,
+      }),
+    ).toBe(false)
+    expect(
+      editor.nodes.commands.patch({
+        blockId: paragraphId,
+        nodeId: readOnlyNode.id,
+        spec: { text: 'x', type: 'text' },
+      }),
+    ).toBe(false)
 
     expect(snapshot(editor.getContext())).toEqual(before)
     expect(editor.history.tools.canUndo()).toBe(false)
@@ -6620,7 +7252,7 @@ describe('Dactylo export', () => {
       },
     })
 
-    expect(editor.export.toMarkdown()).toBe('## Title\n\nHello\n\n---')
+    expect(editor.export.toMarkdown()).toBe('## Title\n\nHello@user\\_1\n\n---')
     expect(
       editor.export.toMarkdown({
         resolveMentionsText: () => ({ user_1: 'Jane' }),
@@ -6731,7 +7363,31 @@ describe('Dactylo export', () => {
     expect(afterType).toBe('Hi')
   })
 
-  test('toMarkdown named export does not poison the nameless cache', () => {
+  test('toMarkdown uses the configured mention character for unresolved mentions', () => {
+    const editor = makeEditor({
+      mentions: { character: '#' },
+      initialContent: {
+        blocks: [
+          {
+            ...exportBlockBase(),
+            content: [
+              exportTextNode('Hello '),
+              {
+                ...exportNodeBase(),
+                entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+                type: 'mention',
+              },
+            ],
+            type: 'paragraph',
+          },
+        ],
+      },
+    })
+
+    expect(editor.export.toMarkdown()).toBe('Hello \\#user\\_1')
+  })
+
+  test('toMarkdown named export does not poison the unresolved-mention cache', () => {
     const editor = makeEditor({
       initialContent: {
         blocks: [
@@ -6751,14 +7407,14 @@ describe('Dactylo export', () => {
       },
     })
 
-    const nameless = editor.export.toMarkdown()
+    const unresolved = editor.export.toMarkdown()
     const named = editor.export.toMarkdown({
       resolveMentionsText: () => ({ user_1: 'Jane' }),
     })
 
-    expect(nameless).toBe('Hello ')
+    expect(unresolved).toBe('Hello @user\\_1')
     expect(named).toBe('Hello Jane')
-    expect(editor.export.toMarkdown()).toBe(nameless)
+    expect(editor.export.toMarkdown()).toBe(unresolved)
     expect(
       editor.export.toMarkdown({
         resolveMentionsText: () => ({ user_1: 'Janet' }),

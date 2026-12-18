@@ -107,7 +107,7 @@ export type BlockJsonOutput =
  *        ▼
  * serializeDocumentToJson()
  *   serializeBlockToJson()        ← drops `id`, `posKey`, `parentId`
- *   serializeInlineNodeToJson()   ← drops `id`
+ *   serializeInlineNodeToJson()   ← drops `id`, keeps mention `uid`
  *   Date → ISO string
  *   `__type` → `type`
  *        │
@@ -124,6 +124,7 @@ export type BlockJsonOutput =
  * | Field                     | In {@link DocumentState}              | In this JSON                         |
  * |---------------------------|---------------------------------------|--------------------------------------|
  * | Block / inline node `id`  | branded (`bl_…`, `nd_…`)              | omitted                              |
+ * | Mention `uid`             | branded (`mn_…`)                      | kept                                 |
  * | `posKey`                  | fractional index                      | omitted                              |
  * | `parentId`                | internal nesting pointer              | omitted (no nested blocks yet)       |
  * | `__type`                  | `"paragraph"`, `"text"`, …            | `type`                               |
@@ -295,6 +296,7 @@ export function serializeInlineNodeToJson(
           id: node.entity.id,
           data: node.entity.data,
         },
+        uid: node.uid,
         discussions: node.discussions.map(serializeInlineDiscussionToJson),
       }
 

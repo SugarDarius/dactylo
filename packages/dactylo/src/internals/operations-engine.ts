@@ -27,6 +27,8 @@ import type { Block, BlockId, BlockType } from './blocks'
 import { logOnceIf, warn, warnIf } from './console'
 import { DeleteContentForwardOpsBuilder } from './delete-content-forward-ops-builder'
 import { DeleteContentOpsBuilder } from './delete-content-ops-builder'
+import { DeleteInlineNodeOpsBuilder } from './delete-inline-node-ops-builder'
+import type { DeleteInlineNodeOpsInput } from './delete-inline-node-ops-builder'
 import { collectMatchingDiscussableNodes } from './discussion'
 import {
   computeInsertBlockPosKey,
@@ -63,10 +65,15 @@ import {
   createTextNode,
   getInlineNodeTextLength,
   isInlineNodeWithEditableText,
+  isLineBreakNode,
+  isLinkNode,
   isMentionNode,
   isTextNode,
+  touchInlineNode,
 } from './inline-nodes'
 import type { InlineNode, MentionNode, NodeId } from './inline-nodes'
+import { InsertInlineNodeOpsBuilder } from './insert-inline-node-ops-builder'
+import type { InsertInlineNodeOpsInput } from './insert-inline-node-ops-builder'
 import {
   buildCursorInsertTextOps,
   InsertTextOpsBuilder,
@@ -101,6 +108,7 @@ import type {
   MutateBlockSpec,
   OperationsBuilderInitialMetadata,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
 } from './operations-builder'
 import { makeOperationsRuntime } from './operations-runtime'
 import type { OperationsRuntime } from './operations-runtime'
@@ -113,8 +121,11 @@ import { PastePlainTextOpsBuilder } from './paste-plain-text-ops-builder'
 import { makeInitialPosition, makePosition } from './position'
 import { RemoveDiscussionOpsBuilder } from './remove-discussion-ops-builder'
 import type { RemoveDiscussionInput } from './remove-discussion-ops-builder'
+import { sanitizeLinkHref } from './sanitize-link'
+import { sanitizeText } from './sanitize-text'
 import {
   areSelectionsEqual,
+  clampSelectionIntoInlineNode,
   createCursor,
   createRangeSelectingInlineContentInBlock,
   cursorAtBlockEnd,
@@ -152,6 +163,21 @@ export function patchOpsNoOpWarning(
     debug,
     `Cannot patch block ${blockId} because source type is ${sourceBlockType} instead of ${targetBlockType}`,
     'OperationsEngine/patchOpsNoOpWarning',
+  )
+}
+
+/** Warns about an inline-node patch operation being no-op. */
+export function patchInlineNodeOpsNoOpWarning(
+  debug: boolean,
+  blockId: BlockId,
+  nodeId: NodeId,
+  targetNodeType: InlineNode['__type'],
+  sourceNodeType: InlineNode['__type'],
+): void {
+  warnIf(
+    debug,
+    `Cannot patch inline node ${nodeId} in block ${blockId} because source type is ${sourceNodeType} instead of ${targetNodeType}`,
+    'OperationsEngine/patchInlineNodeOpsNoOpWarning',
   )
 }
 
@@ -237,6 +263,12 @@ export class OperationsEngine {
   /** Remove discussion ops builder. */
   readonly #removeDiscussionOpsBuilder: RemoveDiscussionOpsBuilder
 
+  /** Delete inline node ops builder. */
+  readonly #deleteInlineNodeOpsBuilder: DeleteInlineNodeOpsBuilder
+
+  /** Insert inline node ops builder. */
+  readonly #insertInlineNodeOpsBuilder: InsertInlineNodeOpsBuilder
+
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
     this.#initialMetadata = options.initialMetadata
@@ -281,6 +313,13 @@ export class OperationsEngine {
     })
     this.#addDiscussionOpsBuilder = new AddDiscussionOpsBuilder()
     this.#removeDiscussionOpsBuilder = new RemoveDiscussionOpsBuilder()
+
+    this.#deleteInlineNodeOpsBuilder = new DeleteInlineNodeOpsBuilder({
+      initialMetadata: this.#initialMetadata,
+    })
+    this.#insertInlineNodeOpsBuilder = new InsertInlineNodeOpsBuilder({
+      initialMetadata: this.#initialMetadata,
+    })
   }
 
   // --- Runtime ----─────────────────────────────────────────---------
@@ -1046,99 +1085,6 @@ export class OperationsEngine {
     )
 
     return { label: 'confirm-emojis-trigger-inline-buffer', ops }
-  }
-
-  /** Builds operations to insert a text (char, replacement or emoji). */
-  buildInsertTextOps(
-    context: EditorContext,
-    text: string,
-  ): BuilderOpsIntent | null {
-    return this.#insertTextOpsBuilder.build(context, {
-      text,
-    })
-  }
-
-  /**
-   * Builds operations to insert text at a given editable-text node offset.
-   * Returns `null` when the target cannot receive the text.
-   */
-  buildInsertTextAtOps(
-    context: EditorContext,
-    opts: {
-      blockId: BlockId
-      nodeId: NodeId
-      offset: number
-      text: string
-    },
-  ): BuilderOpsIntent | null {
-    const { blockId, nodeId, offset, text } = opts
-
-    if (text.length === 0) {
-      return null
-    }
-
-    const block = context.state.blocks.get(blockId)
-    if (!block || !isBlockWithInlineContent(block)) {
-      warnIf(
-        this.#debug,
-        `Cannot insert text into block ${blockId} because it is missing or has no inline content.`,
-        'OperationsEngine/buildInsertTextAtOps',
-      )
-      return null
-    }
-
-    const found = findNodeInBlockWithInlineContent(block, nodeId)
-    if (!found || !isInlineNodeWithEditableText(found.node)) {
-      warnIf(
-        this.#debug,
-        `Cannot insert text into node ${nodeId} because it is missing or not an editable-text node.`,
-        'OperationsEngine/buildInsertTextAtOps',
-      )
-      return null
-    }
-
-    if (offset < 0 || offset > found.node.text.length) {
-      warnIf(
-        this.#debug,
-        `Cannot insert text at offset ${offset} in node ${nodeId}.`,
-        'OperationsEngine/buildInsertTextAtOps',
-      )
-      return null
-    }
-
-    return {
-      label: 'insert-text',
-      ops: buildCursorInsertTextOps(
-        { blockId, nodeId, offset },
-        context.selection,
-        text,
-      ),
-    }
-  }
-
-  /**
-   * Builds operations to isolate a text run.
-   *
-   */
-  buildIsolateTextOps(
-    context: EditorContext,
-    input: IsolateTextOpsInput,
-  ): [BuilderOpsIntent, NodeId[]] | null {
-    const intent = this.#isolateTextOpsBuilder.build(context, input)
-    if (intent === null) {
-      return null
-    }
-
-    const ids: NodeId[] = []
-    for (const op of intent.ops) {
-      if (op.__type === 'split_text') {
-        ids.push(op.middle.id)
-      } else if (op.__type === 'update_inline_node') {
-        ids.push(op.patch.id)
-      }
-    }
-
-    return [intent, ids]
   }
 
   /** Builds operations to delete content. */
@@ -2472,5 +2418,361 @@ export class OperationsEngine {
     )
 
     return { label: 'delete', ops }
+  }
+
+  // --- Inline nodes operations ───────────────────────────────────---
+
+  /** Builds operations to insert a text (char, replacement or emoji). */
+  buildInsertTextOps(
+    context: EditorContext,
+    text: string,
+  ): BuilderOpsIntent | null {
+    return this.#insertTextOpsBuilder.build(context, {
+      text,
+    })
+  }
+
+  /**
+   * Builds operations to insert text at a given editable-text node offset.
+   * Returns `null` when the target cannot receive the text.
+   */
+  buildInsertTextAtOps(
+    context: EditorContext,
+    opts: {
+      blockId: BlockId
+      nodeId: NodeId
+      offset: number
+      text: string
+    },
+  ): BuilderOpsIntent | null {
+    const { blockId, nodeId, offset, text } = opts
+
+    if (text.length === 0) {
+      return null
+    }
+
+    const block = context.state.blocks.get(blockId)
+    if (!block || !isBlockWithInlineContent(block)) {
+      warnIf(
+        this.#debug,
+        `Cannot insert text into block ${blockId} because it is missing or has no inline content.`,
+        'OperationsEngine/buildInsertTextAtOps',
+      )
+      return null
+    }
+
+    const found = findNodeInBlockWithInlineContent(block, nodeId)
+    if (!found || !isInlineNodeWithEditableText(found.node)) {
+      warnIf(
+        this.#debug,
+        `Cannot insert text into node ${nodeId} because it is missing or not an editable-text node.`,
+        'OperationsEngine/buildInsertTextAtOps',
+      )
+      return null
+    }
+
+    if (offset < 0 || offset > found.node.text.length) {
+      warnIf(
+        this.#debug,
+        `Cannot insert text at offset ${offset} in node ${nodeId}.`,
+        'OperationsEngine/buildInsertTextAtOps',
+      )
+      return null
+    }
+
+    return {
+      label: 'insert-text',
+      ops: buildCursorInsertTextOps(
+        { blockId, nodeId, offset },
+        context.selection,
+        text,
+      ),
+    }
+  }
+
+  /**
+   * Builds operations to isolate a text run.
+   *
+   */
+  buildIsolateTextOps(
+    context: EditorContext,
+    input: IsolateTextOpsInput,
+  ): [BuilderOpsIntent, NodeId[]] | null {
+    const intent = this.#isolateTextOpsBuilder.build(context, input)
+    if (intent === null) {
+      return null
+    }
+
+    const ids: NodeId[] = []
+    for (const op of intent.ops) {
+      if (op.__type === 'split_text') {
+        ids.push(op.middle.id)
+      } else if (op.__type === 'update_inline_node') {
+        ids.push(op.patch.id)
+      }
+    }
+
+    return [intent, ids]
+  }
+
+  /**
+   * Builds operations to insert an {@link InlineNode} from a spec.
+   *
+   * Returns a tuple containing the operations, the created node id, and
+   * created {@link MentionNode}s grouped by block id.
+   */
+  buildInsertInlineNodeOps(
+    context: EditorContext,
+    input: InsertInlineNodeOpsInput,
+  ):
+    | [
+        BuilderOpsIntent,
+        NodeId,
+        { blockId: BlockId; mentions: MentionNode[] }[],
+      ]
+    | null {
+    const result = this.#insertInlineNodeOpsBuilder.buildInsert(context, input)
+
+    if (result === null) {
+      return null
+    }
+
+    return [result.intent, result.nodeId, result.mentionGroups]
+  }
+
+  /**
+   * Builds operations to patch an existing {@link InlineNode} in place.
+   * Returns `null` when the target is missing or the spec type does not match.
+   */
+  buildPatchInlineNodeOps(
+    context: EditorContext,
+    blockId: BlockId,
+    nodeId: NodeId,
+    spec: PatchInlineNodeSpec,
+  ): BuilderOpsIntent | null {
+    const block = getBlockWithInlineContent(context.state, blockId)
+    const found = findNodeInBlockWithInlineContent(block, nodeId)
+
+    if (!found) {
+      return null
+    }
+
+    const { node } = found
+
+    const { type } = spec
+    switch (type) {
+      case 'text': {
+        if (!isTextNode(node)) {
+          patchInlineNodeOpsNoOpWarning(
+            this.#debug,
+            block.id,
+            found.node.id,
+            'text',
+            found.node.__type,
+          )
+          return null
+        }
+
+        const patch = touchInlineNode({
+          ...node,
+          marks: spec.marks ? { ...node.marks, ...spec.marks } : node.marks,
+          metadata: spec.metadata
+            ? resolvePatchMetadata(
+                node.metadata,
+                spec.metadata.value,
+                spec.metadata.policy,
+              )
+            : node.metadata,
+          text: spec.text ? sanitizeText(spec.text) : node.text,
+        })
+
+        const ops: Operation[] = [
+          {
+            __type: 'update_inline_node',
+            blockId: block.id,
+            patch,
+            snapshot: node,
+          },
+        ]
+
+        const nextSelection = clampSelectionIntoInlineNode(
+          context.selection,
+          block.id,
+          patch,
+        )
+
+        if (!areSelectionsEqual(context.selection, nextSelection)) {
+          return {
+            label: 'patch-text',
+            ops: withTrailingSelectionOp(ops, nextSelection, context.selection),
+          }
+        }
+
+        return { label: 'patch-text', ops }
+      }
+      case 'link': {
+        if (!isLinkNode(node)) {
+          patchInlineNodeOpsNoOpWarning(
+            this.#debug,
+            block.id,
+            found.node.id,
+            'link',
+            found.node.__type,
+          )
+          return null
+        }
+
+        const patch = touchInlineNode({
+          ...node,
+          marks: spec.marks ? { ...node.marks, ...spec.marks } : node.marks,
+          metadata: spec.metadata
+            ? resolvePatchMetadata(
+                node.metadata,
+                spec.metadata.value,
+                spec.metadata.policy,
+              )
+            : node.metadata,
+          text: spec.text ? sanitizeText(spec.text) : node.text,
+          url: spec.url
+            ? {
+                href: sanitizeLinkHref(spec.url.href),
+                title: sanitizeText(spec.url.title),
+              }
+            : node.url,
+        })
+
+        const ops: Operation[] = [
+          {
+            __type: 'update_inline_node',
+            blockId: block.id,
+            patch,
+            snapshot: node,
+          },
+        ]
+
+        const nextSelection = clampSelectionIntoInlineNode(
+          context.selection,
+          block.id,
+          patch,
+        )
+
+        if (!areSelectionsEqual(context.selection, nextSelection)) {
+          return {
+            label: 'patch-link',
+            ops: withTrailingSelectionOp(ops, nextSelection, context.selection),
+          }
+        }
+
+        return { label: 'patch-link', ops }
+      }
+      case 'mention': {
+        if (!isMentionNode(node)) {
+          patchInlineNodeOpsNoOpWarning(
+            this.#debug,
+            block.id,
+            found.node.id,
+            'mention',
+            found.node.__type,
+          )
+          return null
+        }
+
+        const patch = touchInlineNode({
+          ...node,
+          entity: spec.entity ?? node.entity,
+          metadata: spec.metadata
+            ? resolvePatchMetadata(
+                node.metadata,
+                spec.metadata.value,
+                spec.metadata.policy,
+              )
+            : node.metadata,
+        })
+
+        const ops: Operation[] = [
+          {
+            __type: 'update_inline_node',
+            blockId: block.id,
+            patch,
+            snapshot: node,
+          },
+        ]
+
+        const nextSelection = clampSelectionIntoInlineNode(
+          context.selection,
+          block.id,
+          patch,
+        )
+
+        if (!areSelectionsEqual(context.selection, nextSelection)) {
+          return {
+            label: 'patch-mention',
+            ops: withTrailingSelectionOp(ops, nextSelection, context.selection),
+          }
+        }
+
+        return { label: 'patch-mention', ops }
+      }
+      case 'line_break': {
+        if (!isLineBreakNode(node)) {
+          patchInlineNodeOpsNoOpWarning(
+            this.#debug,
+            block.id,
+            found.node.id,
+            'line_break',
+            found.node.__type,
+          )
+          return null
+        }
+
+        const patch = touchInlineNode({
+          ...node,
+          metadata: spec.metadata
+            ? resolvePatchMetadata(
+                node.metadata,
+                spec.metadata.value,
+                spec.metadata.policy,
+              )
+            : node.metadata,
+        })
+
+        const ops: Operation[] = [
+          {
+            __type: 'update_inline_node',
+            blockId: block.id,
+            patch,
+            snapshot: node,
+          },
+        ]
+
+        const nextSelection = clampSelectionIntoInlineNode(
+          context.selection,
+          block.id,
+          patch,
+        )
+
+        if (!areSelectionsEqual(context.selection, nextSelection)) {
+          return {
+            label: 'patch-line-break',
+            ops: withTrailingSelectionOp(ops, nextSelection, context.selection),
+          }
+        }
+
+        return { label: 'patch-line-break', ops }
+      }
+      default: {
+        assertNever(type, {
+          hint: 'OperationsEngine/buildPatchInlineNodeOps',
+        })
+      }
+    }
+  }
+
+  /** Builds operations to delete an {@link InlineNode} by block and node IDs. */
+  buildDeleteInlineNodeOps(
+    context: EditorContext,
+    input: DeleteInlineNodeOpsInput,
+  ): BuilderOpsIntent | null {
+    return this.#deleteInlineNodeOpsBuilder.build(context, input)
   }
 }

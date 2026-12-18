@@ -19,8 +19,7 @@ import { createInlineDiscussion } from '../../src/internals/inline-discussions'
 import {
   createMentionNode,
   createTextNode,
-  generateNodeId,
-  isTextNode,
+  generateMentionUID,
 } from '../../src/internals/inline-nodes'
 import {
   extractMention,
@@ -142,21 +141,16 @@ describe('resolveMentionBlockNeighborsRadii', () => {
 })
 
 describe('extractMention', () => {
-  test('returns null when the node is missing or is not a mention', () => {
-    const { b, state } = mentionDocument()
-    const [text] = b.content
-    if (!text || !isTextNode(text)) {
-      throw new Error('Expected a text node')
-    }
+  test('returns null when the occurrence uid is missing', () => {
+    const { state } = mentionDocument()
 
-    expect(extractMention(state, generateNodeId(), cache())).toBeNull()
-    expect(extractMention(state, text.id, cache())).toBeNull()
+    expect(extractMention(state, generateMentionUID(), cache())).toBeNull()
   })
 
   test('returns the mention JSON, owning block JSON, and content index', () => {
     const { c, mentionC, state } = mentionDocument()
     const exportCache = cache()
-    const found = extractMention(state, mentionC.id, exportCache)
+    const found = extractMention(state, mentionC.uid, exportCache)
 
     expect(found).toEqual({
       ...mentionExtractJson(serializeInlineNodeToJson(mentionC, exportCache)),
@@ -165,6 +159,7 @@ describe('extractMention', () => {
       neighbors: { next: [], prev: [] },
     })
     expect(found).not.toHaveProperty('id')
+    expect(found?.uid).toBe(mentionC.uid)
     expect(found).not.toHaveProperty('__type')
     expect(found).not.toHaveProperty('posKey')
     expect(found).not.toHaveProperty('discussions')
@@ -176,7 +171,7 @@ describe('extractMention', () => {
   test('includes one block on each side when neighbors is 1', () => {
     const { b, c, divider, mentionC, state } = mentionDocument()
     const exportCache = cache()
-    const found = extractMention(state, mentionC.id, exportCache, {
+    const found = extractMention(state, mentionC.uid, exportCache, {
       neighbors: 1,
     })
 
@@ -194,7 +189,7 @@ describe('extractMention', () => {
   test('includes two blocks on each side when neighbors is 2', () => {
     const { a, b, divider, e, mentionC, state } = mentionDocument()
     const exportCache = cache()
-    const found = extractMention(state, mentionC.id, exportCache, {
+    const found = extractMention(state, mentionC.uid, exportCache, {
       neighbors: 2,
     })
 
@@ -211,7 +206,7 @@ describe('extractMention', () => {
   test('supports an asymmetric radius', () => {
     const { b, divider, e, mentionC, state } = mentionDocument()
     const exportCache = cache()
-    const found = extractMention(state, mentionC.id, exportCache, {
+    const found = extractMention(state, mentionC.uid, exportCache, {
       neighbors: { next: 2, prev: 1 },
     })
 
@@ -228,7 +223,7 @@ describe('extractMention', () => {
     const { b, c, divider, mentionA, mentionE, state } = mentionDocument()
     const exportCache = cache()
 
-    const first = extractMention(state, mentionA.id, exportCache, {
+    const first = extractMention(state, mentionA.uid, exportCache, {
       neighbors: 2,
     })
     expect(first?.neighbors.prev).toEqual([])
@@ -237,7 +232,7 @@ describe('extractMention', () => {
       omitBlockDiscussions(serializeBlockToJson(c, exportCache)),
     ])
 
-    const last = extractMention(state, mentionE.id, exportCache, {
+    const last = extractMention(state, mentionE.uid, exportCache, {
       neighbors: { prev: 2 },
     })
     expect(last?.neighbors.prev).toEqual([
@@ -250,7 +245,7 @@ describe('extractMention', () => {
   test('skips divider blocks when locating the mention, but can return them as neighbors', () => {
     const { divider, mentionE, state } = mentionDocument()
     const exportCache = cache()
-    const found = extractMention(state, mentionE.id, exportCache, {
+    const found = extractMention(state, mentionE.uid, exportCache, {
       neighbors: 1,
     })
 
@@ -267,7 +262,7 @@ describe('extractMention', () => {
     const prevJson = serializeBlockToJson(b, exportCache)
     const nextJson = serializeBlockToJson(divider, exportCache)
 
-    const found = extractMention(state, mentionC.id, exportCache, {
+    const found = extractMention(state, mentionC.uid, exportCache, {
       neighbors: 1,
     })
 
@@ -302,7 +297,7 @@ describe('extractMention', () => {
     state = putBlock(state, owning)
 
     const exportCache = cache()
-    const found = extractMention(state, mention.id, exportCache, {
+    const found = extractMention(state, mention.uid, exportCache, {
       neighbors: 1,
     })
 

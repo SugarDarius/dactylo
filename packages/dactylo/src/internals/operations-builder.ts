@@ -5,6 +5,7 @@ import type {
   HBM,
   LBNM,
   LNM,
+  MNED,
   MNM,
   NBM,
   PBM,
@@ -266,6 +267,58 @@ export type InsertBlockSpec = Relax<
     }
 >
 
+/** Describes which inline node to create when inserting into a block. */
+export type InsertInlineNodeSpec = Relax<
+  | {
+      readonly type: 'text'
+
+      /** Text content. Defaults to an empty string. */
+      readonly text?: string
+
+      /** Marks decorating the text. */
+      readonly marks?: Partial<Marks>
+
+      /** Metadata to attach. */
+      readonly metadata?: TNM
+    }
+  | {
+      readonly type: 'link'
+
+      /** URL of the link. */
+      readonly url: {
+        readonly href: string
+        readonly title: string
+      }
+
+      /** Text content of the link. */
+      readonly text: string
+
+      /** Marks decorating the text. */
+      readonly marks?: Partial<Marks>
+
+      /** Metadata to attach. */
+      readonly metadata?: LNM
+    }
+  | {
+      readonly type: 'mention'
+
+      /** Entity related to the mention. */
+      readonly entity: {
+        readonly id: string
+        readonly data: MNED
+      }
+
+      /** Metadata to attach. */
+      readonly metadata?: MNM
+    }
+  | {
+      readonly type: 'line_break'
+
+      /** Metadata to attach. */
+      readonly metadata?: LBNM
+    }
+>
+
 /** Policy behavior for merging metadata when patching a block. */
 export type PatchMetadataPolicy =
   /** Metadata are replaced entirely. */
@@ -324,6 +377,82 @@ export function resolvePatchContent(opts: {
 
   return [patch, mentions]
 }
+
+/** Describes which inline node to patch. */
+export type PatchInlineNodeSpec = Relax<
+  | {
+      readonly type: 'text'
+
+      /** {@link TextNode}'s text. */
+      readonly text?: string
+
+      /** {@link TextNode}'s marks. Merged onto the existing bag when provided. */
+      readonly marks?: Partial<Marks>
+
+      /** {@link TextNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: TNM
+      }
+    }
+  | {
+      readonly type: 'link'
+
+      /** {@link LinkNode}'s URL. */
+      readonly url?: {
+        readonly href: string
+        readonly title: string
+      }
+
+      /** {@link LinkNode}'s text. */
+      readonly text?: string
+
+      /** {@link LinkNode}'s marks. Merged onto the existing bag when provided. */
+      readonly marks?: Partial<Marks>
+
+      /** {@link LinkNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: LNM
+      }
+    }
+  | {
+      readonly type: 'mention'
+
+      /** {@link MentionNode}'s entity. */
+      readonly entity?: {
+        readonly id: string
+        readonly data: MNED
+      }
+
+      /** {@link MentionNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: MNM
+      }
+    }
+  | {
+      readonly type: 'line_break'
+
+      /** {@link LineBreakNode}'s metadata. */
+      readonly metadata?: {
+        /** Policy behavior for merging metadata. */
+        policy?: PatchMetadataPolicy
+
+        /** Metadata to patch. */
+        value: LBNM
+      }
+    }
+>
 
 /** Describes which block to patch. */
 export type PatchBlockSpec = Relax<

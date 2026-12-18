@@ -177,6 +177,7 @@ describe('serializeInlineNodeToJson', () => {
       metadata: { bag: 'mention' },
       discussions: [],
       type: 'mention',
+      uid: node.uid,
       updatedAt: null,
     })
   })

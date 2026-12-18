@@ -51,6 +51,8 @@ export function createDocumentMarkdownExportCache(): DocumentMarkdownExportCache
 
 /** Options for per-node / per-block markdown serialization. */
 export interface MarkdownSerializeOptions {
+  /** Mention character to use for mentions. */
+  readonly mentionCharacter: string
   /**
    * Resolved mention display text, keyed by `entity.id`.
    * Defaults to `{}`.
@@ -66,6 +68,9 @@ export interface MarkdownSerializeOptions {
 
 /** Context for per-node / per-block markdown serialization. */
 export interface MarkdownSerializeContext {
+  /** Mention character to use for mentions. */
+  readonly mentionCharacter: string
+
   /** Identity cache when serializing a {@link DocumentState} to markdown string. */
   readonly cache: DocumentMarkdownExportCache
 
@@ -86,6 +91,7 @@ export function toMarkdownSerializeContext(
 ): MarkdownSerializeContext {
   return {
     cache,
+    mentionCharacter: options?.mentionCharacter ?? '',
     mentionsText: options?.mentionsText ?? {},
     reuseStructuralCache: options?.reuseStructuralCache ?? true,
   }
@@ -210,12 +216,10 @@ export function serializeMentionNode(
   node: MentionNode,
   ctx: MarkdownSerializeContext,
 ): string {
-  const text = ctx.mentionsText[node.entity.id] ?? ''
-  if (text.length <= 0) {
-    return ''
-  }
-
-  return escapeMarkdownInline(text)
+  return escapeMarkdownInline(
+    ctx.mentionsText[node.entity.id] ??
+      `${ctx.mentionCharacter}${node.entity.id}`,
+  )
 }
 
 /**
@@ -422,7 +426,8 @@ export function serializeBlock(
 export function serializeDocumentToMarkdown(
   state: DocumentState,
   cache: DocumentMarkdownExportCache,
-  opts?: {
+  opts: {
+    mentionCharacter: string
     resolveMentionsText?: ResolveMentionsTextCallback
   },
 ): string {
@@ -446,6 +451,7 @@ export function serializeDocumentToMarkdown(
 
   const ctx: MarkdownSerializeContext = {
     cache,
+    mentionCharacter: opts.mentionCharacter,
     mentionsText,
     reuseStructuralCache,
   }

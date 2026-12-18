@@ -551,7 +551,6 @@ describe('TransactionPipeline clipboard paste', () => {
 
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
-      blockId: nthInlineBlock(pipeline.context, 1).id,
       entity: { id: 'user-1' },
       from: 'paste',
       source: 'user',

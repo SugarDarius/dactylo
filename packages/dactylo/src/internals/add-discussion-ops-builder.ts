@@ -2,6 +2,7 @@ import type { IDD } from './augmentation'
 import { findNodeInBlockWithInlineContent } from './blocks'
 import type { BlockId, BlockWithInlineContent } from './blocks'
 import { warn } from './console'
+import { collectMatchingDiscussableNodes } from './discussion'
 import {
   collectDiscussableSpansInRange,
   compareTextCursors,
@@ -9,6 +10,7 @@ import {
   normalizeRange,
 } from './document'
 import type { EditorContext } from './editor-context'
+import { DactyloError } from './errors'
 import { createInlineDiscussion, upsertDiscussion } from './inline-discussions'
 import { isDiscussableInlineNode } from './inline-nodes'
 import type { DiscussableInlineNode, NodeId } from './inline-nodes'
@@ -298,6 +300,20 @@ export class AddDiscussionOpsBuilder extends OperationsBuilder<
 
     if (kind === 'no-selection' || kind === 'cursor-selection') {
       return null
+    }
+
+    const existing = collectMatchingDiscussableNodes(
+      context.state,
+      (discussion) => discussion.id === input.discussion.id,
+    )
+
+    if (existing.length > 0) {
+      throw DactyloError.from({
+        code: 'DISCUSSIONS_INVARIANT_VIOLATION',
+        hint: 'AddDiscussionOpsBuilder/build',
+        message: `Discussion id "${input.discussion.id}" already exists in the document.`,
+        payload: { id: input.discussion.id },
+      })
     }
 
     const isExplicitKind = kind === 'explicit-target'

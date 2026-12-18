@@ -50,7 +50,11 @@ import type {
   InlineNodeJsonInput,
 } from '../internals/document-json-input'
 import { paintTextForDOM } from '../internals/dom'
-import { isTypingTarget } from '../internals/dom-manager'
+import {
+  isPortaledPopupTarget,
+  isTypingTarget,
+  shouldReclaimCaretOnFocusEvent,
+} from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
 import type { InlineDiscussion } from '../internals/inline-discussions'
@@ -61,8 +65,10 @@ import type {
 import { isMarkEnabled } from '../internals/marks'
 import type { MarkKey } from '../internals/marks'
 import type {
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from '../internals/operations-builder'
 import type { ResolveMentionsTextCallback } from '../internals/resolve-mentions-text'
@@ -773,8 +779,8 @@ export function useDomActiveRange(): Range | null {
  *   read,
  * } = useBlocks()
  *
- * duplicate(blockId)
- * duplicate(blockId, 'ai-agent')
+ * const blockId = duplicate(blockId)
+ * const blockId = duplicate(blockId, 'ai-agent')
  *
  * move(blockId, { type: 'after', blockId: targetId })
  * move(blockId, { type: 'start' }, 'ai-agent')
@@ -1450,13 +1456,22 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  *
  * @example
  * ```tsx
- * const { insertText, isolateText, read } = useInlineNodes()
+ * const { insert, insertText, isolateText, patch, remove, read } = useInlineNodes()
  *
  * // commands
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
  * addDiscussion({ discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
  * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
  * addDiscussion({ at: selection, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+ *
+ * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } })
+ * insert({ spec: { type: 'line_break' }, at: selection })
+ * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
+ * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
+ *
+ * patch({ spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } }, blockId, nodeId })
+ * patch({ spec: { type: 'link', url: { href: 'https://example.com', title: '' } }, blockId, nodeId })
+ * patch({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } }, blockId, nodeId }, 'ai-agent')
  *
  * insertText({ text: 'Hello' })
  * insertText({ text: '🎉', at: selection })
@@ -1466,6 +1481,9 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
  * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } }, 'ai-agent')
+ *
+ * remove({ blockId, nodeId })
+ * remove({ blockId, nodeId }, 'ai-agent')
  *
  * // tools
  * const node = read({ blockId, nodeId })
@@ -1497,6 +1515,29 @@ export function useInlineNodes() {
       },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.addDiscussion(opts, source),
+  )
+
+  const insert = useStableCallback(
+    (
+      opts: { spec: InsertInlineNodeSpec } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.insert(opts, source),
+  )
+
+  const patch = useStableCallback(
+    (
+      opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.patch(opts, source),
   )
 
   const insertText = useStableCallback(
@@ -1538,7 +1579,22 @@ export function useInlineNodes() {
     editor.nodes.tools.read(opts),
   )
 
-  return { addDiscussion, insertText, isolateText, read } as const
+  const remove = useStableCallback(
+    (
+      opts: { blockId: BlockId; nodeId: NodeId },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => editor.nodes.commands.delete(opts, source),
+  )
+
+  return {
+    addDiscussion,
+    insert,
+    insertText,
+    isolateText,
+    patch,
+    read,
+    remove,
+  } as const
 }
 /**
  * Returns whether a mention is currently being buffered.
@@ -2179,6 +2235,10 @@ export function useEditable() {
   })
 
   const onKeydown = useStableCallback((event: KeyboardEvent) => {
+    if (pointerDownAtRef.current === 'composer') {
+      pointerDownAtRef.current = 'editable'
+    }
+
     sendKeydown(event)
   })
 
@@ -2210,9 +2270,9 @@ export function useEditable() {
 
   /**
    * Drop the model selection only when focus left the composer (not another
-   * block, not toolbar / sidebar). A surrounding shell click often focuses a control
-   * whose `relatedTarget` is a portal, so `pointerdown` inside the root
-   * wins over `relatedTarget`.
+   * block, not toolbar / sidebar, not a portaled menu).
+   * A surrounding shell click often focuses a control whose `relatedTarget` is a portal,
+   * so `pointerdown` inside the root or a popup wins over `relatedTarget`.
    */
   const onFocusOut = useStableCallback((event: FocusEvent) => {
     const current = event.currentTarget
@@ -2235,7 +2295,46 @@ export function useEditable() {
       return
     }
 
+    if (isPortaledPopupTarget(next)) {
+      return
+    }
+
     blur()
+  })
+
+  /**
+   * Model selection is source of truth.
+   *
+   * After a portaled menu closes, DOM focus often lands on `body` or a leftover guard.
+   *
+   * Paint again unless a typing field (inputs, textareas, …) holds focus,
+   * or focus is moving into one: `activeElement` is `body` for a tick, and painting then steals the field.
+   */
+  const onDocumentFocusInOrOut = useStableCallback((event: FocusEvent) => {
+    if (!editor.selection.tools.isFocused()) {
+      return
+    }
+
+    const editable = editableRef.current
+    const active = document.activeElement
+    if (editable && active instanceof Node && editable.contains(active)) {
+      return
+    }
+
+    if (!shouldReclaimCaretOnFocusEvent(active, event.relatedTarget)) {
+      return
+    }
+
+    const { selection } = editor.getContext()
+    if (isCursorSelection(selection)) {
+      editor.dom.commands.paintCaret()
+    } else if (isRangeSelection(selection)) {
+      editor.dom.commands.paintRange()
+    }
+
+    if (pointerDownAtRef.current === 'composer') {
+      pointerDownAtRef.current = 'editable'
+    }
   })
 
   /**
@@ -2243,8 +2342,9 @@ export function useEditable() {
    * Remembers whether the gesture started in the editable, composer chrome
    * (toolbar, sidebar), or outside.
    *
-   * Toolbar buttons `preventDefault` so the editable keeps DOM focus and the
-   * native range highlight. Typing targets (sidebar inputs) still take focus.
+   * Do not `preventDefault` here. Canceling `pointerdown` suppresses the
+   * compatibility `click` that menus and popovers need to open.
+   * Focus is blocked on `mousedown` instead.
    */
   const onPointerDown = useStableCallback((event: PointerEvent) => {
     pointerSelectingRef.current = true
@@ -2262,22 +2362,24 @@ export function useEditable() {
     }
 
     const root = editable.closest(`[${ROOT_ATTR_NAME}]`)
-    pointerDownAtRef.current = root?.contains(target) ? 'composer' : 'outside'
-
-    if (pointerDownAtRef.current === 'composer' && !isTypingTarget(target)) {
-      event.preventDefault()
-    }
+    pointerDownAtRef.current =
+      root?.contains(target) || isPortaledPopupTarget(target)
+        ? 'composer'
+        : 'outside'
   })
 
   /**
-   * Clears the click flag. Sync the DOM caret only when the gesture started
-   * in the editable — a toolbar click must not read a collapsed window
-   * selection back into the model and wipe a range.
+   * Clears the click flag, except a composer-chrome press: keep `'composer'`
+   * through the following `focusout` (portaled menu teardown) so we do not blur the model.
+   * Keydown or the next `pointerdown` ends the gesture.
+   * Sync the DOM caret only when the gesture started in the editable.
    */
   const onPointerUp = useStableCallback((event: PointerEvent) => {
     const startedInEditable = pointerDownAtRef.current === 'editable'
     pointerSelectingRef.current = false
-    pointerDownAtRef.current = 'outside'
+    if (pointerDownAtRef.current !== 'composer') {
+      pointerDownAtRef.current = 'outside'
+    }
 
     if (event.defaultPrevented || !startedInEditable) {
       return
@@ -2287,8 +2389,10 @@ export function useEditable() {
   })
 
   /**
-   * Safari applies focus on `mousedown`, not `pointerdown`. Same chrome rule:
-   * don't let toolbar buttons steal the editable's selection.
+   * Safari applies focus on `mousedown`, not `pointerdown`.
+   * Cancel default on surrounding shell that is not a typing target
+   * so toolbar buttons keep the  editable's caret and native range highlight.
+   * Sidebar inputs still focus.
    */
   const onMouseDown = useStableCallback((event: MouseEvent) => {
     if (
@@ -2355,6 +2459,8 @@ export function useEditable() {
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('selectionchange', onSelectionChange)
+    document.addEventListener('focusin', onDocumentFocusInOrOut)
+    document.addEventListener('focusout', onDocumentFocusInOrOut)
 
     /**
      * Attach a native DOM event handler for `beforeinput` as React build-in `onBeforeInput`
@@ -2392,6 +2498,8 @@ export function useEditable() {
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('selectionchange', onSelectionChange)
+      document.removeEventListener('focusin', onDocumentFocusInOrOut)
+      document.removeEventListener('focusout', onDocumentFocusInOrOut)
 
       editable.removeEventListener('beforeinput', onBeforeInput)
 
@@ -2422,6 +2530,7 @@ export function useEditable() {
     onMouseDown,
     onPointerUp,
     onSelectionChange,
+    onDocumentFocusInOrOut,
     onCompositionStart,
     onCompositionUpdate,
     onCompositionEnd,
@@ -2502,6 +2611,8 @@ export function useInlineNodeSelectionCoverageTopology(
 export function useEditableBlock(block: BlockWithInlineContent) {
   const editableId = useId()
 
+  const { editor } = useComposer()
+
   const canEdit = useCanEdit()
 
   const withActiveSelection = useIsSelectedBlock(block.id)
@@ -2509,6 +2620,41 @@ export function useEditableBlock(block: BlockWithInlineContent) {
   const isEmpty = useIsBlockWithInlineContentEmpty(block.id)
 
   const isActive = canEdit && withActiveSelection
+
+  /**
+   * Internally, mutating a block type (lists/or quote blocks → paragraph)
+   * remounts components consuming this hook.
+   * However, the model caret stays on the same block/offset.
+   *
+   * So this hook needs to paint the caret/range on mount
+   * to ensure the new `[dactylo-block-content]` becomes the editing host
+   * only because {@link useEditable} paints only when `cursorSelection` / `rangeSelection` change, so it skips.
+   *
+   * It allows to avoid some browsers like Safari (Webkit) to leak the the caret
+   * on an ancestor host like `[dactylo-editable]`.
+   *
+   * We're not using subscriptions from {@link useCursorSelection} and {@link useRangeSelection}
+   * because we want this side-effect to run on every caret moves.
+   *
+   * Using `editor.getContext()` is a one-shot read at the moment the effect runs.
+   * It allows no extra render nor no second paint on typing.
+   */
+  useIsomorphicLayoutEffect(() => {
+    if (!isActive) {
+      return
+    }
+
+    const { selection } = editor.getContext()
+    if (isCursorSelection(selection) && selection.anchor.blockId === block.id) {
+      return editor.dom.commands.paintCaret()
+    }
+
+    if (isRangeSelection(selection) && selection.focus.blockId === block.id) {
+      return editor.dom.commands.paintRange()
+    }
+
+    return noop
+  }, [isActive, block.id, editor])
 
   return {
     canEdit,

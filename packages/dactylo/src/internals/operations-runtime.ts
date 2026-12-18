@@ -532,6 +532,17 @@ export function validateUpdateInlineNodeMetadataOp(
     )
   }
 
+  if (
+    isMentionNode(op.patch) &&
+    isMentionNode(op.snapshot) &&
+    op.patch.uid !== op.snapshot.uid
+  ) {
+    validationError(
+      `Cannot change inline node identity fields of ${op.patch.id} while updating`,
+      op,
+    )
+  }
+
   const block = requireBlockWithInlineContent(context.state, op.blockId, op)
   const found = findNodeInBlockWithInlineContent(block, op.patch.id)
 

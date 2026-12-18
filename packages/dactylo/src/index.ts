@@ -194,7 +194,12 @@ export type {
   TextNodeJsonOutput,
   InlineDiscussionJsonOutput,
 } from './internals/document-json-output'
-export { isTypingTarget } from './internals/dom-manager'
+export {
+  isFocusInsideEditor,
+  isPortaledPopupTarget,
+  isTypingTarget,
+  shouldReclaimCaretOnFocusEvent,
+} from './internals/dom-manager'
 export type { EditorContext } from './internals/editor-context'
 export type { HistoryEvent, HistoryStackOptions } from './internals/history'
 export type { IMECompositionEvent } from './internals/ime-composition-manager'
@@ -206,6 +211,7 @@ export type {
   InlineNodeWithEditableText,
   LinkNode,
   MentionNode,
+  MentionUID,
   NodeId,
   TextNode,
 } from './internals/inline-nodes'
@@ -244,9 +250,11 @@ export type {
 } from './internals/operations'
 export type {
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
 export type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'

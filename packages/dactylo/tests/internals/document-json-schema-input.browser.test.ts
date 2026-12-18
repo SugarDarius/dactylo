@@ -332,6 +332,19 @@ describe('validateDocumentJsonInput', () => {
       ),
       name: 'discussion updatedAt neither string nor null',
     },
+    {
+      json: documentOf(
+        paragraph([
+          {
+            ...nodeBase(),
+            entity: { data: { email: 'jane@example.com' }, id: 'user_1' },
+            type: 'mention' as const,
+            uid: 1,
+          },
+        ]),
+      ),
+      name: 'mention uid not a string',
+    },
   ])('rejects $name', ({ json }) => {
     expectSchemaError(json)
   })

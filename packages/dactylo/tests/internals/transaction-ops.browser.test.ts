@@ -7,7 +7,13 @@ import type {
   InlineNodeJsonInput,
 } from '../../src/internals/document-json-input'
 import { DactyloError } from '../../src/internals/errors'
-import { isLineBreakNode, isTextNode } from '../../src/internals/inline-nodes'
+import {
+  generateNodeId,
+  isLineBreakNode,
+  isLinkNode,
+  isMentionNode,
+  isTextNode,
+} from '../../src/internals/inline-nodes'
 import type { MutateBlockSpec } from '../../src/internals/operations-builder'
 import * as operationsBuilder from '../../src/internals/operations-builder'
 import { OperationsEngine } from '../../src/internals/operations-engine'
@@ -21,6 +27,7 @@ import {
   makePipeline,
   requireCursor,
   selectOffsetsInCurrentNode,
+  setCursor,
   silenceDactyloErrorLog,
   snapshot,
   typeLines,
@@ -581,17 +588,16 @@ describe('TransactionPipeline block commands', () => {
 
     const before = snapshot(pipeline.context)
 
-    expect(pipeline.duplicateBlock(sourceId, 'user')).toBe(true)
-
-    const order = pipeline.context.state.blockOrderById
-    // oxlint-disable-next-line prefer-destructuring
-    const cloneId = order[1]
+    const cloneId = pipeline.duplicateBlock(sourceId, 'user')
     if (!cloneId) {
       throw new Error('Expected a duplicated block')
     }
 
+    const order = pipeline.context.state.blockOrderById
+
     expect(order).toHaveLength(2)
     expect(order[0]).toBe(sourceId)
+    expect(order[1]).toBe(cloneId)
     expect(cloneId).not.toBe(sourceId)
     expect(blockTexts(pipeline.context)).toEqual(['Hello', 'Hello'])
     expect(requireCursor(pipeline.context).blockId).toBe(cloneId)
@@ -1283,6 +1289,384 @@ describe('TransactionPipeline block commands', () => {
     }
 
     expect.unreachable('Expected patchBlock to throw')
+  })
+})
+
+describe('TransactionPipeline patchInlineNode', () => {
+  const jane = { data: { name: 'jane' }, id: 'jane' }
+
+  test('patches text, marks, and metadata and keeps identity', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello')
+    const block = firstInlineBlock(pipeline.context)
+    const [node] = block.content
+    if (!node || !isTextNode(node)) {
+      throw new Error('Expected a text node')
+    }
+    const { createdAt, id } = node
+    const before = snapshot(pipeline.context)
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: {
+            marks: { bold: true },
+            metadata: { value: { a: 1 } },
+            text: 'Hi',
+            type: 'text',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+
+    const [patched] = firstInlineBlock(pipeline.context).content
+    if (!patched || !isTextNode(patched)) {
+      throw new Error('Expected the patched text node')
+    }
+    expect(patched.id).toBe(id)
+    expect(patched.createdAt).toBe(createdAt)
+    expect(patched.text).toBe('Hi')
+    expect(patched.marks.bold).toBe(true)
+    expect(patched.metadata).toEqual({ a: 1 })
+    expect(requireCursor(pipeline.context).offset).toBe(2)
+    assertUndoRedo(pipeline, before)
+  })
+
+  test('type mismatch and missing node are no-ops; missing block throws', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello')
+    const block = firstInlineBlock(pipeline.context)
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+    const before = snapshot(pipeline.context)
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: {
+            type: 'link',
+            url: { href: 'https://example.com', title: '' },
+          },
+        },
+        'user',
+      ),
+    ).toBe(false)
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: block.id,
+          nodeId: generateNodeId(),
+          spec: { text: 'x', type: 'text' },
+        },
+        'user',
+      ),
+    ).toBe(false)
+    expect(snapshot(pipeline.context)).toEqual(before)
+
+    try {
+      pipeline.patchInlineNode(
+        {
+          blockId: 'bl_missing' as BlockId,
+          nodeId: node.id,
+          spec: { text: 'x', type: 'text' },
+        },
+        'user',
+      )
+    } catch (error) {
+      expect(error).toBeInstanceOf(DactyloError)
+      expect(error instanceof DactyloError ? error.code : undefined).toBe(
+        'UNKNOWN_BLOCK_IN_DOCUMENT',
+      )
+      expect(snapshot(pipeline.context)).toEqual(before)
+      return
+    }
+
+    expect.unreachable('Expected patchInlineNode to throw')
+  })
+
+  test('metadata replace drops source keys and merge keeps them', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    typeText(pipeline, 'Hello')
+    const block = firstInlineBlock(pipeline.context)
+    const [node] = block.content
+    if (!node) {
+      throw new Error('Expected a text node')
+    }
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: {
+            metadata: { value: { align: 'left', source: 'import' } },
+            type: 'text',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    expect(firstInlineBlock(pipeline.context).content[0]?.metadata).toEqual({
+      align: 'left',
+      source: 'import',
+    })
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: {
+            metadata: { policy: 'replace', value: { a: 1 } },
+            type: 'text',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    expect(firstInlineBlock(pipeline.context).content[0]?.metadata).toEqual({
+      a: 1,
+    })
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: block.id,
+          nodeId: node.id,
+          spec: {
+            metadata: { policy: 'merge', value: { extra: 2 } },
+            type: 'text',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    expect(firstInlineBlock(pipeline.context).content[0]?.metadata).toEqual({
+      a: 1,
+      extra: 2,
+    })
+  })
+
+  test('patches a link url and text', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    const paragraph = firstInlineBlock(pipeline.context)
+    expect(
+      pipeline.patchBlock(
+        {
+          blockId: paragraph.id,
+          spec: {
+            content: [
+              {
+                text: 'Dactylo',
+                type: 'link',
+                url: { href: 'https://example.com', title: 'old' },
+              },
+            ],
+            type: 'paragraph',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    const [link] = firstInlineBlock(pipeline.context).content
+    if (!link || !isLinkNode(link)) {
+      throw new Error('Expected a link')
+    }
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: paragraph.id,
+          nodeId: link.id,
+          spec: {
+            text: 'Docs',
+            type: 'link',
+            url: { href: 'https://dactylo.dev', title: 'new' },
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+
+    const [patched] = firstInlineBlock(pipeline.context).content
+    if (!patched || !isLinkNode(patched)) {
+      throw new Error('Expected the patched link')
+    }
+    expect(patched.id).toBe(link.id)
+    expect(patched.text).toBe('Docs')
+    expect(patched.url).toEqual({
+      href: 'https://dactylo.dev/',
+      title: 'new',
+    })
+  })
+
+  test('patches a mention entity and keeps uid', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    const paragraph = firstInlineBlock(pipeline.context)
+    expect(
+      pipeline.patchBlock(
+        {
+          blockId: paragraph.id,
+          spec: {
+            content: [
+              { entity: jane, type: 'mention' },
+              { text: '', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    const [mention] = firstInlineBlock(pipeline.context).content
+    if (!mention || !isMentionNode(mention)) {
+      throw new Error('Expected a mention')
+    }
+    const { uid } = mention
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: paragraph.id,
+          nodeId: mention.id,
+          spec: {
+            entity: { data: { name: 'ada' }, id: 'ada' },
+            type: 'mention',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+
+    const [patched] = firstInlineBlock(pipeline.context).content
+    if (!patched || !isMentionNode(patched)) {
+      throw new Error('Expected the patched mention')
+    }
+    expect(patched.id).toBe(mention.id)
+    expect(patched.uid).toBe(uid)
+    expect(patched.entity).toEqual({ data: { name: 'ada' }, id: 'ada' })
+  })
+
+  test('patches line break metadata', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    const paragraph = firstInlineBlock(pipeline.context)
+    expect(
+      pipeline.patchBlock(
+        {
+          blockId: paragraph.id,
+          spec: {
+            content: [
+              { text: 'Hello', type: 'text' },
+              { type: 'line_break' },
+              { text: '', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    const [, lineBreak] = firstInlineBlock(pipeline.context).content
+    if (!lineBreak || !isLineBreakNode(lineBreak)) {
+      throw new Error('Expected a line break')
+    }
+
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: paragraph.id,
+          nodeId: lineBreak.id,
+          spec: { metadata: { value: { a: 1 } }, type: 'line_break' },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    expect(firstInlineBlock(pipeline.context).content[1]?.metadata).toEqual({
+      a: 1,
+    })
+  })
+
+  test('clamps a range that collapses and leaves another node untouched', () => {
+    const pipeline = makePipeline({ markdown: false })
+    focus(pipeline)
+    const paragraph = firstInlineBlock(pipeline.context)
+    expect(
+      pipeline.patchBlock(
+        {
+          blockId: paragraph.id,
+          spec: {
+            content: [
+              { text: 'Hello', type: 'text' },
+              { text: 'World', type: 'text' },
+            ],
+            type: 'paragraph',
+          },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    const [hello, world] = firstInlineBlock(pipeline.context).content
+    if (!hello || !world || !isTextNode(hello) || !isTextNode(world)) {
+      throw new Error('Expected Hello and World')
+    }
+
+    setCursor(pipeline, {
+      blockId: paragraph.id,
+      nodeId: hello.id,
+      offset: hello.text.length,
+    })
+    selectOffsetsInCurrentNode(pipeline, 3, 5)
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: paragraph.id,
+          nodeId: hello.id,
+          spec: { text: 'Hi', type: 'text' },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    expect(requireCursor(pipeline.context)).toEqual({
+      blockId: paragraph.id,
+      nodeId: hello.id,
+      offset: 2,
+    })
+
+    pipeline.updateSelection(
+      {
+        __type: 'cursor',
+        anchor: { blockId: paragraph.id, nodeId: world.id, offset: 5 },
+      },
+      'user',
+    )
+    expect(
+      pipeline.patchInlineNode(
+        {
+          blockId: paragraph.id,
+          nodeId: hello.id,
+          spec: { text: 'Hey', type: 'text' },
+        },
+        'user',
+      ),
+    ).toBe(true)
+    expect(requireCursor(pipeline.context)).toEqual({
+      blockId: paragraph.id,
+      nodeId: world.id,
+      offset: 5,
+    })
   })
 })
 

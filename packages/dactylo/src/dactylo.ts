@@ -76,7 +76,7 @@ import { EventSource } from './internals/event-source'
 import type { HistoryEvent, HistoryStackOptions } from './internals/history'
 import type { IMECompositionEvent } from './internals/ime-composition-manager'
 import type { InlineBufferPointer } from './internals/inline-buffer'
-import type { InlineNode, NodeId } from './internals/inline-nodes'
+import type { InlineNode, MentionUID, NodeId } from './internals/inline-nodes'
 import type { MarkKey } from './internals/marks'
 import { extractMention } from './internals/mention'
 import type {
@@ -85,9 +85,11 @@ import type {
 } from './internals/mention'
 import type {
   InsertBlockSpec,
+  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
   PatchBlockSpec,
+  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from './internals/operations-builder'
 import type { ResolveMentionsTextCallback } from './internals/resolve-mentions-text'
@@ -437,8 +439,11 @@ export type DactyloCommand =
   | 'blocks/patch'
 
   /** Inline nodes commands. */
+  | 'nodes/insert'
+  | 'nodes/patch'
   | 'nodes/insert-text'
   | 'nodes/isolate-text'
+  | 'nodes/delete'
   | 'nodes/add-discussion'
 
   /** Discussions commands. */
@@ -649,7 +654,7 @@ export interface DactyloEventsApi {
    * @example
    * ```ts
    * const unsub = editor.events.mentionDidCreated.subscribe((event) => {
-   *  console.log(event.blockId, event.nodeId, event.entity, event.metadata)
+   *  console.log(event.uid, event.entity, event.metadata)
    * })
    * ```
    */
@@ -1183,18 +1188,20 @@ export interface DactyloBlocksCommands {
 
   /**
    * Duplicates a {@link Block} by ID.
-   * Returns a boolean indicating whether the duplicate command was successful.
+   *
+   * Returns the {@link BlockId} of the duplicated block on success,
+   * or `null` if no ops were applied.
    *
    * @example
    * ```ts
-   * editor.blocks.commands.duplicate(blockId)
-   * editor.blocks.commands.duplicate(blockId, 'ai-agent')
+   * const cloneId = editor.blocks.commands.duplicate(blockId)
+   * const cloneId = editor.blocks.commands.duplicate(blockId, 'ai-agent')
    * ```
    */
   readonly duplicate: (
     blockId: BlockId,
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ) => boolean
+  ) => BlockId | null
 
   /**
    * Moves a {@link Block} by ID to a new document position.
@@ -1338,6 +1345,93 @@ export interface DactyloInlineNodesCommands {
   ) => boolean
 
   /**
+   * Inserts an {@link InlineNode} into a block from a spec.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * After a mention or line break, an empty unmarked {@link TextNode} is
+   * inserted when the next sibling is not already editable text, so the caret
+   * still has a typing surface.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```ts
+   * // Inserts a mention at the current caret.
+   * const nodeId = editor.nodes.commands.insert({
+   *   spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } },
+   * })
+   *
+   * // Inserts a line break at a snapshot selection (popovers, dialogs, …).
+   * const nodeId = editor.nodes.commands.insert(
+   *   { spec: { type: 'line_break' }, at: selection },
+   *   'user',
+   * )
+   *
+   * // Inserts a link at a specific offset.
+   * const nodeId = editor.nodes.commands.insert({
+   *   spec: { type: 'link', text: 'Dactylo', url: { href: 'https://example.com', title: '' } },
+   *   blockId,
+   *   nodeId,
+   *   offset: 0,
+   * })
+   * ```
+   */
+  readonly insert: (
+    opts: { spec: InsertInlineNodeSpec } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
+   * Patches an {@link InlineNode} in place based on the given spec.
+   *
+   * Metadata can be patched by providing the `metadata` property in the spec.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * Spec `type` must match the live node. A mismatch is a no-op.
+   *
+   * When the live selection sits in the patched node, offsets are clamped to
+   * the node's new text length.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```ts
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } },
+   *   blockId,
+   *   nodeId,
+   * })
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'link', url: { href: 'https://example.com', title: '' } },
+   *   blockId,
+   *   nodeId,
+   * })
+   * const patched = editor.nodes.commands.patch({
+   *   spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } },
+   *   blockId,
+   *   nodeId,
+   * }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
    * Isolates a text run to its own {@link TextNode}.
    *
    * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
@@ -1385,6 +1479,28 @@ export interface DactyloInlineNodesCommands {
   ) => NodeId[]
 
   /**
+   * Deletes an {@link InlineNode} by its block and node IDs.
+   *
+   * After the node is gone, the block is repaired so it stays a valid typing surface:
+   * adjacent text that can join is merged, a line break or mention
+   * keeps an empty text node after it for the caret,
+   * and leftover empty structure (a lone line break, empty link, empty content)
+   * collapses to one unmarked empty {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the delete command was successful.
+   *
+   * @example
+   * ```ts
+   * const deleted = editor.nodes.commands.delete({ blockId, nodeId })
+   * const deleted = editor.nodes.commands.delete({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly delete: (
+    opts: { blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
    * Adds a discussion to a text run.
    *
    * Carves `[from, to)` out of a range of {@link DiscussableInlineNode}.
@@ -1392,6 +1508,8 @@ export interface DactyloInlineNodesCommands {
    *
    * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
    * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+   *
+   * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
    *
    * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
    *
@@ -1483,25 +1601,26 @@ export interface DactyloMentionsTools {
   readonly getPointer: () => InlineBufferPointer | null
 
   /**
-   * Extracts a mention by it's node id from the {@link DocumentState}.
+   * Extracts a mention by its occurrence {@link MentionUID} from the {@link DocumentState}.
    *
    * Returns a {@link MentionWithContext} if found with the context around it.
    * Otherwise returns `null` if the mention is not found.
    *
    * 👉🏻 Use this tool if you want to get the mention's content and the context
    * around it to display in an email notification. Discussions are omitted.
+   * `uid` survives JSON import/export; kitchen node ids do not.
    *
    * Always executable: you can extract a mention no matter if the editor is editable or not.
    *
    * @example
    * ```ts
-   * const mention = editor.mentions.tools.extract(nodeId)
-   * const mention = editor.mentions.tools.extract(nodeId, { neighbors: 1 })
-   * const mention = editor.mentions.tools.extract(nodeId, { neighbors: { prev: 1, next: 2 } })
+   * const mention = editor.mentions.tools.extract(uid)
+   * const mention = editor.mentions.tools.extract(uid, { neighbors: 1 })
+   * const mention = editor.mentions.tools.extract(uid, { neighbors: { prev: 1, next: 2 } })
    * ```
    */
   readonly extract: (
-    nodeId: NodeId,
+    uid: MentionUID,
     query?: ExtractMentionQuery,
   ) => MentionWithContext | null
 }
@@ -3283,7 +3402,9 @@ export class Dactylo {
 
         /**
          * Duplicates a {@link Block} by ID.
-         * Returns a boolean indicating whether the patch command was successful.
+         *
+         * Returns the {@link BlockId} of the duplicated block on success,
+         * or `null` if no ops were applied.
          */
         duplicate: (
           blockId: BlockId,
@@ -3292,7 +3413,7 @@ export class Dactylo {
           this.#safeExecuteCommand(
             'blocks/duplicate',
             () => this.#pipeline.duplicateBlock(blockId, source),
-            negate,
+            nullish,
             { payload: { blockId, source } },
           ),
 
@@ -3425,6 +3546,8 @@ export class Dactylo {
          * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
          * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
          *
+         * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
+         *
          * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
          */
         addDiscussion: (
@@ -3458,6 +3581,90 @@ export class Dactylo {
             'nodes/add-discussion',
             () => this.#pipeline.addDiscussion(opts, source),
             emptyArray<NodeId>,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Deletes an {@link InlineNode} by its block and node IDs.
+         *
+         * After the node is gone, the block is repaired so it stays a valid typing surface:
+         * adjacent text that can join is merged, a line break or mention
+         * keeps an empty text node after it for the caret,
+         * and leftover empty structure (a lone line break, empty link, empty content)
+         * collapses to one unmarked empty {@link TextNode}.
+         *
+         * Returns a boolean indicating whether the delete command was successful.
+         */
+        delete: (
+          opts: { blockId: BlockId; nodeId: NodeId },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/delete',
+            () => this.#pipeline.deleteInlineNode(opts, source),
+            negate,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Inserts an {@link InlineNode} into a block from a spec.
+         *
+         * Pass `blockId`, `nodeId`, and `offset` to insert at one
+         * {@link InlineNodeWithEditableText} and ignore the live selection.
+         * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+         *
+         * After a mention or line break, an empty unmarked {@link TextNode} is
+         * inserted when the next sibling is not already editable text, so the caret
+         * still has a typing surface.
+         *
+         * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+         */
+        insert: (
+          opts: { spec: InsertInlineNodeSpec } & (
+            | {
+                blockId: BlockId
+                nodeId: NodeId
+                offset: number
+              }
+            | {
+                at?: Selection | null
+              }
+          ),
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/insert',
+            () => this.#pipeline.insertInlineNode(opts, source),
+            nullish,
+            { payload: { opts, source } },
+          ),
+
+        /**
+         * Patches an {@link InlineNode} in place based on the given spec.
+         *
+         * Metadata can be patched by providing the `metadata` property in the spec.
+         * By default metadata are replaced with the provided ones.
+         * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+         *
+         * Spec `type` must match the live node. A mismatch is a no-op.
+         *
+         * When the live selection sits in the patched node, offsets are clamped to
+         * the node's new text length.
+         *
+         * Returns a boolean indicating whether the patch command was successful.
+         */
+        patch: (
+          opts: {
+            spec: PatchInlineNodeSpec
+            blockId: BlockId
+            nodeId: NodeId
+          },
+          source: Extract<TransactionSource, 'user' | 'ai-agent'> = 'user',
+        ) =>
+          this.#safeExecuteCommand(
+            'nodes/patch',
+            () => this.#pipeline.patchInlineNode(opts, source),
+            negate,
             { payload: { opts, source } },
           ),
 
@@ -3621,7 +3828,7 @@ export class Dactylo {
       },
       tools: {
         /**
-         * Extracts a mention by it's node id from the {@link DocumentState}.
+         * Extracts a mention by its occurrence {@link MentionUID} from the {@link DocumentState}.
          *
          * Returns a {@link MentionWithContext} if found with the context around it.
          * Otherwise returns `null` if the mention is not found.
@@ -3631,13 +3838,13 @@ export class Dactylo {
          * 👉🏻 Use this tool if you want to get the mention's content and the context
          * around it to display in an email notification. Discussions are omitted.
          */
-        extract: (nodeId: NodeId, query: ExtractMentionQuery = {}) =>
+        extract: (uid: MentionUID, query: ExtractMentionQuery = {}) =>
           this.#safeExecuteTool(
             'mentions/extract',
             () =>
               extractMention(
                 this.#pipeline.context.state,
-                nodeId,
+                uid,
                 this.#documentJsonExportCache,
                 query,
               ),
@@ -3936,6 +4143,7 @@ export class Dactylo {
             () =>
               collectDiscussions(this.#pipeline.context.state, {
                 query: { unresolved: opts?.query?.unresolved },
+                mentionCharacter: this.#config.mentions.character,
                 resolveMentionsText: opts?.resolveMentionsText,
               }),
             emptyArray<DiscussionWithContext>,
@@ -3966,6 +4174,7 @@ export class Dactylo {
                 this.#pipeline.context.state,
                 {
                   id,
+                  mentionCharacter: this.#config.mentions.character,
                   query: {},
                   resolveMentionsText: opts?.resolveMentionsText,
                 },
@@ -4124,7 +4333,7 @@ export class Dactylo {
             serializeDocumentToMarkdown(
               this.#pipeline.context.state,
               this.#documentMarkdownExportCache,
-              opts,
+              { ...opts, mentionCharacter: this.#config.mentions.character },
             ),
           () => '',
           { alwaysExecute: true, payload: { opts } },
