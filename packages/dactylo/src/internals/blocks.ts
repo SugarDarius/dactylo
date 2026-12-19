@@ -16,7 +16,7 @@ import type { InlineNode, NodeId } from './inline-nodes'
 import { after, comparePositions } from './position'
 import type { PosKey } from './position'
 import { generateRandomId } from './random-id'
-import type { Brand, Metadata } from './types'
+import type { Brand, DistributiveOmit, Metadata } from './types'
 import { assertNever } from './utils'
 
 /**
@@ -151,6 +151,9 @@ export type BlockWithInlineContent =
   | NumberedListItemBlock
   | CheckboxListItemBlock
 
+/** {@link Block} not placed in a document yet: its `posKey` is assigned when it's inserted. */
+export type UnpositionedBlock = DistributiveOmit<Block, 'posKey'>
+
 /** Emptiness of a block with inline content. */
 export type BlockWithInlineContentEmptiness =
   /** The block owning inline content is empty. */
@@ -224,7 +227,9 @@ export function createParagraphBlock(opts: {
 }
 
 /** Whether the block is a {@link ParagraphBlock}. */
-export function isParagraphBlock(block: Block): block is ParagraphBlock {
+export function isParagraphBlock(
+  block: Block | UnpositionedBlock,
+): block is ParagraphBlock {
   return block.__type === 'paragraph'
 }
 
@@ -268,7 +273,9 @@ export function createQuoteBlock(opts: {
 }
 
 /** Whether the block is a {@link QuoteBlock}. */
-export function isQuoteBlock(block: Block): block is QuoteBlock {
+export function isQuoteBlock(
+  block: Block | UnpositionedBlock,
+): block is QuoteBlock {
   return block.__type === 'quote'
 }
 
@@ -296,7 +303,9 @@ export function createHeadingBlock(opts: {
 }
 
 /** Whether the block is a {@link HeadingBlock}. */
-export function isHeadingBlock(block: Block): block is HeadingBlock {
+export function isHeadingBlock(
+  block: Block | UnpositionedBlock,
+): block is HeadingBlock {
   return block.__type === 'heading'
 }
 
@@ -323,7 +332,7 @@ export function createBulletListItemBlock(opts: {
 
 /** Whether the block is a {@link BulletListItemBlock}. */
 export function isBulletListItemBlock(
-  block: Block,
+  block: Block | UnpositionedBlock,
 ): block is BulletListItemBlock {
   return block.__type === 'bullet_list_item'
 }
@@ -360,7 +369,7 @@ export function createNumberedListItemBlock(opts: {
 
 /** Whether the blocks is a {@link NumberedListItemBlock}. */
 export function isNumberedListItemBlock(
-  block: Block,
+  block: Block | UnpositionedBlock,
 ): block is NumberedListItemBlock {
   return block.__type === 'numbered_list_item'
 }
@@ -390,7 +399,7 @@ export function createCheckboxListItemBlock(opts: {
 
 /** Whether the block is a {@link CheckboxListItemBlock}. */
 export function isCheckboxListItemBlock(
-  block: Block,
+  block: Block | UnpositionedBlock,
 ): block is CheckboxListItemBlock {
   return block.__type === 'checkbox_list_item'
 }
@@ -421,7 +430,7 @@ export function isDividerBlock(block: Block): block is DividerBlock {
 
 /** Whether the block is allowed to have inline content. */
 export function isBlockWithInlineContent(
-  block: Block,
+  block: Block | UnpositionedBlock,
 ): block is BlockWithInlineContent {
   return (
     isHeadingBlock(block) ||

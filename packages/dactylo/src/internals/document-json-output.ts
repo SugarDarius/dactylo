@@ -7,6 +7,7 @@ import type {
   NumberedListItemBlock,
   ParagraphBlock,
   QuoteBlock,
+  UnpositionedBlock,
 } from './blocks'
 import type { DocumentState } from './document'
 import type {
@@ -196,7 +197,7 @@ export interface DocumentJsonExportCache {
   json: DocumentJsonOutput | null
 
   /** Per-block JSON, keyed by live block identity. */
-  readonly blocks: WeakMap<Block, BlockJsonOutput>
+  readonly blocks: WeakMap<Block | UnpositionedBlock, BlockJsonOutput>
 
   /** Per-node JSON, keyed by live inline-node identity. */
   readonly nodes: WeakMap<InlineNode, InlineNodeJsonOutput>
@@ -331,7 +332,7 @@ export function serializeInlineContentToJson(
  * and converts dates to ISO strings.
  */
 export function serializeBlockToJson(
-  block: Block,
+  block: Block | UnpositionedBlock,
   cache?: DocumentJsonExportCache,
 ): BlockJsonOutput {
   const cached = cache?.blocks.get(block)

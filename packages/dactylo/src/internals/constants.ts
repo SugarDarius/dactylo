@@ -294,6 +294,9 @@ export const DOM_ZERO_WIDTH_SPACE_UNICODE_CODEPOINT = '\u200B' as const
 /** Dactylo transferred data type name. */
 export const TRANSFERRED_DATA_TYPE_NAME = 'application/x-dactylo-data' as const
 
+/** HTML attribute carrying the {@link DocumentSliceJson} inside `text/html`. */
+export const DOCUMENT_SLICE_HTML_ATTRIBUTE = 'data-dactylo' as const
+
 /** URL scheme prefix pattern. */
 export const URL_SCHEME_PREFIX_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/u
 
