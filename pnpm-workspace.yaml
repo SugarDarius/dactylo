@@ -32,6 +32,3 @@ permissions:
     skills: true
   ultracite:
     skills: true
-skills:
-  dirs:
-    - .cursor/skills
