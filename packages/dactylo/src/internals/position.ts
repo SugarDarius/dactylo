@@ -1,5 +1,5 @@
 /**
- * For efficiency reasons, as blocks operations must support:
+ * For efficiency purposes, as blocks operations must support:
  * 1. Insertion between any tow blocks without re-indexing the whole document
  * 2. Moving blocks (cut, paste, drag-and-drop) with minimal work
  * 3. CRDT merge where concurrent insets at the "<same>" position resolve deterministically
@@ -94,26 +94,26 @@ export function before(pos: PosKey): PosKey {
   for (let i = 0; i <= lastIndex; i += 1) {
     const code = pos.charCodeAt(i)
 
-    // Skip leading zero digits (spaces)
+    /** Skip leading zero digits (spaces). */
     if (code <= MIN_CODE) {
       continue
     }
 
-    // i = first non-zero digit
+    /** i = first non-zero digit. */
     if (i === lastIndex) {
-      // Last digit only
+      /** Last digit only. */
       if (code === MIN_CODE + 1) {
-        // Edge: digit is 1 — replace with ZERO_NINE pattern (' ~')
+        /** Edge: digit is 1 — replace with ZERO_NINE pattern (' ~'). */
         return (pos.slice(0, i) + ZERO_NINE) as PosKey
       }
-      // Decrement last digit
+      /** Decrement last digit */
       return (pos.slice(0, i) + String.fromCodePoint(code - 1)) as PosKey
     }
-    // Not last digit — chop remainder (shorter prefix is always before)
+    /** Not last digit — chop remainder (shorter prefix is always before). */
     return pos.slice(0, i + 1) as PosKey
   }
 
-  // Input was all zeroes (invalid) — return canonical first
+  /** Input was all zeroes (invalid) — return canonical first. */
   return ONE
 }
 
@@ -154,12 +154,12 @@ export function incrementWithinViewport(
     if (i < pos.length) {
       digits.push(pos.charCodeAt(i) - MIN_CODE)
     } else {
-      // pad with zero digits
+      /** Pad with zero digits. */
       digits.push(0)
     }
   }
 
-  // Increment right-to-left with carry
+  /** Increment right-to-left with carry. */
   let carry = 1
   for (let i = viewport - 1; i >= 0 && carry; i -= 1) {
     // @ts-expect-error: digits is guaranteed to be an array of numbers
@@ -173,7 +173,7 @@ export function incrementWithinViewport(
     }
   }
 
-  // viewport overflow
+  /** Viewport overflow. */
   if (carry) {
     return null
   }
@@ -183,7 +183,7 @@ export function incrementWithinViewport(
     result += String.fromCharCode(d + MIN_CODE)
   }
 
-  // Strip trailing zero digits
+  /** Strip trailing zero digits. */
   while (
     result.length > 1 &&
     result.charCodeAt(result.length - 1) === MIN_CODE
@@ -203,7 +203,7 @@ export function incrementWithinViewport(
  *   after(.99) → .99001 (overflow V=2, extend to V=5)
  */
 export function after(pos: PosKey): PosKey {
-  // Invalid chars in input — append ONE to guarantee result > pos
+  /**  Invalid chars in input — append ONE to guarantee result > pos. */
   for (let i = 0; i < pos.length; i += 1) {
     const code = pos.charCodeAt(i)
     if (code < MIN_CODE || code > MAX_CODE) {
@@ -211,7 +211,7 @@ export function after(pos: PosKey): PosKey {
     }
   }
 
-  // Strip trailing zero digits (canonical form)
+  /** Strip trailing zero digits (canonical form). */
   while (pos.length > 1 && pos.charCodeAt(pos.length - 1) === MIN_CODE) {
     // oxlint-disable-next-line no-param-reassign
     pos = pos.slice(0, -1) as PosKey
@@ -221,7 +221,7 @@ export function after(pos: PosKey): PosKey {
     return ONE
   }
 
-  // Viewport: V=2, then 5, 8, 11, …
+  /** Viewport: V=2, then 5, 8, 11, … */
   let viewport = VIEWPORT_START
   if (pos.length > VIEWPORT_START) {
     viewport =
@@ -234,23 +234,23 @@ export function after(pos: PosKey): PosKey {
     return result
   }
 
-  // Overflow current viewport — extend and retry
+  /** Overflow current viewport — extend and retry. */
   viewport += VIEWPORT_STEP
   const extended = incrementWithinViewport(pos, viewport)
   if (extended !== null) {
     return extended
   }
 
-  // Rare fallback
+  /** Rare fallback. */
   return (pos + ONE) as PosKey
 }
 
-/** Prefix of pos padded to length n with zero digits */
+/** Prefix of pos padded to length n with zero digits. */
 export function takeN(pos: string, n: number): string {
   return n < pos.length ? pos.slice(0, n) : pos + ZERO.repeat(n - pos.length)
 }
 
-/** Guaranteed lo < hi — recursive for adjacent digits */
+/** Guaranteed lo < hi — recursive for adjacent digits. */
 export function $between(lo: PosKey, hi: PosKey | ''): PosKey {
   let index = 0
 
@@ -267,7 +267,7 @@ export function $between(lo: PosKey, hi: PosKey | ''): PosKey {
     }
 
     if (hiCode - loCode === 1) {
-      // Adjacent digits — resolve in next position (recursive)
+      /** Adjacent digits — resolve in next position (recursive). */
       const size = index + 1
       let prefix = lo.slice(0, size)
 
@@ -279,13 +279,13 @@ export function $between(lo: PosKey, hi: PosKey | ''): PosKey {
       return (prefix + $between(suffix, '')) as PosKey
     }
 
-    // Gap >= 2 - take midpoint digit and finish
+    /** Gap >= 2 - take midpoint digit and finish. */
     return (takeN(lo, index) +
       String.fromCharCode((hiCode + loCode) >> 1)) as PosKey
   }
 }
 
-/** Returns key strictly between lo and hi (lo < result < hi) */
+/** Returns key strictly between lo and hi (lo < result < hi). */
 export function between(lo: PosKey, hi: PosKey): PosKey {
   if (lo < hi) {
     return $between(lo, hi)
@@ -331,10 +331,10 @@ export function makePosition(lo?: PosKey, hi?: PosKey): PosKey {
 
 /**
  * Alias for making the initial position:
- * first block in an empty document
+ * first block in an empty document.
  */
 export function makeInitialPosition(): PosKey {
-  // returns ONE = '!'
+  /** Returns ONE = '!'. */
   return makePosition()
 }
 
@@ -344,14 +344,14 @@ export function isPosKey(str: string): str is PosKey {
     return false
   }
 
-  // Last char must not be zero digit (no trailing spaces)
+  /** Last char must not be zero digit (no trailing spaces). */
   const lastIdx = str.length - 1
   const last = str.charCodeAt(lastIdx)
   if (last < MIN_NON_ZERO_CODE || last > MAX_CODE) {
     return false
   }
 
-  // All chars must be in the alphabet
+  /** All chars must be in the alphabet. */
   for (let i = 0; i < lastIdx; i += 1) {
     const code = str.charCodeAt(i)
     if (code < MIN_CODE || code > MAX_CODE) {
@@ -362,7 +362,7 @@ export function isPosKey(str: string): str is PosKey {
   return true
 }
 
-/** Clamp invalid input to nearest valid key */
+/** Clamp invalid input to nearest valid key. */
 export function asPosKey(str: string): PosKey {
   if (isPosKey(str)) {
     return str
