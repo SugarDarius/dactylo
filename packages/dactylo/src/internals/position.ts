@@ -308,8 +308,8 @@ export function between(lo: PosKey, hi: PosKey): PosKey {
 /**
  * Unified key generator
  *
- * @param lo  Lower bound (generate key AFTER this)
- * @param hi  Upper bound (generate key BEFORE this)
+ * @param lo - Lower bound (generate key AFTER this)
+ * @param hi - Upper bound (generate key BEFORE this)
  *
  * makePosition()       → ONE ('!')     first block in empty doc
  * makePosition(lo)     → after(lo)     append after last block
