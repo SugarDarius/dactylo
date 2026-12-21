@@ -1,8 +1,11 @@
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
-  attw: true,
+  attw: {
+    excludeEntrypoints: ['./styles.css', './tailwind.css'],
+  },
   clean: true,
+  copy: ['src/styles.css', 'src/tailwind.css'],
   dts: true,
   entry: [
     /** Main package entry point. */

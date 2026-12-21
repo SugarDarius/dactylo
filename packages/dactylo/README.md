@@ -284,11 +284,11 @@ export function Editor() {
 
 ### UI Libraries integration (🚧 **In Progress**)
 
-| Feature                         | Status             | Description                                            |
-| ------------------------------- | ------------------ | ------------------------------------------------------ |
-| Default CSS file                | 🚧 **In Progress** | Providing a default css file                           |
-| Default Tailwind css file       | 🚧 **In Progress** | Providing a default tailwind css file                  |
-| shadcn/ui like React components | 📆 **Planned**     | Already made components distributed through a registry |
+| Feature                         | Status         | Description                                            |
+| ------------------------------- | -------------- | ------------------------------------------------------ |
+| Default CSS file                | ✅ **Done**    | Providing a default css file                           |
+| Default Tailwind css file       | ✅ **Done**    | Providing a default tailwind css file                  |
+| shadcn/ui like React components | 📆 **Planned** | Already made components distributed through a registry |
 
 ### DevTools extension (📆 **Planned**)
 
