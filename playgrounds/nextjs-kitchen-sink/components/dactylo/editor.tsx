@@ -44,6 +44,7 @@ import {
   useInlineDiscussions,
   useInlineNodes,
   useIsDocumentEmpty,
+  useIsFocused,
   useMark,
   useMarks,
   useMention,
@@ -1108,12 +1109,122 @@ export function CommandMenuItems({
   })
 }
 
-// @todo: to be tested
 function FloatingToolbar() {
   const activeRange = useDomActiveRange()
-  console.log('activeRange', activeRange)
+  const focused = useIsFocused()
+  const addThread = useAddThread()
 
-  return null
+  const open = activeRange !== null && focused
+  const anchor =
+    activeRange === null
+      ? null
+      : {
+          getBoundingClientRect: () => activeRange.getBoundingClientRect(),
+          getClientRects: () => activeRange.getClientRects(),
+        }
+
+  return (
+    <Popover modal={false} open={open}>
+      <PopoverContent
+        align='center'
+        anchor={anchor}
+        className='w-fit p-1'
+        finalFocus={false}
+        initialFocus={false}
+        side='top'
+        sideOffset={6}
+      >
+        <div className='flex items-center gap-2'>
+          <MarkToggleButton
+            mark='bold'
+            tooltipContent={
+              <span>
+                Bold <Kbd>⌘+B</Kbd>
+              </span>
+            }
+          >
+            <Bold className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='italic'
+            tooltipContent={
+              <span>
+                Italic <Kbd>⌘+I</Kbd>
+              </span>
+            }
+          >
+            <Italic className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='strikethrough'
+            tooltipContent={
+              <span>
+                Strikethrough <Kbd>⌘+S</Kbd>
+              </span>
+            }
+          >
+            <Strikethrough className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='underline'
+            tooltipContent={
+              <span>
+                Underline <Kbd>⌘+U</Kbd>
+              </span>
+            }
+          >
+            <Underline className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='code'
+            tooltipContent={
+              <span>
+                Code <Kbd>⌘+E</Kbd>
+              </span>
+            }
+          >
+            <CodeXml className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='subscript'
+            tooltipContent={
+              <span>
+                Subscript <Kbd>⌘+,</Kbd>
+              </span>
+            }
+          >
+            <Subscript className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='superscript'
+            tooltipContent={
+              <span>
+                Superscript <Kbd>⌘+.</Kbd>
+              </span>
+            }
+          >
+            <Superscript className='size-3.5' />
+          </MarkToggleButton>
+          <Separator orientation='vertical' />
+          <ActionButton
+            disabled={!open}
+            onClick={() => {
+              addThread()
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+            tooltipContent='Start discussion'
+          >
+            <MessageSquarePlus className='size-3.5' />
+          </ActionButton>
+          <Separator orientation='vertical' />
+          <EmojiPickerButton />
+          <InsertLinkButton />
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 export function Toolbar() {
