@@ -38,4 +38,9 @@
   --color-dactylo-strike: var(--dactylo-strike, oklch(0.88 0.12 95));
   --color-dactylo-wash: var(--dactylo-wash, oklch(0.94 0.012 85));
   --color-dactylo-code: var(--dactylo-code, oklch(0.55 0.2 25));
+  --color-dactylo-caret: var(--color-dactylo-ribbon);
+  --color-dactylo-selection: var(
+    --dactylo-selection,
+    color-mix(in oklch, var(--dactylo-ribbon) 28%, transparent)
+  );
 }

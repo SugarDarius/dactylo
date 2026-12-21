@@ -8,7 +8,18 @@ import type {
   Selection,
 } from '@sugardarius/dactylo'
 import type {
+  ComposerBulletListItemBlockMarkerDotProps,
+  ComposerBulletListItemBlockProps,
+  ComposerCheckboxListItemBlockProps,
+  ComposerCheckboxListItemCheckboxProps,
+  ComposerDividerBlockProps,
+  ComposerDividerBlockSeparatorProps,
   ComposerMentionNodeProps,
+  ComposerNumberedListItemBlockMarkerNumberingProps,
+  ComposerNumberedListItemBlockProps,
+  ComposerParagraphBlockProps,
+  ComposerQuoteBlockMarkerBorderProps,
+  ComposerQuoteBlockProps,
   ComposerTextNodeProps,
 } from '@sugardarius/dactylo/react'
 import {
@@ -134,6 +145,7 @@ import {
 } from '~/components/ui/tooltip'
 import { cn } from '~/lib/utils'
 
+import { Checkbox } from '../ui/checkbox'
 import { MarkdownExportButton } from './markdown-export-dialog'
 
 const USERS = [
@@ -1566,29 +1578,46 @@ export function Toolbar() {
   )
 }
 
-export function TextNode(props: ComposerTextNodeProps) {
+export function TextNode({ className, ...props }: ComposerTextNodeProps) {
   const { node } = props
   const { fontColor } = node.metadata
 
   return (
     <Composer.TextNode
       {...props}
-      className={fontColor ? FONT_COLOR_CLASS_NAME[fontColor] : undefined}
+      className={cn(
+        fontColor ? FONT_COLOR_CLASS_NAME[fontColor] : undefined,
+        className,
+      )}
     />
   )
 }
 
-export function MentionNode(props: ComposerMentionNodeProps) {
+export function MentionNode({ className, ...props }: ComposerMentionNodeProps) {
   const { mentions } = useEditorConfig()
   const { entity } = props.node
 
   return (
     <HoverCard>
-      <Composer.MentionNode {...props}>
+      <Composer.MentionNode
+        {...props}
+        className={cn(
+          'text-foreground relative rounded-sm border p-0.5 text-xs',
+          'data-[selected=true]:selection:bg-transparent',
+          'data-[selected=true]:selection:text-accent-foreground',
+          'data-[selected=true]:after:[content:""]',
+          'data-[selected=true]:after:absolute',
+          'data-[selected=true]:after:-top-1.5',
+          'data-[selected=true]:after:-left-1',
+          'data-[selected=true]:after:-right-1',
+          'data-[selected=true]:after:-bottom-1',
+          'data-[selected=true]:after:bg-dactylo-selection',
+          className,
+        )}
+      >
         <HoverCardTrigger>
           <span className='text-foreground'>
-            {mentions.character}
-            {entity.data.fullName}
+            {mentions.character}_{entity.data.fullName}
           </span>
         </HoverCardTrigger>
       </Composer.MentionNode>
@@ -1599,6 +1628,141 @@ export function MentionNode(props: ComposerMentionNodeProps) {
         </div>
       </HoverCardContent>
     </HoverCard>
+  )
+}
+
+export function ParagraphBlock({
+  className,
+  ...props
+}: ComposerParagraphBlockProps) {
+  const { block } = props
+
+  return (
+    <Composer.ParagraphBlock
+      {...props}
+      className={cn(className, {
+        'text-base': block.metadata.fontSize === '16px',
+      })}
+    />
+  )
+}
+
+export function QuoteBlockMarkerBorder({
+  className,
+  ...props
+}: ComposerQuoteBlockMarkerBorderProps) {
+  return (
+    <Separator
+      {...props}
+      orientation='vertical'
+      className={cn('w-0.5!', className)}
+    />
+  )
+}
+
+export function QuoteBlock(props: ComposerQuoteBlockProps) {
+  return (
+    <Composer.QuoteBlock
+      {...props}
+      components={{
+        MarkerBorder: QuoteBlockMarkerBorder,
+      }}
+    />
+  )
+}
+
+export function BulletListItemBlockMarkerDot({
+  className,
+  ...props
+}: ComposerBulletListItemBlockMarkerDotProps) {
+  return (
+    <div
+      {...props}
+      className={cn('size-1.5 shrink-0 rounded-full bg-current', className)}
+    />
+  )
+}
+
+export function BulletListItemBlock(props: ComposerBulletListItemBlockProps) {
+  return (
+    <Composer.BulletListItemBlock
+      {...props}
+      components={{
+        MarkerDot: BulletListItemBlockMarkerDot,
+      }}
+    />
+  )
+}
+
+export function NumberedListItemBlockMarkerNumbering({
+  numbering,
+  ...props
+}: ComposerNumberedListItemBlockMarkerNumberingProps) {
+  return (
+    <div {...props} className='shrink-0 select-none'>
+      {numbering}
+    </div>
+  )
+}
+
+export function NumberedListItemBlock(
+  props: ComposerNumberedListItemBlockProps,
+) {
+  return (
+    <Composer.NumberedListItemBlock
+      {...props}
+      components={{
+        MarkerNumbering: NumberedListItemBlockMarkerNumbering,
+      }}
+    />
+  )
+}
+
+export function CheckboxListItemCheckbox({
+  disabled,
+  checked,
+  onCheckedChange,
+  className,
+  ...props
+}: ComposerCheckboxListItemCheckboxProps) {
+  return (
+    <Checkbox
+      {...props}
+      className={cn('size-4.5 cursor-pointer rounded-sm', className)}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      disabled={disabled}
+    />
+  )
+}
+
+export function CheckboxListItemBlock(
+  props: ComposerCheckboxListItemBlockProps,
+) {
+  return (
+    <Composer.CheckboxListItemBlock
+      {...props}
+      components={{
+        Checkbox: CheckboxListItemCheckbox,
+      }}
+    />
+  )
+}
+
+export function DividerBlockSeparator(
+  props: ComposerDividerBlockSeparatorProps,
+) {
+  return <Separator {...props} className='shrink-0' />
+}
+
+export function DividerBlock(props: ComposerDividerBlockProps) {
+  return (
+    <Composer.DividerBlock
+      {...props}
+      components={{
+        Separator: DividerBlockSeparator,
+      }}
+    />
   )
 }
 
@@ -2114,7 +2278,7 @@ export function Editor({
         placeholder='Start writing something…'
         clientOnly={true}
         debug={true}
-        className='dark:shadow-accent relative flex w-full flex-col gap-2 rounded-md shadow-xs'
+        className='dark:shadow-accent flex w-full flex-col gap-2 rounded-md shadow-xs'
         paragraph={{ initialMetadata: { fontSize: '16px' } }}
         mentions={{ enabled: true }}
         commandTrigger={{ enabled: true, abortOnConsecutiveSpaces: true }}
@@ -2234,9 +2398,15 @@ export function Editor({
             autoFocus
             components={{
               MentionNode,
+              ParagraphBlock,
+              QuoteBlock,
+              BulletListItemBlock,
+              NumberedListItemBlock,
+              CheckboxListItemBlock,
+              DividerBlock,
               TextNode,
             }}
-            className='relative flex min-w-0 flex-1 flex-col px-6 py-2'
+            className='flex min-w-0 flex-1 flex-col px-6 py-2'
           >
             <FloatingToolbar />
             <MentionSuggestions />
