@@ -8,20 +8,7 @@ import type {
   Selection,
 } from '@sugardarius/dactylo'
 import type {
-  ComposerBulletListItemBlockMarkerDotProps,
-  ComposerBulletListItemBlockProps,
-  ComposerCheckboxListItemBlockProps,
-  ComposerCheckboxListItemCheckboxProps,
-  ComposerDividerBlockProps,
-  ComposerDividerBlockSeparatorProps,
-  ComposerHeadingBlockProps,
-  ComposerLinkNodeProps,
   ComposerMentionNodeProps,
-  ComposerNumberedListItemBlockMarkerNumberingProps,
-  ComposerNumberedListItemBlockProps,
-  ComposerParagraphBlockProps,
-  ComposerQuoteBlockMarkerBorderProps,
-  ComposerQuoteBlockProps,
   ComposerTextNodeProps,
 } from '@sugardarius/dactylo/react'
 import {
@@ -44,6 +31,7 @@ import {
   useInlineDiscussions,
   useInlineNodes,
   useIsDocumentEmpty,
+  useIsFocused,
   useMark,
   useMarks,
   useMention,
@@ -114,7 +102,6 @@ import { Avatar, AvatarBadge, AvatarFallback } from '~/components/ui/avatar'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { ButtonGroup } from '~/components/ui/button-group'
-import { Checkbox } from '~/components/ui/checkbox'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1108,12 +1095,122 @@ export function CommandMenuItems({
   })
 }
 
-// @todo: to be tested
 function FloatingToolbar() {
   const activeRange = useDomActiveRange()
-  console.log('activeRange', activeRange)
+  const focused = useIsFocused()
+  const addThread = useAddThread()
 
-  return null
+  const open = activeRange !== null && focused
+  const anchor =
+    activeRange === null
+      ? null
+      : {
+          getBoundingClientRect: () => activeRange.getBoundingClientRect(),
+          getClientRects: () => activeRange.getClientRects(),
+        }
+
+  return (
+    <Popover modal={false} open={open}>
+      <PopoverContent
+        align='center'
+        anchor={anchor}
+        className='w-fit p-1'
+        finalFocus={false}
+        initialFocus={false}
+        side='top'
+        sideOffset={6}
+      >
+        <div className='flex items-center gap-2'>
+          <MarkToggleButton
+            mark='bold'
+            tooltipContent={
+              <span>
+                Bold <Kbd>⌘+B</Kbd>
+              </span>
+            }
+          >
+            <Bold className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='italic'
+            tooltipContent={
+              <span>
+                Italic <Kbd>⌘+I</Kbd>
+              </span>
+            }
+          >
+            <Italic className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='strikethrough'
+            tooltipContent={
+              <span>
+                Strikethrough <Kbd>⌘+S</Kbd>
+              </span>
+            }
+          >
+            <Strikethrough className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='underline'
+            tooltipContent={
+              <span>
+                Underline <Kbd>⌘+U</Kbd>
+              </span>
+            }
+          >
+            <Underline className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='code'
+            tooltipContent={
+              <span>
+                Code <Kbd>⌘+E</Kbd>
+              </span>
+            }
+          >
+            <CodeXml className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='subscript'
+            tooltipContent={
+              <span>
+                Subscript <Kbd>⌘+,</Kbd>
+              </span>
+            }
+          >
+            <Subscript className='size-3.5' />
+          </MarkToggleButton>
+          <MarkToggleButton
+            mark='superscript'
+            tooltipContent={
+              <span>
+                Superscript <Kbd>⌘+.</Kbd>
+              </span>
+            }
+          >
+            <Superscript className='size-3.5' />
+          </MarkToggleButton>
+          <Separator orientation='vertical' />
+          <ActionButton
+            disabled={!open}
+            onClick={() => {
+              addThread()
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+            tooltipContent='Start discussion'
+          >
+            <MessageSquarePlus className='size-3.5' />
+          </ActionButton>
+          <Separator orientation='vertical' />
+          <EmojiPickerButton />
+          <InsertLinkButton />
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 export function Toolbar() {
@@ -1469,241 +1566,6 @@ export function Toolbar() {
   )
 }
 
-const editableBlockContentClassName = cn(
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true]]:caret-cyan-500',
-  `[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:[content:attr(dactylo-block-placeholder)/'']`,
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:pointer-events-none',
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:max-w-full',
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:min-h-[1em]',
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:p-0',
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:text-muted-foreground',
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:whitespace-break-spaces',
-  '[&_[dactylo-block-content][data-dactylo-block-content-editable=true][data-empty=true][data-active=true]]:after:wrap-break-word',
-)
-
-const markClassName = cn(
-  'data-[dactylo-italic-mark=true]:italic',
-  'data-[dactylo-bold-mark=true]:font-extrabold',
-  '[&[data-dactylo-code-mark=true]:not([data-dactylo-editable-node-empty=true])]:p-0.5',
-  'data-[dactylo-code-mark=true]:bg-muted',
-  'data-[dactylo-code-mark=true]:rounded-sm',
-  'data-[dactylo-code-mark=true]:font-mono',
-  'data-[dactylo-code-mark=true]:text-sm',
-  'data-[dactylo-code-mark=true]:text-red-600',
-  'data-[dactylo-strikethrough-mark=true]:line-through',
-  'data-[dactylo-subscript-mark=true]:align-sub',
-  'data-[dactylo-superscript-mark=true]:align-super',
-  'data-[dactylo-underline-mark=true]:underline',
-)
-
-export function ParagraphBlock(props: ComposerParagraphBlockProps) {
-  const { block } = props
-
-  return (
-    <Composer.ParagraphBlock
-      {...props}
-      className={cn('flex flex-col px-1.5', editableBlockContentClassName, {
-        'text-base': block.metadata.fontSize === '16px',
-      })}
-    />
-  )
-}
-
-export function QuoteBlockMarkerBorder(
-  props: ComposerQuoteBlockMarkerBorderProps,
-) {
-  return <Separator {...props} orientation='vertical' className='w-0.5!' />
-}
-
-export function QuoteBlock(props: ComposerQuoteBlockProps) {
-  return (
-    <Composer.QuoteBlock
-      {...props}
-      components={{
-        MarkerBorder: QuoteBlockMarkerBorder,
-      }}
-      className={cn(
-        'flex flex-row items-stretch gap-2 px-1.5',
-        '**:[[dactylo-quote-block-marker]]:flex',
-        '**:[[dactylo-quote-block-marker]]:shrink-0',
-        '**:[[dactylo-quote-block-marker]]:items-stretch',
-        '**:[[dactylo-block-content]]:min-w-0',
-        '**:[[dactylo-block-content]]:flex-1',
-        '**:[[dactylo-block-content]]:text-muted-foreground',
-        editableBlockContentClassName,
-      )}
-    />
-  )
-}
-
-export function HeadingBlock(props: ComposerHeadingBlockProps) {
-  return (
-    <Composer.HeadingBlock
-      {...props}
-      className={cn(
-        'flex flex-col px-1.5',
-        'data-[dactylo-heading-block-level=1]:pt-7.5 data-[dactylo-heading-block-level=1]:pb-1.5',
-        'data-[dactylo-heading-block-level=1]:text-5xl',
-        'data-[dactylo-heading-block-level=1]:font-semibold',
-        'data-[dactylo-heading-block-level=1]:tracking-tight',
-        'data-[dactylo-heading-block-level=2]:pt-6.5 data-[dactylo-heading-block-level=2]:pb-1.5',
-        'data-[dactylo-heading-block-level=2]:text-3xl',
-        'data-[dactylo-heading-block-level=2]:font-semibold',
-        'data-[dactylo-heading-block-level=2]:tracking-tight',
-        'data-[dactylo-heading-block-level=3]:pt-5.5 data-[dactylo-heading-block-level=3]:pb-1.5',
-        'data-[dactylo-heading-block-level=3]:text-2xl',
-        'data-[dactylo-heading-block-level=3]:font-semibold',
-        'data-[dactylo-heading-block-level=3]:tracking-tight',
-        'data-[dactylo-heading-block-level=4]:pt-4.5 data-[dactylo-heading-block-level=4]:pb-1.5',
-        'data-[dactylo-heading-block-level=4]:text-xl',
-        'data-[dactylo-heading-block-level=4]:font-semibold',
-        'data-[dactylo-heading-block-level=4]:tracking-tight',
-        'data-[dactylo-heading-block-level=5]:pt-4 data-[dactylo-heading-block-level=5]:pb-1.5',
-        'data-[dactylo-heading-block-level=5]:text-lg',
-        'data-[dactylo-heading-block-level=5]:font-semibold',
-        'data-[dactylo-heading-block-level=5]:tracking-tight',
-        'data-[dactylo-heading-block-level=6]:pt-4 data-[dactylo-heading-block-level=6]:pb-1.5',
-        'data-[dactylo-heading-block-level=6]:text-base',
-        'data-[dactylo-heading-block-level=6]:font-semibold',
-        'data-[dactylo-heading-block-level=6]:tracking-tight',
-        editableBlockContentClassName,
-      )}
-    />
-  )
-}
-
-export function BulletListItemBlockMarkerDot(
-  props: ComposerBulletListItemBlockMarkerDotProps,
-) {
-  return (
-    <div {...props} className='size-1.5 shrink-0 rounded-full bg-current' />
-  )
-}
-
-export function BulletListItemBlock(props: ComposerBulletListItemBlockProps) {
-  return (
-    <Composer.BulletListItemBlock
-      {...props}
-      components={{
-        MarkerDot: BulletListItemBlockMarkerDot,
-      }}
-      className={cn(
-        'flex flex-row items-center gap-2 px-1.5',
-        '**:[[dactylo-bullet-list-item-marker]]:flex',
-        '**:[[dactylo-bullet-list-item-marker]]:flex-col',
-        '**:[[dactylo-bullet-list-item-marker]]:justify-center',
-        '**:[[dactylo-bullet-list-item-marker]]:items-center',
-        '**:[[dactylo-bullet-list-item-marker]]:p-1.5',
-        '**:[[dactylo-block-content]]:min-w-0',
-        '**:[[dactylo-block-content]]:flex-1',
-        editableBlockContentClassName,
-      )}
-    />
-  )
-}
-
-export function NumberedListItemBlockMarkerNumbering({
-  numbering,
-  ...props
-}: ComposerNumberedListItemBlockMarkerNumberingProps) {
-  return (
-    <div {...props} className='shrink-0 select-none'>
-      {numbering}
-    </div>
-  )
-}
-
-export function NumberedListItemBlock(
-  props: ComposerNumberedListItemBlockProps,
-) {
-  return (
-    <Composer.NumberedListItemBlock
-      {...props}
-      components={{
-        MarkerNumbering: NumberedListItemBlockMarkerNumbering,
-      }}
-      className={cn(
-        'flex flex-row items-center gap-2 px-1.5',
-        '**:[[dactylo-numbered-list-item-marker]]:flex',
-        '**:[[dactylo-numbered-list-item-marker]]:flex-col',
-        '**:[[dactylo-numbered-list-item-marker]]:justify-center',
-        '**:[[dactylo-numbered-list-item-marker]]:items-center',
-        '**:[[dactylo-numbered-list-item-marker]]:p-1',
-        '**:[[dactylo-block-content]]:min-w-0',
-        '**:[[dactylo-block-content]]:flex-1',
-        editableBlockContentClassName,
-      )}
-    />
-  )
-}
-
-export function CheckboxListItemCheckbox({
-  disabled,
-  checked,
-  onCheckedChange,
-  ...props
-}: ComposerCheckboxListItemCheckboxProps) {
-  return (
-    <Checkbox
-      {...props}
-      className='size-4.5 cursor-pointer rounded-md'
-      checked={checked}
-      onCheckedChange={onCheckedChange}
-      disabled={disabled}
-    />
-  )
-}
-
-export function CheckboxListItemBlock(
-  props: ComposerCheckboxListItemBlockProps,
-) {
-  return (
-    <Composer.CheckboxListItemBlock
-      {...props}
-      components={{
-        Checkbox: CheckboxListItemCheckbox,
-      }}
-      className={cn(
-        'flex flex-row items-center gap-2 px-1.5',
-        '**:[[dactylo-checkbox-list-item-marker]]:flex',
-        '**:[[dactylo-checkbox-list-item-marker]]:flex-col',
-        '**:[[dactylo-checkbox-list-item-marker]]:justify-center',
-        '**:[[dactylo-checkbox-list-item-marker]]:items-center',
-        '**:[[dactylo-checkbox-list-item-marker]]:p-1.5',
-        'data-[dactylo-checkbox-list-item-checked=true]:**:[[dactylo-block-content]]:text-muted-foreground',
-        'data-[dactylo-checkbox-list-item-checked=true]:**:[[dactylo-block-content]]:line-through',
-        'data-[dactylo-checkbox-list-item-checked=true]:**:[[dactylo-mention-node]]:line-through',
-        '**:[[dactylo-block-content]]:min-w-0',
-        '**:[[dactylo-block-content]]:flex-1',
-        editableBlockContentClassName,
-      )}
-    />
-  )
-}
-
-export function DividerBlockSeparator(
-  props: ComposerDividerBlockSeparatorProps,
-) {
-  return <Separator {...props} className='shrink-0' />
-}
-
-export function DividerBlock(props: ComposerDividerBlockProps) {
-  return (
-    <Composer.DividerBlock
-      {...props}
-      components={{
-        Separator: DividerBlockSeparator,
-      }}
-      className={cn(
-        'flex w-full flex-col',
-        '**:[[dactylo-block-content]]:flex **:[[dactylo-block-content]]:flex-col',
-        '**:[[dactylo-block-content]]:items-center **:[[dactylo-block-content]]:justify-center',
-        '**:[[dactylo-block-content]]:py-2',
-      )}
-    />
-  )
-}
-
 export function TextNode(props: ComposerTextNodeProps) {
   const { node } = props
   const { fontColor } = node.metadata
@@ -1711,31 +1573,7 @@ export function TextNode(props: ComposerTextNodeProps) {
   return (
     <Composer.TextNode
       {...props}
-      className={cn(
-        markClassName,
-        fontColor ? FONT_COLOR_CLASS_NAME[fontColor] : undefined,
-        '**:[[dactylo-inline-query-node]]:bg-muted/90',
-        '**:[[dactylo-inline-query-node]]:rounded-sm',
-        '**:[[dactylo-inline-query-node]]:p-1',
-        "**:[[dactylo-inline-query-node][data-empty=true]]:after:content-['type_to_search']",
-        '**:[[dactylo-inline-query-node][data-empty=true]]:after:pointer-events-none',
-        '**:[[dactylo-inline-query-node][data-empty=true]]:after:text-muted-foreground',
-      )}
-    />
-  )
-}
-
-export function LinkNode(props: ComposerLinkNodeProps) {
-  return (
-    <Composer.LinkNode
-      {...props}
-      className={cn(
-        'text-cyan-500 underline decoration-cyan-500 underline-offset-2',
-        'hover:text-cyan-400 hover:decoration-cyan-400',
-        'data-[dactylo-link-clickable=true]:cursor-pointer',
-        'data-[dactylo-link-clickable=false]:cursor-default',
-        markClassName,
-      )}
+      className={fontColor ? FONT_COLOR_CLASS_NAME[fontColor] : undefined}
     />
   )
 }
@@ -1746,27 +1584,11 @@ export function MentionNode(props: ComposerMentionNodeProps) {
 
   return (
     <HoverCard>
-      <Composer.MentionNode
-        {...props}
-        className={cn(
-          'bg-muted text-foreground font-sm relative inline-flex cursor-pointer items-center gap-1 rounded-sm border p-0.5 text-xs',
-          'data-[selected=true]:selection:bg-transparent',
-          'data-[selected=true]:selection:text-accent-foreground',
-          'data-[selected=true]:after:[content:""]',
-          'data-[selected=true]:after:absolute',
-          'data-[selected=true]:after:-top-1.5',
-          'data-[selected=true]:after:-left-1',
-          'data-[selected=true]:after:-right-1',
-          'data-[selected=true]:after:-bottom-1',
-          'data-[selected=true]:after:bg-cyan-500/70',
-          "**:[[dactylo-inline-query-node][data-empty=true]]:after:content-['type_to_search']",
-          '**:[[dactylo-inline-query-node][data-empty=true]]:after:pointer-events-none',
-          '**:[[dactylo-inline-query-node][data-empty=true]]:after:text-muted-foreground',
-        )}
-      >
+      <Composer.MentionNode {...props}>
         <HoverCardTrigger>
           <span className='text-foreground'>
-            {mentions.character}_{entity.data.fullName}
+            {mentions.character}
+            {entity.data.fullName}
           </span>
         </HoverCardTrigger>
       </Composer.MentionNode>
@@ -2411,33 +2233,10 @@ export function Editor({
           <Composer.Editable
             autoFocus
             components={{
-              BulletListItemBlock,
-              CheckboxListItemBlock,
-              DividerBlock,
-              HeadingBlock,
-              LinkNode,
               MentionNode,
-              NumberedListItemBlock,
-              ParagraphBlock,
-              QuoteBlock,
               TextNode,
             }}
-            className={cn(
-              'selection:text-accent-foreground relative flex min-w-0 flex-1 flex-col px-6 py-2 whitespace-break-spaces selection:bg-cyan-500',
-              '**:[[dactylo-blocks]]:flex **:[[dactylo-blocks]]:flex-col **:[[dactylo-blocks]]:gap-2',
-              '**:data-[dactylo-discussion-unresolved=true]:bg-amber-200/25',
-              '**:data-[dactylo-discussion-unresolved=true]:border-b-amber-200/80',
-              '**:data-[dactylo-discussion-unresolved=true]:hover:bg-amber-200/65',
-              '**:data-[dactylo-discussion-unresolved=true]:hover:border-b-amber-200',
-              '**:data-[dactylo-discussion-unresolved=true]:border-b-2',
-              '**:data-[dactylo-discussion-unresolved=true]:transition-colors',
-              '**:data-[dactylo-discussion-unresolved=true]:ease-linear',
-              '**:data-[dactylo-discussion-unresolved=true]:duration-200',
-              'dark:**:data-[dactylo-discussion-unresolved=true]:bg-amber-500/25',
-              'dark:**:data-[dactylo-discussion-unresolved=true]:border-b-amber-500/80',
-              'dark:**:data-[dactylo-discussion-unresolved=true]:hover:bg-amber-500/65',
-              'dark:**:data-[dactylo-discussion-unresolved=true]:hover:border-b-amber-500',
-            )}
+            className='relative flex min-w-0 flex-1 flex-col px-6 py-2'
           >
             <FloatingToolbar />
             <MentionSuggestions />

@@ -217,25 +217,25 @@ export function Editor() {
 
 ### Blocks (🚧 **In Progress**)
 
-| Feature              | Status         | Description                                                                                                     |
-| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------- |
-| Paragraph            | ✅ **Done**    | Paragraph block with inline content                                                                             |
-| Heading (levels 1–6) | ✅ **Done**    | Heading block with inline content                                                                               |
-| Divider              | ✅ **Done**    | Block for UI rendering - no inline content                                                                      |
-| Quote                | ✅ **Done**    | Quote block with inline content only (a variant of `ParagraphBlock` but with a left border )                    |
-| Bullet list item     | ✅ **Done**    | Bullet list item block with inline content                                                                      |
-| Numbered list item   | ✅ **Done**    | Numbered list item block with inline content with variants (lower or upper alpha, lower or upper roman)         |
-| Checkbox list item   | ✅ **Done**    | Checkbox list item with block inline content                                                                    |
-| Toggle list item     | 📆 **Planned** | Toggle list item block with inline content                                                                      |
-| Code                 | 📆 **Planned** | Safe code block rendering code with simplified inline content                                                   |
-| File                 | 📆 **Planned** | File block with no inline content for rendering files                                                           |
-| Media                | 📆 **Planned** | Media block with no inline content for rendering images, videos or audios                                       |
-| Web embed            | 📆 **Planned** | Web embed block with no inline content for rendering external web content like tweets, gist or any html content |
-| Callout              | 📆 **Planned** | Callout parent block with icon + sub blocks                                                                     |
-| Table                | 📆 **Planned** | Table block with inline content                                                                                 |
-| Tabs                 | 📆 **Planned** | Tabs parent block with sub blocks inside                                                                        |
-| 2 / 3 / 4 columns    | 📆 **Planned** | Columns parent block with sub blocks inside                                                                     |
-| Slot                 | 📆 **Planned** | Hosting custom content and data owned by developer with no inline content                                       |
+| Feature              | Status                              | Description                                                                                                     |
+| -------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Paragraph            | ✅ **Done**                         | Paragraph block with inline content                                                                             |
+| Heading (levels 1–6) | ✅ **Done**                         | Heading block with inline content                                                                               |
+| Divider              | ✅ **Done**                         | Block for UI rendering - no inline content                                                                      |
+| Quote                | ✅ **Done**                         | Quote block with inline content only (a variant of `ParagraphBlock` but with a left border )                    |
+| Bullet list item     | ✅ **Done**                         | Bullet list item block with inline content                                                                      |
+| Numbered list item   | ✅ **Done**                         | Numbered list item block with inline content with variants (lower or upper alpha, lower or upper roman)         |
+| Checkbox list item   | ✅ **Done**                         | Checkbox list item with block inline content                                                                    |
+| Toggle list item     | 📆 **Planned**                      | Toggle list item block with inline content                                                                      |
+| Code                 | 🚧 **In Progress** (early thinking) | Safe code block rendering code with simplified inline content                                                   |
+| File                 | 📆 **Planned**                      | File block with no inline content for rendering files                                                           |
+| Media                | 📆 **Planned**                      | Media block with no inline content for rendering images, videos or audios                                       |
+| Web embed            | 📆 **Planned**                      | Web embed block with no inline content for rendering external web content like tweets, gist or any html content |
+| Callout              | 📆 **Planned**                      | Callout parent block with icon + sub blocks                                                                     |
+| Table                | 📆 **Planned**                      | Table block with inline content                                                                                 |
+| Tabs                 | 📆 **Planned**                      | Tabs parent block with sub blocks inside                                                                        |
+| 2 / 3 / 4 columns    | 📆 **Planned**                      | Columns parent block with sub blocks inside                                                                     |
+| Slot                 | 📆 **Planned**                      | Hosting custom content and data owned by developer with no inline content                                       |
 
 ### Inline Nodes (🚧 **In Progress**)
 
@@ -266,7 +266,7 @@ export function Editor() {
 | Inline nodes API             | ✅ **Done**        | Mutate and reads inline nodes                                                                               |
 | Insert text API              | ✅ **Done**        | Insert text anywhere you can                                                                                |
 | Metadata API                 | ✅ **Done**        | Mutate and reads blocks and inline nodes metadata (config for globals metadata)                             |
-| Mentions API                 | 🚧 **In Progress** | Mutate and reads mentions as first-class citizen                                                            |
+| Mentions API                 | ✅ **Done**        | Mutate and reads mentions as first-class citizen                                                            |
 | Export JSON and Markdown API | ✅ **Done**        | Export document state as JSON and Markdown                                                                  |
 | Stats API                    | 📆 **Planned**     | Provides stats like total text length, # of blocks, # number of nodes, # of words & chars, last modified, … |
 | Batching transactions        | ✅ **Done**        | Supports for batching big number for transactions (Ai Agent use case)                                       |
@@ -282,12 +282,12 @@ export function Editor() {
 | Primitives | 🚧 **In Progress** | Exposes React primitives for building a Dactylo editor |
 | Hooks      | 🚧 **In Progress** | Exposes external hooks to work with Dactylo            |
 
-### UI Libraries integration (📆 **Planned**)
+### UI Libraries integration (🚧 **In Progress**)
 
 | Feature                         | Status         | Description                                            |
 | ------------------------------- | -------------- | ------------------------------------------------------ |
-| Default CSS file                | 📆 **Planned** | Providing a default css file                           |
-| Default Tailwind css file       | 📆 **Planned** | Providing a default tailwind css file                  |
+| Default CSS file                | ✅ **Done**    | Providing a default css file                           |
+| Default Tailwind css file       | ✅ **Done**    | Providing a default tailwind css file                  |
 | shadcn/ui like React components | 📆 **Planned** | Already made components distributed through a registry |
 
 ### DevTools extension (📆 **Planned**)
