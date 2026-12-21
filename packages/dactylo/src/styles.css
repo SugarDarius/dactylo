@@ -31,9 +31,15 @@
   --dactylo-code: light-dark(oklch(0.55 0.2 25), oklch(0.74 0.16 25));
   --dactylo-block-gap: 0.35em;
   --dactylo-caret: var(--dactylo-ribbon);
+  --dactylo-selection: color-mix(
+    in oklch,
+    var(--dactylo-ribbon) 28%,
+    transparent
+  );
 
   color: var(--dactylo-ink);
   color-scheme: light dark;
+  position: relative;
 }
 
 :where(.dark [dactylo-root]) {
@@ -45,6 +51,7 @@
 }
 
 :where([dactylo-editable]) {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 8rem;
@@ -61,7 +68,7 @@
 }
 
 :where([dactylo-editable] *)::selection {
-  background: color-mix(in oklch, var(--dactylo-ribbon) 28%, transparent);
+  background: var(--dactylo-selection);
 }
 
 :where([dactylo-blocks]) {
@@ -304,6 +311,7 @@
 }
 
 :where([dactylo-mention-node]) {
+  position: relative;
   display: inline-flex;
   align-items: center;
   padding: 0.05em 0.35em;
@@ -312,10 +320,6 @@
   color: var(--dactylo-ribbon);
   font-weight: 550;
   white-space: nowrap;
-}
-
-:where([dactylo-mention-node][data-selected='true']) {
-  background: color-mix(in oklch, var(--dactylo-ribbon) 28%, transparent);
 }
 
 :where([dactylo-inline-query-node]) {
