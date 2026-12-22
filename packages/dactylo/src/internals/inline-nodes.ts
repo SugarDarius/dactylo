@@ -110,14 +110,15 @@ export interface MentionNode extends DiscussableNode<MNM> {
   /** Entity related to the mention. */
   readonly entity: {
     /**
-     * Id referencing the mention's entity in the code.
+     * Developer-provided ID referencing the mention's entity in the code.
      * 👉🏻 For example it can reference a user id, a team id, a page id, …
      */
     readonly id: string
 
     /**
      * Developer-provided additional JSON structured data to store with the mention's entity.
-     * Defaults to `{}`.
+     * When `MNED` augmented type is never defined in developers' config,
+     * this property should be set to `{}`.
      */
     readonly data: MNED
   }
