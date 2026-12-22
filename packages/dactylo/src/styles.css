@@ -11,6 +11,7 @@
  * - quotes
  * - mentions
  * - discussions
+ * - inline nodes
  *
  * Usage:
  *   import "@sugardarius/dactylo/styles.css"
@@ -22,13 +23,31 @@
  */
 
 :where([dactylo-root]) {
-  --dactylo-ink: light-dark(oklch(0.22 0.012 75), oklch(0.93 0.012 85));
-  --dactylo-ribbon: light-dark(oklch(0.38 0.12 275), oklch(0.78 0.09 275));
-  --dactylo-carbon: light-dark(oklch(0.52 0.018 75), oklch(0.7 0.018 75));
-  --dactylo-rule: light-dark(oklch(0.86 0.015 85), oklch(0.38 0.012 75));
-  --dactylo-strike: light-dark(oklch(0.88 0.12 95), oklch(0.62 0.11 95));
-  --dactylo-wash: light-dark(oklch(0.94 0.012 85), oklch(0.28 0.012 75));
-  --dactylo-code: light-dark(oklch(0.55 0.2 25), oklch(0.74 0.16 25));
+  --dactylo-ink: light-dark(
+    oklch(0.147 0.004 49.25),
+    oklch(0.985 0.001 106.423)
+  );
+  --dactylo-ribbon: light-dark(
+    oklch(0.432 0.095 166.913),
+    oklch(0.696 0.17 162.48)
+  );
+  --dactylo-carbon: light-dark(
+    oklch(0.553 0.013 58.071),
+    oklch(0.709 0.01 56.259)
+  );
+  --dactylo-rule: light-dark(oklch(0.923 0.003 48.717), oklch(1 0 0 / 10%));
+  --dactylo-strike: light-dark(
+    oklch(0.845 0.143 164.978),
+    oklch(0.845 0.143 164.978)
+  );
+  --dactylo-wash: light-dark(
+    oklch(0.97 0.001 106.424),
+    oklch(0.268 0.007 34.298)
+  );
+  --dactylo-code: light-dark(
+    oklch(0.577 0.245 27.325),
+    oklch(0.704 0.191 22.216)
+  );
   --dactylo-block-gap: 0.35em;
   --dactylo-caret: var(--dactylo-ribbon);
   --dactylo-selection: color-mix(

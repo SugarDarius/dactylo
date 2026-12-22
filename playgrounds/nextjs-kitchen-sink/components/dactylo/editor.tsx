@@ -1616,7 +1616,7 @@ export function MentionNode({ className, ...props }: ComposerMentionNodeProps) {
         )}
       >
         <HoverCardTrigger>
-          <span className='text-foreground'>
+          <span className='text-dactylo-ink'>
             {mentions.character}_{entity.data.fullName}
           </span>
         </HoverCardTrigger>
