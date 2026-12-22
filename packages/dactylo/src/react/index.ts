@@ -1,3 +1,26 @@
+export type {
+  UseBlocksReturnType,
+  UseBulletListsReturnType,
+  UseCheckboxListsReturnType,
+  UseCommandTriggerReturnType,
+  UseComposerInputReturnType,
+  UseDividersReturnType,
+  UseDocumentReturnType,
+  UseEmojisTriggerReturnType,
+  UseExportReturnType,
+  UseFocusReturnType,
+  UseHeadingsReturnType,
+  UseHistoryReturnType,
+  UseInlineDiscussionsReturnType,
+  UseInlineNodesReturnType,
+  UseMarkReturnType,
+  UseMarksReturnType,
+  UseMentionReturnType,
+  UseNumberedListsReturnType,
+  UseParagraphsReturnType,
+  UseQuotesReturnType,
+  UseSetEditableReturnType,
+} from './composer'
 export {
   useBlock,
   useBlockOrderById,
@@ -65,6 +88,7 @@ export {
   useTransactionDidRejectListener,
   useUnresolvedDiscussions,
 } from './composer'
+
 export * as Composer from './primitives'
 export type {
   ComposerBulletListItemBlockMarkerDotProps,

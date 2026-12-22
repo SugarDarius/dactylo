@@ -44,11 +44,13 @@ import {
   EDITABLE_NODE_UNDERLINE_MARK_DATA_NAME,
   ROOT_ATTR_NAME,
 } from '../internals/constants'
+import type { DiscussionWithContext } from '../internals/discussion'
 import type { DocumentState, DocumentStatus } from '../internals/document'
 import type {
   DocumentJsonInput,
   InlineNodeJsonInput,
 } from '../internals/document-json-input'
+import type { DocumentJsonOutput } from '../internals/document-json-output'
 import { paintTextForDOM } from '../internals/dom'
 import {
   isPortaledPopupTarget,
@@ -57,8 +59,10 @@ import {
 } from '../internals/dom-manager'
 import type { EditorContext } from '../internals/editor-context'
 import type { IMECompositionEvent } from '../internals/ime-composition-manager'
+import type { InlineBufferPointer } from '../internals/inline-buffer'
 import type { InlineDiscussion } from '../internals/inline-discussions'
 import type {
+  InlineNode,
   InlineNodeWithEditableText,
   NodeId,
 } from '../internals/inline-nodes'
@@ -275,17 +279,24 @@ export function useCanEdit(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** Callback to set the editor to editable or not. */
+export type UseSetEditableReturnType = (
+  next: boolean,
+  source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+) => void
+
 /**
  * Returns a function to set the editor to editable or not.
  *
  * @example
  * ```tsx
  * const setEditable = useSetEditable()
+ *
  * setEditable(true)
  * setEditable(false, 'ai-agent')
  * ```
  */
-export function useSetEditable() {
+export function useSetEditable(): UseSetEditableReturnType {
   const { editor } = useComposer()
   return useStableCallback(
     (
@@ -341,34 +352,86 @@ export function useIsDocumentEmpty(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** Document commands and tools return type. */
+export interface UseDocumentReturnType {
+  /**
+   * Whether the document is empty.
+   *
+   * A document is considered as empty when:
+   *  - There is only one block
+   *  - This block is a {@link BlockWithInlineContent} whose content is
+   *    one unmarked empty {@link TextNode} (canonical empty inline content).
+   *
+   * A lone empty heading, quote, or list item counts as empty.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useDocument()
+   * console.log(isEmpty())
+   * ```
+   */
+  readonly isEmpty: () => boolean
+
+  /**
+   * Clears the document by resetting the {@link DocumentState}
+   * to an empty state: creates a single {@link ParagraphBlock} owning a single {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the document was cleared or not.
+   *
+   * @example
+   * ```tsx
+   * const { clear } = useDocument()
+   *
+   * clear()
+   * clear('ai-agent')
+   * ```
+   */
+  readonly clear: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Replaces the document with {@link DocumentJsonInput} or a markdown string.
+   *
+   * Same inbound contract as `initialContent` option.
+   * A string is markdown. Use JSON to round-trip mentions, discussions,
+   * and metadata. Re-importing mints new ids and posKeys.
+   *
+   * Empty JSON (`{ blocks: [] }`) or empty markdown does not replace the current document.
+   *
+   * Returns a boolean indicating whether the document was replaced or not.
+   *
+   * @example
+   * ```tsx
+   * const { replace } = useDocument()
+   *
+   * // with markdown string
+   * replace('# Hello')
+   * replace('# Hello', 'ai-agent')
+   *
+   * // with structured JSON input
+   * replace({
+   *   blocks: [
+   *     { type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] },
+   *   ],
+   * })
+   * ```
+   */
+  readonly replace: (
+    content: DocumentJsonInput | string,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
 /**
  * Returns document commands and tools.
  *
  * @example
  * ```tsx
  * const { isEmpty, clear, replace } = useDocument()
- *
- * // tools
- * const empty = isEmpty()
- * console.log(empty)
- *
- * // commands
- * clear()
- * clear('ai-agent')
- *
- * // with markdown string
- * replace('# Hello')
- * replace('# Hello', 'ai-agent')
- *
- * // with structured JSON input
- * replace({
- *   blocks: [
- *     { type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] },
- *   ],
- * })
  * ```
  */
-export function useDocument() {
+export function useDocument(): UseDocumentReturnType {
   const { editor } = useComposer()
 
   const isEmpty = useStableCallback(() => editor.document.tools.isEmpty())
@@ -385,7 +448,7 @@ export function useDocument() {
     ) => editor.document.commands.replace(content, source),
   )
 
-  return { isEmpty, clear, replace } as const
+  return { isEmpty, clear, replace }
 }
 
 /**
@@ -571,20 +634,48 @@ export function useRangeSelection(): RangeSelection | null {
   }, shallow)
 }
 
+/** Focus commands return type. */
+export interface UseFocusReturnType {
+  /**
+   * Blurs the editor by clearing the selection.
+   *
+   * @example
+   * ```tsx
+   * const { blur } = useFocus()
+   *
+   * blur()
+   * blur('ai-agent')
+   * ```
+   */
+  readonly blur: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => void
+
+  /**
+   * Focus the editor by placing a collapsed cursor at the end of the document.
+   *
+   * @example
+   * ```tsx
+   * const { focus } = useFocus()
+   *
+   * focus()
+   * focus('ai-agent')
+   * ```
+   */
+  readonly focus: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => void
+}
+
 /**
- * Returns selection queries and focus commands.
+ * Returns focus commands.
  *
  * @example
  * ```tsx
- * const { withCursorIn, withRangeIn, isSelectedBlock, focus, blur } = useFocus()
- *
- * console.log(withCursorIn(blockId), withRangeIn(blockId), isSelectedBlock(blockId))
- *
- * focus()
- * blur()
+ * const { focus, blur } = useFocus()
  * ```
  */
-export function useFocus() {
+export function useFocus(): UseFocusReturnType {
   const { editor } = useComposer()
 
   const focus = useStableCallback(
@@ -600,7 +691,7 @@ export function useFocus() {
   return {
     blur,
     focus,
-  } as const
+  }
 }
 
 /**
@@ -645,18 +736,46 @@ export function useIsSelectedBlock(blockId: BlockId): boolean {
 
 // --- Marks ─────────────────────────────────────────---------------
 
+/** Mark tools and commands return type. */
+export interface UseMarksReturnType {
+  /**
+   * Whether a mark is active or not depending from the selection.
+   *
+   * @example
+   * ```tsx
+   * const { isActive } = useMarks()
+   *
+   * console.log(isActive('bold'))
+   * ```
+   */
+  readonly isActive: (mark: MarkKey) => boolean
+
+  /**
+   * Toggle a mark on or off via the pipeline.
+   *
+   * @example
+   * ```tsx
+   * const { toggle } = useMarks()
+   *
+   * toggle('bold')
+   * toggle('bold', 'ai-agent')
+   * ```
+   */
+  readonly toggle: (
+    mark: MarkKey,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => void
+}
+
 /**
- * Returns mark queries and commands.
+ * Returns mark tools and commands.
  *
  * @example
  * ```tsx
  * const { isActive, toggle } = useMarks()
- * console.log(isActive('bold'))
- * toggle('bold')
- * toggle('bold', 'ai-agent')
  * ```
  */
-export function useMarks() {
+export function useMarks(): UseMarksReturnType {
   const { editor } = useComposer()
 
   const isActive = useStableCallback((mark: MarkKey) =>
@@ -668,7 +787,37 @@ export function useMarks() {
       editor.marks.commands.toggle(mark, source),
   )
 
-  return { isActive, toggle } as const
+  return { isActive, toggle }
+}
+
+/** Mark tool and command return type for a given {@link MarkKey}. */
+export interface UseMarkReturnType {
+  /**
+   * Whether the mark is active.
+   *
+   * @example
+   * ```tsx
+   * const { active } = useMark('bold')
+   *
+   * console.log(active)
+   * ```
+   */
+  readonly active: boolean
+
+  /**
+   * Toggle the mark on or off via the pipeline.
+   *
+   * @example
+   * ```tsx
+   * const { toggle } = useMark('bold')
+   *
+   * toggle()
+   * toggle('ai-agent')
+   * ```
+   */
+  readonly toggle: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => void
 }
 
 /**
@@ -678,13 +827,10 @@ export function useMarks() {
  *
  * @example
  * ```tsx
- * const { isActive, toggle } = useMark('bold')
- * console.log(isActive)
- * toggle()
- * toggle('ai-agent')
+ * const { active, toggle } = useMark('bold')
  * ```
  */
-export function useMark(mark: MarkKey) {
+export function useMark(mark: MarkKey): UseMarkReturnType {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -697,10 +843,52 @@ export function useMark(mark: MarkKey) {
       editor.marks.commands.toggle(mark, source),
   )
 
-  return { active, toggle } as const
+  return { active, toggle }
 }
 
 // --- Composer ------─────────────────────────────────────────------
+
+/** Composer input commands return type. */
+export interface UseComposerInputReturnType {
+  /**
+   * Sends an input event to the editor and returns a boolean indicating whether the event was processed or not.
+   * Input events are triggered by user actions such as typing, pasting, or selecting text.
+   *
+   * Use it to handle `beforeinput` event to get real user intent and get:
+   *  - inserted characters from typing
+   *  - delete intents from cut/delete
+   *  - data transfer from paste
+   *
+   * Using `beforeinput` event handler is meant to be used to get intent before mutating DOM and
+   * for IME composition and be compliant with virtual mobile keyboards (iOS and Android)
+   * by telling us "What's being inserted", not just "What's being pressed".
+   *
+   * @example
+   * ```tsx
+   * const { sendInput } = useComposerInput()
+   * sendInput(event)
+   * ```
+   */
+  readonly sendInput: (event: InputEvent) => boolean
+
+  /**
+   * Send a keydown event to the editor and returns a boolean indicating whether the event was processed or not.
+   * Keydown events are triggered by user actions such as undo/redo, copy, select-all, …
+   *
+   * Use it to handle events like `onKeyDown` to get real user intent and get:
+   *  - undo/redo from history
+   *  - copy intents from clipboard
+   *  - select-all/deselect from keyboard
+   *  - arrow navigation from keyboard
+   *
+   * @example
+   * ```tsx
+   * const { sendKeydown } = useComposerInput()
+   * sendKeydown(event)
+   * ```
+   */
+  readonly sendKeydown: (event: KeyboardEvent) => boolean
+}
 
 /**
  * Returns composer input commands.
@@ -708,11 +896,9 @@ export function useMark(mark: MarkKey) {
  * @example
  * ```tsx
  * const { sendInput, sendKeydown } = useComposerInput()
- * sendInput(event)
- * sendKeydown(event)
  * ```
  */
-export function useComposerInput() {
+export function useComposerInput(): UseComposerInputReturnType {
   const { editor } = useComposer()
 
   const sendInput = useStableCallback((event: InputEvent) =>
@@ -723,7 +909,7 @@ export function useComposerInput() {
     editor.composer.commands.sendKeydown(event),
   )
 
-  return { sendInput, sendKeydown } as const
+  return { sendInput, sendKeydown }
 }
 
 // --- DOM ------─────────────────────────────────────────-----------
@@ -761,6 +947,100 @@ export function useDomActiveRange(): Range | null {
 
 // --- Blocks ------─────────────────────────────────────────--------
 
+/** {@link Block}s shared commands and tools return type */
+export interface UseBlocksReturnType {
+  /**
+   * Duplicates a {@link Block} by ID.
+   *
+   * Returns the {@link BlockId} of the duplicated block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { duplicate } = useBlocks()
+   *
+   * const blockId = duplicate(blockId)
+   * const blockId = duplicate(blockId, 'ai-agent')
+   * ```
+   */
+  readonly duplicate: (
+    blockId: BlockId,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Moves a {@link Block} by ID to a new document position.
+   * Returns a boolean indicating whether the move command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { move } = useBlocks()
+   *
+   * move(blockId, { type: 'after', blockId: targetId })
+   * move(blockId, { type: 'start' }, 'ai-agent')
+   * ```
+   */
+  readonly move: (
+    blockId: BlockId,
+    pos: InsertOrMoveBlockPosition,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Mutates a {@link Block} type into another one by ID.
+   *
+   * Applies only to blocks with inline content.
+   * By defaults metadata is reset to the initial metadata of the new block type.
+   *
+   * Returns a boolean indicating whether the mutate command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { mutate } = useBlocks()
+   *
+   * mutate(blockId, { kind: 'to_paragraph' })
+   * mutate(blockId, { kind: 'to_paragraph' }, 'ai-agent')
+   * ```
+   */
+  readonly mutate: (
+    blockId: BlockId,
+    spec: MutateBlockSpec,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Deletes a {@link Block} from the document state by ID.
+   *
+   * Returns a boolean indicating whether the delete command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { remove } = useBlocks()
+   *
+   * remove(blockId)
+   * remove(blockId, 'ai-agent')
+   * ```
+   */
+  readonly remove: (
+    blockId: BlockId,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Reads a {@link Block} from the {@link DocumentState} by its ID.
+   * Returns `null` if the block is not in the document.
+   *
+   * @example
+   * ```tsx
+   * const { read } = useBlocks()
+   *
+   * const block = read(blockId)
+   * console.log(block)
+   * ```
+   */
+  readonly read: (blockId: BlockId) => Block | null
+}
+
 /**
  * Returns {@link Block}s shared commands.
  *
@@ -773,25 +1053,9 @@ export function useDomActiveRange(): Range | null {
  *   remove,
  *   read,
  * } = useBlocks()
- *
- * const blockId = duplicate(blockId)
- * const blockId = duplicate(blockId, 'ai-agent')
- *
- * move(blockId, { type: 'after', blockId: targetId })
- * move(blockId, { type: 'start' }, 'ai-agent')
- *
- * mutate(blockId, { kind: 'to_paragraph' })
- * mutate(blockId, { kind: 'to_paragraph' }, 'ai-agent')
- *
- * remove(blockId)
- * remove(blockId, 'ai-agent')
- *
- * // tools
- * const block = read(blockId)
- * console.log(block)
  * ```
  */
-export function useBlocks() {
+export function useBlocks(): UseBlocksReturnType {
   const { editor } = useComposer()
 
   const duplicate = useStableCallback(
@@ -834,7 +1098,76 @@ export function useBlocks() {
     mutate,
     remove,
     read,
-  } as const
+  }
+}
+
+/** {@link ParagraphBlock}s commands and tools return type */
+export interface UseParagraphsReturnType {
+  /**
+   * Inserts a {@link ParagraphBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   *
+   * Returns the {@link BlockId} of the inserted paragraph block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useParagraphs()
+   *
+   * insert({ pos: { type: 'end'}, metadata: { fontColor: 'purple' } })
+   * insert({content: [{ type: 'text', text: 'Hello' }], metadata: { fontColor: 'purple' } })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      content?: InlineNodeJsonInput[]
+      metadata?: PBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link ParagraphBlock} by its ID.
+   *
+   * You can patch the `content` property to update the content of the paragraph block.
+   * You can patch the `metadata` property.
+   *
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useParagraphs()
+   *
+   * patch(blockId, { metadata: { fontColor: 'red' }  })
+   * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
+   * patch(blockId, {}, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      content?: InlineNodeJsonInput[]
+      metadata?: { value: PBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns whether the paragraph block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useParagraphs()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -843,22 +1176,9 @@ export function useBlocks() {
  * @example
  * ```tsx
  * const { isEmpty, insert, patch } = useParagraphs()
- *
- * // commands
- * insert({ pos: { type: 'end'}, metadata: { fontColor: 'purple' } })
- * insert({content: [{ type: 'text', text: 'Hello' }], metadata: { fontColor: 'purple' } })
- * insert({}, 'ai-agent')
- *
- * patch(blockId, { metadata: { fontColor: 'red' }  })
- * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
- * patch(blockId, {}, 'ai-agent')
- *
- * // tools
- * const isEmpty = isEmpty(blockId)
- * console.log(isEmpty)
  * ```
  */
-export function useParagraphs() {
+export function useParagraphs(): UseParagraphsReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -914,7 +1234,76 @@ export function useParagraphs() {
     insert,
     isEmpty,
     patch,
-  } as const
+  }
+}
+
+/** {@link QuoteBlock}s commands and tools return type */
+export interface UseQuotesReturnType {
+  /**
+   * Inserts a {@link QuoteBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   *
+   * Returns the {@link BlockId} of the inserted quote block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useQuotes()
+   *
+   * insert({ pos: { type: 'end' } })
+   * insert({ content: [{ type: 'text', text: 'This is a quote' }], metadata: { fontColor: 'purple' } })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      content?: InlineNodeJsonInput[]
+      metadata?: QBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link QuoteBlock} by its ID.
+   *
+   * You can patch the `content` property to update the content of the quote block.
+   * You can patch the `metadata` property.
+   *
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useQuotes()
+   *
+   * patch(blockId, { metadata: { fontColor: 'red' }  })
+   * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
+   * patch(blockId, {}, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      content?: InlineNodeJsonInput[]
+      metadata?: { value: QBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns whether the quote block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useQuotes()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -923,22 +1312,9 @@ export function useParagraphs() {
  * @example
  * ```tsx
  * const { isEmpty, insert, patch } = useQuotes()
- *
- * // commands
- * insert({ pos: { type: 'end' } })
- * insert({ content: [{ type: 'text', text: 'This is a quote' }], metadata: { fontColor: 'purple' } })
- * insert({}, 'ai-agent')
- *
- * patch(blockId, { metadata: { fontColor: 'red' }  })
- * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
- * patch(blockId, {}, 'ai-agent')
- *
- * // tools
- * const isEmpty = isEmpty(blockId)
- * console.log(isEmpty)
  * ```
  */
-export function useQuotes() {
+export function useQuotes(): UseQuotesReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -994,32 +1370,67 @@ export function useQuotes() {
     insert,
     isEmpty,
     patch,
-  } as const
+  }
+}
+
+/** {@link HeadingBlock}s commands and tools return type */
+export interface UseHeadingsReturnType {
+  /**
+   * Inserts a {@link HeadingBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   */
+  readonly insert: (
+    level: HeadingBlock['level'],
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      content?: InlineNodeJsonInput[]
+      metadata?: HBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link HeadingBlock} by its ID.
+   *
+   * You can patch the `level` property to update the level of the heading block.
+   * You can patch the `content` property to update the content of the heading block.
+   *
+   * Metadata can be set by providing the `metadata` property.
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      level?: HeadingBlock['level']
+      content?: InlineNodeJsonInput[]
+      metadata?: { value: HBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns whether the heading block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useHeadings()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns heading commands and tools..
+ * Returns heading commands and tools.
  *
  * @example
  * ```tsx
  * const { iEmpty, insert, patch } = useHeadings()
- *
- * // commands
- * insert(1)
- * insert(2, { pos: { type: 'end' } })
- * insert(3, { content: [{ type: 'text', text: 'This is a heading' }], metadata: { fontColor: 'purple' } })
- * insert(3, {}, 'ai-agent')
- *
- * patch(blockId, { level: 3 })
- * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
- * patch(blockId, {}, 'ai-agent')
- *
- * // tools
- * const isEmpty = isEmpty(blockId)
- * console.log(isEmpty)
  * ```
  */
-export function useHeadings() {
+export function useHeadings(): UseHeadingsReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -1079,7 +1490,60 @@ export function useHeadings() {
     insert,
     isEmpty,
     patch,
-  } as const
+  }
+}
+
+/** {@link DividerBlock}s commands and tools return type */
+export interface UseDividersReturnType {
+  /**
+   * Inserts a {@link DividerBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   *
+   * Returns the {@link BlockId} of the inserted divider block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useDividers()
+   *
+   * insert()
+   * insert({ pos: { type: 'end' } })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      metadata?: DBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link DividerBlock} by its ID.
+   *
+   * Metadata can be set by providing the `metadata` property.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useDividers()
+   *
+   * patch(blockId, { metadata: { bgColor: 'red' }  })
+   * patch(blockId, {}, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      metadata?: { value: DBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
 }
 
 /**
@@ -1098,7 +1562,7 @@ export function useHeadings() {
  * patch(blockId, {}, 'ai-agent')
  * ```
  */
-export function useDividers() {
+export function useDividers(): UseDividersReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -1144,32 +1608,88 @@ export function useDividers() {
   return {
     insert,
     patch,
-  } as const
+  }
 }
 
-/**
+/** {@link BulletListItemBlock}s commands and tools return type */
+export interface UseBulletListsReturnType {
+  /**
+   * Inserts a {@link BulletListItemBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   *
+   * Returns the {@link BlockId} of the inserted bullet list item block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useBulletLists()
+   *
+   * insert()
+   * insert({ pos: { type: 'end' } })
+   * insert({ content: [{ type: 'text', text: 'This is a bullet list item' }], metadata: { fontColor: 'purple' } })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      content?: InlineNodeJsonInput[]
+      metadata?: BBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link BulletListItemBlock} by its ID.
+   *
+   * You can patch the `content` property to update the content of the bullet list item block.
+   * You can patch the `metadata` property.
+   *
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useBulletLists()
+   *
+   * patch(blockId, { metadata: { frontColor: 'red' }  })
+   * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
+   * patch(blockId, {}, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      content?: InlineNodeJsonInput[]
+      metadata?: { value: BBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns whether the bullet list item block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useBulletLists()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
+}
+
+/*
  * Returns bullet list commands and tools.
  *
  * @example
  * ```tsx
  * const { isEmpty, insert, patch } = useBulletLists()
- *
- * // commands
- * insert()
- * insert({ pos: { type: 'end' } })
- * insert({ content: [{ type: 'text', text: 'This is a bullet list item' }], metadata: { fontColor: 'purple' } })
- * insert({}, 'ai-agent')
- *
- * patch(blockId, { metadata: { frontColor: 'red' }  })
- * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
- * patch(blockId, {}, 'ai-agent')
- *
- * // tools
- * const isEmpty = isEmpty(blockId)
- * console.log(isEmpty)
  * ```
  */
-export function useBulletLists() {
+export function useBulletLists(): UseBulletListsReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -1225,7 +1745,80 @@ export function useBulletLists() {
     insert,
     isEmpty,
     patch,
-  } as const
+  }
+}
+
+/** {@link NumberedListItemBlock}s commands and tools return type */
+export interface UseNumberedListsReturnType {
+  /**
+   * Inserts a {@link NumberedListItemBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   *
+   * Returns the {@link BlockId} of the inserted numbered list item block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useNumberedLists()
+   *
+   * insert()
+   * insert({ pos: { type: 'end' } })
+   * insert({ content: [{ type: 'text', text: 'This is a numbered list item' }], metadata: { fontColor: 'purple' } })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      variant?: NumberedListItemBlock['variant']
+      content?: InlineNodeJsonInput[]
+      metadata?: NBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link NumberedListItemBlock} by its ID.
+   *
+   * You can patch the `variant` property to update the variant of the numbered list item block.
+   * You can patch the `content` property to update the content of the numbered list item block.
+   * You can patch the `metadata` property.
+   *
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useNumberedLists()
+   *
+   * patch(blockId, { variant: '1' })
+   * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
+   * patch(blockId, {}, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      variant?: NumberedListItemBlock['variant']
+      content?: InlineNodeJsonInput[]
+      metadata?: { value: NBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns whether the numbered list item block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useNumberedLists()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1234,23 +1827,9 @@ export function useBulletLists() {
  * @example
  * ```tsx
  * const { isEmpty, insert, patch } = useNumberedLists()
- *
- * // commands
- * insert()
- * insert({ pos: { type: 'end' } })
- * insert({ content: [{ type: 'text', text: 'This is a numbered list item' }], metadata: { fontColor: 'purple' } })
- * insert({}, 'ai-agent')
- *
- * patch(blockId, { variant: '1' })
- * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
- * patch(blockId, {}, 'ai-agent')
- *
- * // tools
- * const isEmpty = isEmpty(blockId)
- * console.log(isEmpty)
  * ```
  */
-export function useNumberedLists() {
+export function useNumberedLists(): UseNumberedListsReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -1310,7 +1889,79 @@ export function useNumberedLists() {
     insert,
     isEmpty,
     patch,
-  } as const
+  }
+}
+
+/** {@link CheckboxListItemBlock}s commands and tools return type */
+export interface UseCheckboxListsReturnType {
+  /**
+   * Inserts a {@link CheckboxListItemBlock} into the document based on the given position.
+   * By defaults it inserts after the current selection and set the selection to the end of the inserted block.
+   *
+   * You can insert content by providing the `content` property.
+   * Metadata can be set by providing the `metadata` property.
+   *
+   * Returns the {@link BlockId} of the inserted checkbox list item block on success,
+   * or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useCheckboxLists()
+   *
+   * insert()
+   * insert({ pos: { type: 'end' } })
+   * insert({ content: [{ type: 'text', text: 'This is a checkbox list item' }], metadata: { fontColor: 'purple' } })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      pos?: InsertOrMoveBlockPosition
+      content?: InlineNodeJsonInput[]
+      metadata?: CBM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => BlockId | null
+
+  /**
+   * Patches a {@link CheckboxListItemBlock} by its ID.
+   *
+   * You can patch the `checked` property to update the checkbox state.
+   * You can patch the `content` property to update the content of the checkbox list item block.
+   * You can patch the `metadata` property.
+   *
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useCheckboxLists()
+   *
+   * patch(blockId, { checked: true })
+   * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
+   * patch(blockId, {}, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    blockId: BlockId,
+    opts: {
+      checked?: boolean
+      content?: InlineNodeJsonInput[]
+      metadata?: { value: CBM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns whether the checkbox list item block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useCheckboxLists()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1319,23 +1970,9 @@ export function useNumberedLists() {
  * @example
  * ```tsx
  * const { isEmpty, insert, patch } = useCheckboxLists()
- *
- * // commands
- * insert()
- * insert({ pos: { type: 'end' } })
- * insert({ content: [{ type: 'text', text: 'This is a checkbox list item' }], metadata: { fontColor: 'purple' } })
- * insert({}, 'ai-agent')
- *
- * patch(blockId, { checked: true })
- * patch(blockId, { content: [{ type: 'text', text: 'World' }] })
- * patch(blockId, {}, 'ai-agent')
- *
- * // tools
- * const isEmpty = isEmpty(blockId)
- * console.log(isEmpty)
  * ```
  */
-export function useCheckboxLists() {
+export function useCheckboxLists(): UseCheckboxListsReturnType {
   const { editor } = useComposer()
 
   const insert = useStableCallback(
@@ -1393,7 +2030,7 @@ export function useCheckboxLists() {
     insert,
     isEmpty,
     patch,
-  } as const
+  }
 }
 
 /**
@@ -1419,7 +2056,7 @@ export function useIsIMEComposing(): boolean {
  * Returns whether the block with allowed inline content is empty.
  *
  * During an IME composition session, the block is not considered empty
- * base the live DOM already has a candidate text, so this hook will return `false`.
+ * because the live DOM already has a candidate text, so this hook will return `false`.
  *
  * @example
  * ```tsx
@@ -1446,46 +2083,264 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
 
 // --- Inline nodes ─────────────────────────────────────────--------
 
+/** {@link InlineNode}s tools and commands return type */
+export interface UseInlineNodesReturnType {
+  /**
+   * Adds a discussion to a text run.
+   *
+   * Carves `[from, to)` out of a range of {@link DiscussableInlineNode}.
+   * Writes discussions in the middle. Cursor / no text spans is a no-op.
+   *
+   * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
+   * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+   *
+   * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
+   *
+   * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
+   *
+   * @example
+   * ```tsx
+   * const { addDiscussion } = useInlineNodes()
+   *
+   * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
+   * addDiscussion({ discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
+   * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+   * addDiscussion({ at: selection, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
+   * ```
+   */
+  readonly addDiscussion: (
+    opts: (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          from: number
+          to: number
+        }
+      | {
+          at?: RangeSelection | null
+        }
+    ) & {
+      /** Discussion to add. */
+      discussion: {
+        id: string
+        resolved?: boolean
+        data?: IDD
+      }
+
+      /**
+       * When `false`, skip pushing to the undo stack.
+       * Defaults to `true`.
+       */
+      pushToHistory?: boolean
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId[]
+
+  /**
+   * Inserts an {@link InlineNode} into a block from a spec.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * After a mention or line break, an empty unmarked {@link TextNode} is
+   * inserted when the next sibling is not already editable text, so the caret
+   * still has a typing surface.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useInlineNodes()
+   *
+   * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } })
+   * insert({ spec: { type: 'line_break' }, at: selection })
+   * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
+   * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts: { spec: InsertInlineNodeSpec } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+  ) => NodeId | null
+
+  /**
+   * Patches an {@link InlineNode} in place based on the given spec.
+   *
+   * Metadata can be patched by providing the `metadata` property in the spec.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * Spec `type` must match the live node. A mismatch is a no-op.
+   *
+   * When the live selection sits in the patched node, offsets are clamped to
+   * the node's new text length.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useInlineNodes()
+   *
+   * patch({ spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } }, blockId, nodeId })
+   * patch({ spec: { type: 'link', url: { href: 'https://example.com', title: '' } }, blockId, nodeId })
+   * patch({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } }, blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Inserts text into the document.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to write into one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * The selection path uses the same typing rules as the `insertText` input
+   * type when composing from keystrokes. The explicit-offset path writes in
+   * place and does not (it will not exit a link, for example).
+   *
+   * Pass `at` when the live selection is gone (popovers, dialogs, …).
+   *
+   * ⚠️ Does not run markdown shortcuts or autolink detection. ⚠️
+   *
+   * Returns a boolean indicating whether the insert command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { insertText } = useInlineNodes()
+   *
+   * insertText({ text: 'Hello' })
+   * insertText({ text: '🎉', at: selection })
+   * insertText({ blockId, nodeId, offset: 0, text: 'Hello' })
+   * insertText({ blockId, nodeId, offset: 5, text: ' world' }, 'ai-agent')
+   * ```
+   */
+  readonly insertText: (
+    opts:
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+          text: string
+        }
+      | {
+          text: string
+          at?: Selection | null
+        },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Isolates a text run to its own {@link TextNode}.
+   *
+   * Carves `[from, to)` out of a text node. Marks are copied onto every piece.
+   * Optional `metadata` is written on the isolated middle only (default policy:
+   * `'merge'`). Prefix and suffix keep the original metadata.
+   *
+   * Pass `blockId`, `nodeId`, `from`, and `to` to target one node and ignore
+   * the live selection. Otherwise uses `at` {@link RangeSelection}, or the current range selection it exists.
+   *
+   * A caret, or a range with no text, is a no-op.
+   *
+   * Returns the isolated node ids, or an empty array when nothing was applied.
+   *
+   * @example
+   * ```tsx
+   * const { isolateText } = useInlineNodes()
+   *
+   * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
+   * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
+   * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } }, 'ai-agent')
+   * ```
+   */
+  readonly isolateText: (
+    opts:
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          from: number
+          to: number
+          metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+        }
+      | {
+          at?: RangeSelection | null
+          metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+        },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId[]
+
+  /**
+   * Removes an {@link InlineNode} by its block and node IDs.
+   *
+   * After the node is gone, the block is repaired so it stays a valid typing surface:
+   * adjacent text that can join is merged, a line break or mention
+   * keeps an empty text node after it for the caret,
+   * and leftover empty structure (a lone line break, empty link, empty content)
+   * collapses to one unmarked empty {@link TextNode}.
+   *
+   * Returns a boolean indicating whether the remove command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { remove } = useInlineNodes()
+   *
+   * remove({ blockId, nodeId })
+   * remove({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly remove: (
+    opts: { blockId: BlockId; nodeId: NodeId },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Reads an {@link InlineNode} from the {@link DocumentState} by its block and node IDs.
+   *
+   * Returns `null` if the block is missing, has no inline content, or the node is not in that block.
+   *
+   * @example
+   * ```tsx
+   * const { read } = useInlineNodes()
+   *
+   * const node = read({ blockId, nodeId })
+   * console.log(node)
+   * ```
+   */
+  readonly read: (opts: {
+    blockId: BlockId
+    nodeId: NodeId
+  }) => InlineNode | null
+}
+
 /**
  * Returns {@link InlineNode}s shared commands and tools.
  *
  * @example
  * ```tsx
- * const { insert, insertText, isolateText, patch, remove, read } = useInlineNodes()
- *
- * // commands
- * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
- * addDiscussion({ discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } })
- * addDiscussion({ blockId, nodeId, from: 0, to: 5, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
- * addDiscussion({ at: selection, discussion: { id: 'discussion-123', resolved: false, data: { awaiting: true } } }, 'ai-agent')
- *
- * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } })
- * insert({ spec: { type: 'line_break' }, at: selection })
- * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
- * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
- *
- * patch({ spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } }, blockId, nodeId })
- * patch({ spec: { type: 'link', url: { href: 'https://example.com', title: '' } }, blockId, nodeId })
- * patch({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } }, blockId, nodeId }, 'ai-agent')
- *
- * insertText({ text: 'Hello' })
- * insertText({ text: '🎉', at: selection })
- * insertText({ blockId, nodeId, offset: 0, text: 'Hello' })
- * insertText({ blockId, nodeId, offset: 5, text: ' world' }, 'ai-agent')
- *
- * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } })
- * isolateText({ at: selection, metadata: { value: { fontColor: 'red' } } })
- * isolateText({ blockId, nodeId, from: 0, to: 5, metadata: { value: { fontColor: 'red' } } }, 'ai-agent')
- *
- * remove({ blockId, nodeId })
- * remove({ blockId, nodeId }, 'ai-agent')
- *
- * // tools
- * const node = read({ blockId, nodeId })
- * console.log(node)
+ * const {
+ *  insert,
+ *  addDiscussion,
+ *  insertText,
+ *  isolateText,
+ *  patch,
+ *  remove,
+ *  read
+ * } = useInlineNodes()
  * ```
  */
-export function useInlineNodes() {
+export function useInlineNodes(): UseInlineNodesReturnType {
   const { editor } = useComposer()
 
   const addDiscussion = useStableCallback(
@@ -1589,8 +2444,9 @@ export function useInlineNodes() {
     patch,
     read,
     remove,
-  } as const
+  }
 }
+
 /**
  * Returns whether a mention is currently being buffered.
  *
@@ -1600,7 +2456,7 @@ export function useInlineNodes() {
  * console.log(isBuffering)
  * ```
  */
-export function useIsMentionBuffering() {
+export function useIsMentionBuffering(): boolean {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1620,7 +2476,7 @@ export function useIsMentionBuffering() {
  * console.log(bufferedText)
  * ```
  */
-export function useMentionBufferedText() {
+export function useMentionBufferedText(): string | null {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1632,7 +2488,7 @@ export function useMentionBufferedText() {
 }
 
 /**
- * Returns the pointer for the mention currently being buffered.
+ * Returns the {@link InlineBufferPointer} for the mention currently being buffered.
  *
  * @example
  * ```tsx
@@ -1640,7 +2496,7 @@ export function useMentionBufferedText() {
  * console.log(pointer)
  * ```
  */
-export function useMentionPointer() {
+export function useMentionPointer(): InlineBufferPointer | null {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1651,19 +2507,101 @@ export function useMentionPointer() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** Mention tools and commands return type. */
+export interface UseMentionReturnType {
+  /**
+   * Returns whether a mention is currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { isBuffering } = useMention()
+   * console.log(isBuffering)
+   * ```
+   */
+  readonly isBuffering: boolean
+
+  /**
+   * Returns the buffered text for the mention currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { bufferedText } = useMention()
+   * console.log(bufferedText)
+   * ```
+   */
+  readonly bufferedText: string | null
+
+  /**
+   * Confirms the current mention buffer by inserting the mention into the document.
+   *
+   * Returns a boolean indicating whether the confirm command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { confirm } = useMention()
+   *
+   * confirm({ entity: { id: 'user-123', data: { email: 'john@doe.dev', fullName: 'John Doe' } } })
+   * confirm({ entity: { id: 'user-123', }, 'ai-agent')
+   * ```
+   */
+  readonly confirm: (
+    opts: {
+      entity: {
+        /**
+         * Developer-provided ID referencing the mention's entity in the code.
+         * 👉🏻 For example it can reference a user id, a team id, a page id, …
+         */
+        id: string
+
+        /** Developer-provided additional JSON structured data. */
+        data: MNED
+      }
+      metadata?: MNM
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Dismisses the current mention buffer by cancelling the inline buffer
+   * Returns a boolean indicating whether the dismiss command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { dismiss } = useMention()
+   *
+   * dismiss()
+   * ```
+   */
+  readonly dismiss: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns the anchor HTMLSpanElement for the mention currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { anchor } = useMention()
+   * console.log(anchor)
+   * ```
+   */
+  readonly anchor: HTMLSpanElement | null
+}
 /**
  * Returns whether a mention is currently being buffered.
  *
  * @example
  * ```tsx
- * const { isBuffering, bufferedText, confirm, dismiss, anchor } = useMention()
- * console.log(isBuffering, bufferedText)
- *
- * confirm({ entity: { id: 'user-123', data: { email: 'john@doe.dev', fullName: 'John Doe' } } })
- * dismiss({ source: 'user' })
+ * const {
+ *   isBuffering,
+ *   bufferedText,
+ *   confirm,
+ *   dismiss,
+ *   anchor
+ * } = useMention()
  * ```
  */
-export function useMention() {
+export function useMention(): UseMentionReturnType {
   const { editor } = useComposer()
   const anchor = useInlineQueryAnchorElement()
 
@@ -1674,9 +2612,7 @@ export function useMention() {
     (
       opts: { entity: { id: string; data: MNED }; metadata?: MNM },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-    ) => {
-      editor.mentions.commands.confirm(opts, source)
-    },
+    ) => editor.mentions.commands.confirm(opts, source),
   )
 
   const dismiss = useStableCallback(
@@ -1690,7 +2626,7 @@ export function useMention() {
     confirm,
     dismiss,
     isBuffering,
-  } as const
+  }
 }
 
 /**
@@ -1702,7 +2638,7 @@ export function useMention() {
  * console.log(isBuffering)
  * ```
  */
-export function useIsCommandTriggerBuffering() {
+export function useIsCommandTriggerBuffering(): boolean {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1722,7 +2658,7 @@ export function useIsCommandTriggerBuffering() {
  * console.log(bufferedText)
  * ```
  */
-export function useCommandTriggerBufferedText() {
+export function useCommandTriggerBufferedText(): string | null {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1734,7 +2670,7 @@ export function useCommandTriggerBufferedText() {
 }
 
 /**
- * Returns the pointer for the command trigger currently being buffered.
+ * Returns the {@link InlineBufferPointer} for the command trigger currently being buffered.
  *
  * @example
  * ```tsx
@@ -1742,7 +2678,7 @@ export function useCommandTriggerBufferedText() {
  * console.log(pointer)
  * ```
  */
-export function useCommandTriggerPointer() {
+export function useCommandTriggerPointer(): InlineBufferPointer | null {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1753,20 +2689,91 @@ export function useCommandTriggerPointer() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** Command trigger tools and commands return type. */
+export interface UseCommandTriggerReturnType {
+  /**
+   * Returns whether a command trigger is currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { isBuffering } = useCommandTrigger()
+   * console.log(isBuffering)
+   * ```
+   */
+  readonly isBuffering: boolean
+
+  /**
+   * Returns the buffered text for the command trigger currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { bufferedText } = useCommandTrigger()
+   * console.log(bufferedText)
+   * ```
+   */
+  readonly bufferedText: string | null
+
+  /**
+   * Confirms the current command trigger buffer by inserting the command into the document.
+   * Replaces the opener character and the query text with the given command.
+   *
+   * Returns a boolean indicating whether the confirm command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { confirm } = useCommandTrigger()
+   *
+   * confirm()
+   * confirm('ai-agent')
+   * ```
+   */
+  readonly confirm: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Dismisses the current command trigger buffer by cancelling the inline buffer
+   * Returns a boolean indicating whether the dismiss command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { dismiss } = useCommandTrigger()
+   *
+   * dismiss()
+   * dismiss('ai-agent')
+   * ```
+   */
+  readonly dismiss: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Returns the anchor HTMLSpanElement for the command trigger currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { anchor } = useCommandTrigger()
+   * console.log(anchor)
+   * ```
+   */
+  readonly anchor: HTMLSpanElement | null
+}
+
 /**
  * Returns whether a command trigger is currently being buffered.
  *
  * @example
  * ```tsx
- * const { isBuffering, bufferedText, confirm, dismiss, anchor } =
- *   useCommandTrigger()
- * console.log(isBuffering, bufferedText)
- *
- * confirm()
- * dismiss()
+ * const {
+ *   isBuffering,
+ *   bufferedText,
+ *   confirm,
+ *   dismiss,
+ *   anchor
+ * } = useCommandTrigger()
  * ```
  */
-export function useCommandTrigger() {
+export function useCommandTrigger(): UseCommandTriggerReturnType {
   const { editor } = useComposer()
   const anchor = useInlineQueryAnchorElement()
 
@@ -1789,7 +2796,7 @@ export function useCommandTrigger() {
     confirm,
     dismiss,
     isBuffering,
-  } as const
+  }
 }
 
 /**
@@ -1801,7 +2808,7 @@ export function useCommandTrigger() {
  * console.log(isBuffering)
  * ```
  */
-export function useIsEmojisTriggerBuffering() {
+export function useIsEmojisTriggerBuffering(): boolean {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1822,7 +2829,7 @@ export function useIsEmojisTriggerBuffering() {
  * ```
  */
 
-export function useEmojisTriggerBufferedText() {
+export function useEmojisTriggerBufferedText(): string | null {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1834,7 +2841,7 @@ export function useEmojisTriggerBufferedText() {
 }
 
 /**
- * Returns the pointer for the emojis trigger currently being buffered.
+ * Returns the {@link InlineBufferPointer} for the emojis trigger currently being buffered.
  *
  * @example
  * ```tsx
@@ -1842,7 +2849,7 @@ export function useEmojisTriggerBufferedText() {
  * console.log(pointer)
  * ```
  */
-export function useEmojisTriggerPointer() {
+export function useEmojisTriggerPointer(): InlineBufferPointer | null {
   const { editor } = useComposer()
 
   const subscribe = useStableCallback(editor.subscribe.bind(editor))
@@ -1853,19 +2860,92 @@ export function useEmojisTriggerPointer() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
+/** Emojis trigger tools and commands return type. */
+export interface UseEmojisTriggerReturnType {
+  /**
+   * Returns whether an emojis trigger is currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { isBuffering } = useEmojisTrigger()
+   * console.log(isBuffering)
+   * ```
+   */
+  readonly isBuffering: boolean
+
+  /**
+   * Returns the buffered text for the emojis trigger currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { bufferedText } = useEmojisTrigger()
+   * console.log(bufferedText)
+   * ```
+   */
+  readonly bufferedText: string | null
+
+  /**
+   * Returns the anchor HTMLSpanElement for the emojis trigger currently being buffered.
+   *
+   * @example
+   * ```tsx
+   * const { anchor } = useEmojisTrigger()
+   * console.log(anchor)
+   * ```
+   */
+  readonly anchor: HTMLSpanElement | null
+
+  /**
+   * Confirms the current emojis trigger buffer by inserting the emoji into the document.
+   * Replaces the opener character and the query text with the given emoji.
+   *
+   * Returns a boolean indicating whether the confirm command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { confirm } = useEmojisTrigger()
+   *
+   * confirm('🎉')
+   * confirm('🎉', 'ai-agent')
+   * ```
+   */
+  readonly confirm: (
+    emoji: string,
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Dismisses the current emojis trigger buffer by cancelling the inline buffer
+   * Returns a boolean indicating whether the dismiss command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { dismiss } = useEmojisTrigger()
+   *
+   * dismiss()
+   * dismiss('ai-agent')
+   * ```
+   */
+  readonly dismiss: (
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
 /**
- * Returns whether an emojis trigger is currently being buffered.
+ * Returns tools and commands to interact with the emojis trigger ({@link InlineBuffer}).
  *
  * @example
  * ```tsx
- * const { isBuffering, bufferedText, confirm, dismiss, anchor } = useEmojisTrigger()
- * console.log(isBuffering, bufferedText)
- *
- * confirm('🎉')
- * dismiss()
+ * const {
+ *   isBuffering,
+ *   bufferedText,
+ *   confirm,
+ *   dismiss,
+ *   anchor
+ * } = useEmojisTrigger()
  * ```
  */
-export function useEmojisTrigger() {
+export function useEmojisTrigger(): UseEmojisTriggerReturnType {
   const { editor } = useComposer()
   const anchor = useInlineQueryAnchorElement()
 
@@ -1888,41 +2968,164 @@ export function useEmojisTrigger() {
     confirm,
     dismiss,
     isBuffering,
-  } as const
+  }
 }
+
+/** Inline discussions tools and commands return type. */
+export interface UseInlineDiscussionsReturnType {
+  /**
+   * Lists discussions from the {@link DocumentState}.
+   *
+   * Returns JSON {@link DiscussionWithContext} snapshots in document order
+   * of first appearance. Dates are ISO strings.
+   *
+   * Mentions contribute `''` unless `resolveMentionsText` is provided.
+   * That callback is invoked at most once with the distinct entity ids
+   * that appear on listed discussion runs.
+   *
+   * @example
+   * ```tsx
+   * const { list } = useInlineDiscussions()
+   *
+   * // list all discussions
+   * const discussions = list()
+   *
+   * // List only unresolved discussions
+   * const unresolved = list({
+   *   query: { unresolved: true },
+   * })
+   *
+   * // List only unresolved discussions and resolve mentions text
+   * const unresolved = list({
+   *   query: { unresolved: true },
+   *   resolveMentionsText: (entityIds) => {
+   *     return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+   *   },
+   * })
+   * ```
+   */
+  readonly list: () => DiscussionWithContext[]
+
+  /**
+   * Reads one discussion from the {@link DocumentState} by id.
+   * Returns `null` if that discussion is not in the document.
+   *
+   * Mentions contribute `''` unless `resolveMentionsText` is provided.
+   * That callback is invoked at most once with the distinct entity ids
+   * that appear on this discussion's anchors.
+   *
+   * @example
+   * ```tsx
+   * const { read } = useInlineDiscussions()
+   *
+   * // read a discussion by id
+   * const discussion = read(discussionId)
+   *
+   * // read a discussion by id and resolve mentions text
+   * const discussion = read(discussionId, {
+   *   resolveMentionsText: (entityIds) => {
+   *     return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+   *   },
+   * })
+   * ```
+   */
+  readonly read: (id: string) => DiscussionWithContext | null
+
+  /**
+   * Patches a discussion by id across every inline node that currently carries it.
+   *
+   * `id` is the target and cannot be changed.
+   *
+   * Optional `resolved` and `data` replace those fields when provided.
+   * Omitted fields keep their current values.
+   * `data` is replaced entirely (not merged) when provided.
+   *
+   * Returns `true` when at least one node was updated, `false` when the discussion
+   * is missing, the values are unchanged, or the editor is not editable.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useInlineDiscussions()
+   *
+   * // resolve a discussion by id
+   * patch({ id: 'thread-1', resolved: true })
+   *
+   * // replace discussion data
+   * patch({ id: 'thread-1', data: { pending: false } })
+   *
+   * // push to the undo stack
+   * patch({
+   *   id: 'thread-1',
+   *   resolved: true,
+   *   pushToHistory: true,
+   * })
+   * ```
+   */
+  readonly patch: (
+    opts: {
+      /** Discussion id to patch. Cannot be changed. */
+      id: string
+
+      /** When set, replaces `resolved` on every matching discussion. */
+      resolved?: boolean
+
+      /** When set, replaces `data` on every matching discussion. */
+      data?: IDD
+
+      /**
+       * When `true`, push to the undo stack.
+       * Defaults to `false`.
+       */
+      pushToHistory?: boolean
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+
+  /**
+   * Removes a discussion by id from every inline node that currently carries it.
+   *
+   * Adjacent text nodes that then share marks and remaining discussions are
+   * coalesced into one node (the leftmost id is kept).
+   * {@link LinkNode} and {@link MentionNode} are not merged.
+   *
+   * Returns `true` when at least one node was updated, `false` when the discussion
+   * is missing or the editor is not editable.
+   *
+   * @example
+   * ```tsx
+   * const { remove } = useInlineDiscussions()
+   *
+   * // strip a discussion
+   * remove({ id: 'thread-1' })
+   *
+   * // push to the undo stack
+   * remove({ id: 'thread-1', pushToHistory: true })
+   * ```
+   */
+  readonly remove: (
+    opts: {
+      /** Discussion id to remove. Cannot be changed. */
+      id: string
+
+      /**
+       * When `true`, push to the undo stack.
+       * Defaults to `false`.
+       */
+      pushToHistory?: boolean
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
 /**
  * Returns {@link DiscussableInlineNode}s shared commands and tools.
  *
  * @example
  * ```tsx
  * const { list, read, patch, remove } = useInlineDiscussions()
- *
- * // commands
- * patch({ id: 'thread-1', resolved: true })
- * patch({ id: 'thread-1', data: { pending: false } })
- * patch({ id: 'thread-1', resolved: true, pushToHistory: true })
- * remove({ id: 'thread-1' })
- * remove({ id: 'thread-1', pushToHistory: true })
- *
- * // tools
- * const discussions = list()
- * console.log(discussions)
- *
- * const unresolvedDiscussions = list({ query: { unresolved: true } })
- * const discussionsWithMentionsText = list({ resolveMentionsText: (entityIds) => {
- *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
- * } })
- *
- *
- * const discussion = read('discussion-1')
- * console.log(discussion)
- *
- * const discussion = read('discussion-1', { resolveMentionsText: (entityIds) => {
- *   return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
- * } })
  * ```
  */
-export function useInlineDiscussions() {
+export function useInlineDiscussions(): UseInlineDiscussionsReturnType {
   const { editor } = useComposer()
 
   const patch = useStableCallback(
@@ -1965,7 +3168,7 @@ export function useInlineDiscussions() {
     ) => editor.discussions.tools.read(id, opts),
   )
 
-  return { list, patch, read, remove } as const
+  return { list, patch, read, remove }
 }
 
 /**
@@ -1984,7 +3187,7 @@ export function useInlineDiscussions() {
  */
 export function useUnresolvedDiscussions(opts?: {
   resolveMentionsText?: ResolveMentionsTextCallback
-}) {
+}): DiscussionWithContext[] {
   const { editor } = useComposer()
 
   return useDocumentStateQueryStore(
@@ -2013,7 +3216,7 @@ export function useUnresolvedDiscussions(opts?: {
  */
 export function useDiscussions(opts?: {
   resolveMentionsText?: ResolveMentionsTextCallback
-}) {
+}): DiscussionWithContext[] {
   const { editor } = useComposer()
 
   return useDocumentStateQueryStore(
@@ -2041,7 +3244,7 @@ export function useDiscussion(
   opts?: {
     resolveMentionsText?: ResolveMentionsTextCallback
   },
-) {
+): DiscussionWithContext | null {
   const { editor } = useComposer()
 
   return useDocumentStateQueryStore(
@@ -2052,15 +3255,73 @@ export function useDiscussion(
 
 // --- History ------─────────────────────────────────────────-------
 
+/** History tools and commands return type. */
+export interface UseHistoryReturnType {
+  /**
+   * Whether at least one undo entry is available.
+   *
+   * @example
+   * ```tsx
+   * const { canUndo } = useHistory()
+   * console.log(canUndo)
+   * ```
+   */
+  readonly canUndo: boolean
+
+  /**
+   * Whether at least one redo entry is available.
+   *
+   * @example
+   * ```tsx
+   * const { canRedo } = useHistory()
+   * console.log(canRedo)
+   * ```
+   */
+  readonly canRedo: boolean
+
+  /**
+   * Clears the undo and redo stacks.
+   *
+   * @example
+   * ```tsx
+   * const { clear } = useHistory()
+   * clear()
+   * ```
+   */
+  readonly clear: () => void
+
+  /**
+   * Applies the newest undo entry.
+   *
+   * @example
+   * ```tsx
+   * const { undo } = useHistory()
+   * undo()
+   * ```
+   */
+  readonly undo: () => void
+
+  /**
+   * Applies the newest redo entry.
+   *
+   * @example
+   * ```tsx
+   * const { redo } = useHistory()
+   * redo()
+   * ```
+   */
+  readonly redo: () => void
+}
+
 /**
- * Returns history queries and commands.
+ * Returns history tools and commands.
  *
  * @example
  * ```tsx
  * const { canUndo, canRedo, undo, redo, clear } = useHistory()
  * ```
  */
-export function useHistory() {
+export function useHistory(): UseHistoryReturnType {
   const { editor } = useComposer()
 
   const undo = useStableCallback(() => editor.history.commands.undo())
@@ -2089,7 +3350,7 @@ export function useHistory() {
     getSnapshotCanRedo,
   )
 
-  return { canRedo, canUndo, clear, redo, undo } as const
+  return { canRedo, canUndo, clear, redo, undo }
 }
 
 /**
@@ -2148,7 +3409,11 @@ export function useOnRedoCallback(callback: () => void) {
 
 // --- Editable ------─────────────────────────────────────────------
 
-/** Provider and consumer for `<Composer.Editable />`. */
+/**
+ * Provider and consumer for `<Composer.Editable />`.
+ *
+ * @private
+ */
 export const {
   Provider: ComposerEditableProvider,
   useContext: useComposerEditable,
@@ -2735,52 +4000,96 @@ export function useEditableNode(node: InlineNodeWithEditableText) {
 
 // --- Export ---------─────────────────────────────────────────-----
 
+/** Document export tools return type. **/
+export interface UseExportReturnType {
+  /**
+   * Snapshot of the document as {@link DocumentJsonOutput}.
+   *
+   * @example
+   * ```tsx
+   * const { toJSON } = useExport()
+   * const json = toJSON()
+   * localStorage.set('document', JSON.stringify(json))
+   *
+   * // JSON output:
+   * console.log(json)
+   *    {
+   *      blocks: [
+   *        {
+   *          content: [
+   *            {
+   *              createdAt: "2026-12-04T09:53:58.353Z",
+   *              marks: {
+   *                bold: false,
+   *                code: false,
+   *                italic: false,
+   *                strikethrough: false,
+   *                subscript: false,
+   *                superscript: false,
+   *                underline: false,
+   *              },
+   *              metadata: {},
+   *              text: 'Hello, world!,
+   *              type: 'text',
+   *              updatedAt: null,
+   *            },
+   *            …
+   *          ],
+   *          createdAt: "2026-12-04T09:53:58.353Z",
+   *          metadata: {},
+   *          type: 'paragraph',
+   *          updatedAt: null,
+   *        },
+   *        …
+   *      ],
+   *    }
+   * ```
+   */
+  readonly toJSON: () => DocumentJsonOutput
+
+  /**
+   * Snapshot of the document as a CommonMark string.
+   * Lossy vs `toJSON`: drops ids, metadata, discussions, and mention
+   * display text unless `resolveMentionsText` is provided.
+   * Marks without a CommonMark form (`underline`, `subscript`, `superscript`)
+   * are emitted as HTML tags.
+   *
+   * Mentions contribute `''` unless `resolveMentionsText` is provided.
+   * That callback is invoked at most once with the distinct entity ids
+   * that appear in the document.
+   *
+   * An empty document serializes to `''`.
+   *
+   * @example
+   * ```tsx
+   * const { toMarkdown } = useExport()
+   * const markdown = toMarkdown()
+   *
+   * // CommonMark output:
+   * console.log(markdown)
+   * // 👉🏻 Hello, world!
+   *
+   * // with resolved mentions text
+   * const markdown = toMarkdown({
+   *   resolveMentionsText: (entityIds) => {
+   *     return Object.fromEntries(entityIds.map((id) => [id, names[id] ?? '']))
+   *   },
+   * ```
+   */
+  readonly toMarkdown: (opts?: {
+    resolveMentionsText?: ResolveMentionsTextCallback
+  }) => string
+}
+
 /**
  * Returns document export tools.
  *
  * @example
  * ```tsx
  * const { toJSON, toMarkdown } = useExport()
- *
- * // JSON output:
- * console.log(toJSON())
- *    {
- *      blocks: [
- *        {
- *          content: [
- *            {
- *              createdAt: "2026-12-04T09:53:58.353Z",
- *              marks: {
- *                bold: false,
- *                code: false,
- *                italic: false,
- *                strikethrough: false,
- *                subscript: false,
- *                superscript: false,
- *                underline: false,
- *              },
- *              metadata: {},
- *              text: 'Hello, world!,
- *              type: 'text',
- *              updatedAt: null,
- *            },
- *            …
- *          ],
- *          createdAt: "2026-12-04T09:53:58.353Z",
- *          metadata: {},
- *          type: 'paragraph',
- *          updatedAt: null,
- *        },
- *        …
- *      ],
- *    }
- *
- * // CommonMark output:
- * console.log(toMarkdown())
- * // Hello, world!
  * ```
  */
-export function useExport() {
+export function useExport(): UseExportReturnType {
   const { editor } = useComposer()
 
   const toJSON = useStableCallback(() => editor.export.toJSON())
@@ -2792,7 +4101,7 @@ export function useExport() {
   return {
     toJSON,
     toMarkdown,
-  } as const
+  }
 }
 
 // --- Listeners ------─────────────────────────────────────────-----

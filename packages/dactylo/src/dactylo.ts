@@ -1613,7 +1613,12 @@ export interface DactyloMentionsCommands {
   readonly confirm: (
     opts: {
       entity: {
+        /**
+         * Developer-provided ID referencing the mention's entity in the code.
+         * 👉🏻 For example it can reference a user id, a team id, a page id, …
+         */
         id: string
+
         /** Developer-provided additional JSON structured data. */
         data: MNED
       }
@@ -1946,7 +1951,7 @@ export interface DactyloDiscussionsCommands {
    */
   readonly remove: (
     opts: {
-      /** Discussion id to remove. */
+      /** Discussion id to remove. Cannot be changed. */
       id: string
 
       /**
