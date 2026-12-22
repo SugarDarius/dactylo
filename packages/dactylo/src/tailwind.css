@@ -31,13 +31,13 @@
 }
 
 @theme inline {
-  --color-dactylo-ink: var(--dactylo-ink, oklch(0.22 0.012 75));
-  --color-dactylo-ribbon: var(--dactylo-ribbon, oklch(0.38 0.12 275));
-  --color-dactylo-carbon: var(--dactylo-carbon, oklch(0.52 0.018 75));
-  --color-dactylo-rule: var(--dactylo-rule, oklch(0.86 0.015 85));
-  --color-dactylo-strike: var(--dactylo-strike, oklch(0.88 0.12 95));
-  --color-dactylo-wash: var(--dactylo-wash, oklch(0.94 0.012 85));
-  --color-dactylo-code: var(--dactylo-code, oklch(0.55 0.2 25));
+  --color-dactylo-ink: var(--dactylo-ink, oklch(0.147 0.004 49.25));
+  --color-dactylo-ribbon: var(--dactylo-ribbon, oklch(0.432 0.095 166.913));
+  --color-dactylo-carbon: var(--dactylo-carbon, oklch(0.553 0.013 58.071));
+  --color-dactylo-rule: var(--dactylo-rule, oklch(0.923 0.003 48.717));
+  --color-dactylo-strike: var(--dactylo-strike, oklch(0.845 0.143 164.978));
+  --color-dactylo-wash: var(--dactylo-wash, oklch(0.97 0.001 106.424));
+  --color-dactylo-code: var(--dactylo-code, oklch(0.577 0.245 27.325));
   --color-dactylo-caret: var(--color-dactylo-ribbon);
   --color-dactylo-selection: var(
     --dactylo-selection,
