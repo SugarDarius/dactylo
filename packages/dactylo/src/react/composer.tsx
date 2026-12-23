@@ -888,6 +888,18 @@ export interface UseComposerInputReturnType {
    * ```
    */
   readonly sendKeydown: (event: KeyboardEvent) => boolean
+
+  /**
+   * Send a clipboard event to the editor and returns a boolean indicating whether the event was processed or not.
+   * Clipboard events are triggered by user actions such as copy, paste, …
+   *
+   * @example
+   * ```tsx
+   * const { sendClipboard } = useComposerInput()
+   * sendClipboard(event)
+   * ```
+   */
+  readonly sendClipboard: (event: ClipboardEvent) => boolean
 }
 
 /**
@@ -895,7 +907,7 @@ export interface UseComposerInputReturnType {
  *
  * @example
  * ```tsx
- * const { sendInput, sendKeydown } = useComposerInput()
+ * const { sendInput, sendKeydown, sendClipboard } = useComposerInput()
  * ```
  */
 export function useComposerInput(): UseComposerInputReturnType {
@@ -909,7 +921,11 @@ export function useComposerInput(): UseComposerInputReturnType {
     editor.composer.commands.sendKeydown(event),
   )
 
-  return { sendInput, sendKeydown }
+  const sendClipboard = useStableCallback((event: ClipboardEvent) =>
+    editor.composer.commands.sendClipboard(event),
+  )
+
+  return { sendInput, sendKeydown, sendClipboard }
 }
 
 // --- DOM ------─────────────────────────────────────────-----------
@@ -3903,7 +3919,7 @@ export function useEditable() {
   const rangeSelection = useRangeSelection()
 
   const { focus, blur } = useFocus()
-  const { sendInput, sendKeydown } = useComposerInput()
+  const { sendInput, sendKeydown, sendClipboard } = useComposerInput()
 
   const isReady = docStatus === 'ready'
 
@@ -3939,6 +3955,11 @@ export function useEditable() {
     }
 
     sendKeydown(event)
+  })
+
+  /** `copy`, `cut` and `paste` event handler: the clipboard is read and written from the document model. */
+  const onClipboard = useStableCallback((event: ClipboardEvent) => {
+    sendClipboard(event)
   })
 
   /**
@@ -4166,6 +4187,11 @@ export function useEditable() {
     /** Listen to global keydown events. */
     editable.addEventListener('keydown', onKeydown)
 
+    /** Listen to clipboard events on the editable element. */
+    editable.addEventListener('copy', onClipboard)
+    editable.addEventListener('cut', onClipboard)
+    editable.addEventListener('paste', onClipboard)
+
     /** Listen to `focus` event on the editable element. */
     editable.addEventListener('focus', onFocus)
 
@@ -4194,6 +4220,10 @@ export function useEditable() {
 
       editable.removeEventListener('keydown', onKeydown)
 
+      editable.removeEventListener('copy', onClipboard)
+      editable.removeEventListener('cut', onClipboard)
+      editable.removeEventListener('paste', onClipboard)
+
       editable.removeEventListener('focus', onFocus)
       editable.removeEventListener('focusout', onFocusOut)
 
@@ -4208,6 +4238,7 @@ export function useEditable() {
     editor,
     onBeforeInput,
     onKeydown,
+    onClipboard,
     onFocus,
     onFocusOut,
     onPointerDown,
