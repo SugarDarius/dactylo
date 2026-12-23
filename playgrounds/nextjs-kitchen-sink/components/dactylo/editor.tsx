@@ -43,6 +43,7 @@ import {
   useInlineNodes,
   useIsDocumentEmpty,
   useIsFocused,
+  useLinks,
   useMark,
   useMarks,
   useMention,
@@ -701,7 +702,7 @@ export function FontColorMenu() {
 export function InsertLinkButton() {
   const canEdit = useCanEdit()
   const selection = useSelection()
-  const { insert } = useInlineNodes()
+  const { insert } = useLinks()
   const [open, setOpen] = useState(false)
   const [selectionAt, setSelectionAt] = useState<Selection | null>(null)
   const [href, setHref] = useState('')
@@ -754,11 +755,8 @@ export function InsertLinkButton() {
 
             insert({
               at: selectionAt,
-              spec: {
-                text: text.trim() || url,
-                type: 'link',
-                url: { href: url, title: '' },
-              },
+              text: text.trim() || url,
+              url: { href: url, title: '' },
             })
             setOpen(false)
             setHref('')
@@ -819,24 +817,17 @@ export type CommandItem = {
 function useInsertCommands(): CommandItem[] {
   const selection = useCursorSelection()
 
-  const { mutate } = useBlocks()
-  const { insert: insertParagraph, isEmpty: isParagraphEmpty } = useParagraphs()
-  const { insert: insertHeading, isEmpty: isHeadingEmpty } = useHeadings()
+  const { mutate, isEmpty } = useBlocks()
+  const { insert: insertParagraph } = useParagraphs()
+  const { insert: insertHeading } = useHeadings()
   const { insert: insertDivider } = useDividers()
-  const { insert: insertBulletListItem, isEmpty: isBulletListItemEmpty } =
-    useBulletLists()
-  const { insert: insertNumberedListItem, isEmpty: isNumberedListItemEmpty } =
-    useNumberedLists()
-  const { insert: insertCheckboxListItem, isEmpty: isCheckboxListItemEmpty } =
-    useCheckboxLists()
-  const { insert: insertQuote, isEmpty: isQuoteEmpty } = useQuotes()
+  const { insert: insertBulletListItem } = useBulletLists()
+  const { insert: insertNumberedListItem } = useNumberedLists()
+  const { insert: insertCheckboxListItem } = useCheckboxLists()
+  const { insert: insertQuote } = useQuotes()
 
   const insertOrMutate = useCallback(
-    (
-      isEmpty: (blockId: BlockId) => boolean,
-      insertFn: () => void,
-      mutateFn: (blockId: BlockId) => void,
-    ): void => {
+    (insertFn: () => void, mutateFn: (blockId: BlockId) => void): void => {
       if (selection !== null && isEmpty(selection.anchor.blockId)) {
         mutateFn(selection.anchor.blockId)
         return
@@ -844,7 +835,7 @@ function useInsertCommands(): CommandItem[] {
 
       insertFn()
     },
-    [selection],
+    [isEmpty, selection],
   )
 
   return [
@@ -855,7 +846,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Paragraph',
       run: () =>
         insertOrMutate(
-          isParagraphEmpty,
           () => insertParagraph(),
           (blockId) => mutate(blockId, { kind: 'to_paragraph' }),
         ),
@@ -868,7 +858,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Quote',
       run: () =>
         insertOrMutate(
-          isQuoteEmpty,
           () => insertQuote(),
           (blockId) => mutate(blockId, { kind: 'to_quote' }),
         ),
@@ -881,7 +870,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Heading 1',
       run: () =>
         insertOrMutate(
-          isHeadingEmpty,
           () => insertHeading(1),
           (blockId) => mutate(blockId, { kind: 'to_heading', level: 1 }),
         ),
@@ -894,7 +882,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Heading 2',
       run: () =>
         insertOrMutate(
-          isHeadingEmpty,
           () => insertHeading(2),
           (blockId) => mutate(blockId, { kind: 'to_heading', level: 2 }),
         ),
@@ -907,7 +894,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Heading 3',
       run: () =>
         insertOrMutate(
-          isHeadingEmpty,
           () => insertHeading(3),
           (blockId) => mutate(blockId, { kind: 'to_heading', level: 3 }),
         ),
@@ -920,7 +906,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Heading 4',
       run: () =>
         insertOrMutate(
-          isHeadingEmpty,
           () => insertHeading(4),
           (blockId) => mutate(blockId, { kind: 'to_heading', level: 4 }),
         ),
@@ -933,7 +918,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Heading 5',
       run: () =>
         insertOrMutate(
-          isHeadingEmpty,
           () => insertHeading(5),
           (blockId) => mutate(blockId, { kind: 'to_heading', level: 5 }),
         ),
@@ -946,7 +930,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Heading 6',
       run: () =>
         insertOrMutate(
-          isHeadingEmpty,
           () => insertHeading(6),
           (blockId) => mutate(blockId, { kind: 'to_heading', level: 6 }),
         ),
@@ -967,7 +950,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Bulleted List',
       run: () =>
         insertOrMutate(
-          isBulletListItemEmpty,
           () => insertBulletListItem(),
           (blockId) => mutate(blockId, { kind: 'to_bullet_list_item' }),
         ),
@@ -980,7 +962,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Numbered List',
       run: () =>
         insertOrMutate(
-          isNumberedListItemEmpty,
           () => insertNumberedListItem(),
           (blockId) => mutate(blockId, { kind: 'to_numbered_list_item' }),
         ),
@@ -994,7 +975,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Numbered List',
       run: () =>
         insertOrMutate(
-          isNumberedListItemEmpty,
           () => insertNumberedListItem({ variant: 'alpha' }),
           (blockId) =>
             mutate(blockId, {
@@ -1012,7 +992,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Numbered List',
       run: () =>
         insertOrMutate(
-          isNumberedListItemEmpty,
           () => insertNumberedListItem({ variant: 'roman' }),
           (blockId) =>
             mutate(blockId, {
@@ -1029,7 +1008,6 @@ function useInsertCommands(): CommandItem[] {
       label: 'Checkbox List',
       run: () =>
         insertOrMutate(
-          isCheckboxListItemEmpty,
           () => insertCheckboxListItem(),
           (blockId) =>
             mutate(blockId, {

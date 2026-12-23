@@ -13,6 +13,8 @@ import type {
   DBM,
   HBM,
   IDD,
+  LBNM,
+  LNM,
   MNED,
   MNM,
   NBM,
@@ -67,12 +69,10 @@ import type {
   NodeId,
 } from '../internals/inline-nodes'
 import { isMarkEnabled } from '../internals/marks'
-import type { MarkKey } from '../internals/marks'
+import type { MarkKey, Marks } from '../internals/marks'
 import type {
-  InsertInlineNodeSpec,
   InsertOrMoveBlockPosition,
   MutateBlockSpec,
-  PatchInlineNodeSpec,
   PatchMetadataPolicy,
 } from '../internals/operations-builder'
 import type { ResolveMentionsTextCallback } from '../internals/resolve-mentions-text'
@@ -1055,10 +1055,21 @@ export interface UseBlocksReturnType {
    * ```
    */
   readonly read: (blockId: BlockId) => Block | null
+
+  /**
+   * Returns whether the block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useBlocks()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns {@link Block}s shared commands.
+ * Returns {@link Block}s shared commands and tools.
  *
  * @example
  * ```tsx
@@ -1068,6 +1079,7 @@ export interface UseBlocksReturnType {
  *   mutate,
  *   remove,
  *   read,
+ *   isEmpty,
  * } = useBlocks()
  * ```
  */
@@ -1108,12 +1120,18 @@ export function useBlocks(): UseBlocksReturnType {
     editor.blocks.tools.read(blockId),
   )
 
+  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
+    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
+    return emptiness === 'empty'
+  })
+
   return {
     duplicate,
     move,
     mutate,
     remove,
     read,
+    isEmpty,
   }
 }
 
@@ -1173,25 +1191,14 @@ export interface UseParagraphsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the paragraph block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useParagraphs()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns paragraph commands and tools.
+ * Returns {@link ParagraphBlock}s commands and tools.
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useParagraphs()
+ * const { insert, patch } = useParagraphs()
  * ```
  */
 export function useParagraphs(): UseParagraphsReturnType {
@@ -1241,14 +1248,8 @@ export function useParagraphs(): UseParagraphsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1309,25 +1310,14 @@ export interface UseQuotesReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the quote block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useQuotes()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns quote commands and tools.
+ * Returns {@link QuoteBlock}s commands and tools.
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useQuotes()
+ * const { insert, patch } = useQuotes()
  * ```
  */
 export function useQuotes(): UseQuotesReturnType {
@@ -1377,14 +1367,8 @@ export function useQuotes(): UseQuotesReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1425,25 +1409,14 @@ export interface UseHeadingsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the heading block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useHeadings()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns heading commands and tools.
+ * Returns {@link HeadingBlock}s commands and tools.
  *
  * @example
  * ```tsx
- * const { iEmpty, insert, patch } = useHeadings()
+ * const { insert, patch } = useHeadings()
  * ```
  */
 export function useHeadings(): UseHeadingsReturnType {
@@ -1497,14 +1470,8 @@ export function useHeadings(): UseHeadingsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1563,11 +1530,11 @@ export interface UseDividersReturnType {
 }
 
 /**
- * Returns divider commands.
+ * Returns {@link DividerBlock}s commands.
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useDividers()
+ * const { insert, patch } = useDividers()
  *
  * // commands
  * insert()
@@ -1684,25 +1651,14 @@ export interface UseBulletListsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the bullet list item block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useBulletLists()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /*
- * Returns bullet list commands and tools.
+ * Returns {@link BulletListItemBlock}s commands and tools.
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useBulletLists()
+ * const { insert, patch } = useBulletLists()
  * ```
  */
 export function useBulletLists(): UseBulletListsReturnType {
@@ -1752,14 +1708,8 @@ export function useBulletLists(): UseBulletListsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1824,25 +1774,14 @@ export interface UseNumberedListsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the numbered list item block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useNumberedLists()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns numbered list commands and tools.
+ * Returns {@link NumberedListItemBlock}s commands and tools.
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useNumberedLists()
+ * const { insert, patch } = useNumberedLists()
  * ```
  */
 export function useNumberedLists(): UseNumberedListsReturnType {
@@ -1896,14 +1835,8 @@ export function useNumberedLists(): UseNumberedListsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1967,25 +1900,14 @@ export interface UseCheckboxListsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the checkbox list item block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useCheckboxLists()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns checkbox list commands and tools.
+ * Returns {@link CheckboxListItemBlock}s commands and tools.
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useCheckboxLists()
+ * const { insert, patch } = useCheckboxLists()
  * ```
  */
 export function useCheckboxLists(): UseCheckboxListsReturnType {
@@ -2037,14 +1959,8 @@ export function useCheckboxLists(): UseCheckboxListsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -2099,7 +2015,7 @@ export function useIsBlockWithInlineContentEmpty(blockId: BlockId): boolean {
 
 // --- Inline nodes ─────────────────────────────────────────--------
 
-/** {@link InlineNode}s tools and commands return type */
+/** {@link InlineNode}s shared commands and tools return type */
 export interface UseInlineNodesReturnType {
   /**
    * Adds a discussion to a text run.
@@ -2112,7 +2028,7 @@ export interface UseInlineNodesReturnType {
    *
    * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
    *
-   * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
+   * Returns the isolated and or created {@link InlineNode} ids, or en empty array when nothing was applied.
    *
    * @example
    * ```tsx
@@ -2138,8 +2054,16 @@ export interface UseInlineNodesReturnType {
     ) & {
       /** Discussion to add. */
       discussion: {
+        /** Developer-provided discussion id. */
         id: string
+
+        /** Whether the discussion is resolved. */
         resolved?: boolean
+
+        /**
+         * Developer-provided additional JSON structured data to store with the discussion.
+         * Defaults to `{}`.
+         */
         data?: IDD
       }
 
@@ -2151,70 +2075,6 @@ export interface UseInlineNodesReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => NodeId[]
-
-  /**
-   * Inserts an {@link InlineNode} into a block from a spec.
-   *
-   * Pass `blockId`, `nodeId`, and `offset` to insert at one
-   * {@link InlineNodeWithEditableText} and ignore the live selection.
-   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
-   *
-   * After a mention or line break, an empty unmarked {@link TextNode} is
-   * inserted when the next sibling is not already editable text, so the caret
-   * still has a typing surface.
-   *
-   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
-   *
-   * @example
-   * ```tsx
-   * const { insert } = useInlineNodes()
-   *
-   * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } })
-   * insert({ spec: { type: 'line_break' }, at: selection })
-   * insert({ spec: { type: 'text', text: 'Hello' }, blockId, nodeId, offset: 0 })
-   * insert({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } } }, 'ai-agent')
-   * ```
-   */
-  readonly insert: (
-    opts: { spec: InsertInlineNodeSpec } & (
-      | {
-          blockId: BlockId
-          nodeId: NodeId
-          offset: number
-        }
-      | {
-          at?: Selection | null
-        }
-    ),
-  ) => NodeId | null
-
-  /**
-   * Patches an {@link InlineNode} in place based on the given spec.
-   *
-   * Metadata can be patched by providing the `metadata` property in the spec.
-   * By default metadata are replaced with the provided ones.
-   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
-   *
-   * Spec `type` must match the live node. A mismatch is a no-op.
-   *
-   * When the live selection sits in the patched node, offsets are clamped to
-   * the node's new text length.
-   *
-   * Returns a boolean indicating whether the patch command was successful.
-   *
-   * @example
-   * ```tsx
-   * const { patch } = useInlineNodes()
-   *
-   * patch({ spec: { type: 'text', metadata: { value: { fontColor: 'purple' } } }, blockId, nodeId })
-   * patch({ spec: { type: 'link', url: { href: 'https://example.com', title: '' } }, blockId, nodeId })
-   * patch({ spec: { type: 'mention', entity: { id: 'jane', data: { name: 'Jane' } } }, blockId, nodeId }, 'ai-agent')
-   * ```
-   */
-  readonly patch: (
-    opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
-    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-  ) => boolean
 
   /**
    * Inserts text into the document.
@@ -2346,11 +2206,9 @@ export interface UseInlineNodesReturnType {
  * @example
  * ```tsx
  * const {
- *  insert,
  *  addDiscussion,
  *  insertText,
  *  isolateText,
- *  patch,
  *  remove,
  *  read
  * } = useInlineNodes()
@@ -2381,29 +2239,6 @@ export function useInlineNodes(): UseInlineNodesReturnType {
       },
       source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
     ) => editor.nodes.commands.addDiscussion(opts, source),
-  )
-
-  const insert = useStableCallback(
-    (
-      opts: { spec: InsertInlineNodeSpec } & (
-        | {
-            blockId: BlockId
-            nodeId: NodeId
-            offset: number
-          }
-        | {
-            at?: Selection | null
-          }
-      ),
-      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-    ) => editor.nodes.commands.insert(opts, source),
-  )
-
-  const patch = useStableCallback(
-    (
-      opts: { spec: PatchInlineNodeSpec; blockId: BlockId; nodeId: NodeId },
-      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
-    ) => editor.nodes.commands.patch(opts, source),
   )
 
   const insertText = useStableCallback(
@@ -2454,12 +2289,616 @@ export function useInlineNodes(): UseInlineNodesReturnType {
 
   return {
     addDiscussion,
-    insert,
     insertText,
     isolateText,
-    patch,
     read,
     remove,
+  }
+}
+
+/** {@link TextNode}s commands return type */
+export interface UseTextsReturnType {
+  /**
+   * Inserts a {@link TextNode} into a block.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useTexts()
+   *
+   * insert({ text: 'Hello' })
+   * insert({ text: 'Hello', at: selection })
+   * insert({ text: 'Hello', blockId, nodeId, offset: 0 })
+   * insert({ text: 'Hello' }, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      text?: string
+      marks?: Partial<Marks>
+      metadata?: TNM
+    } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
+   * Patches a {@link TextNode} in place.
+   *
+   * Metadata can be patched by providing the `metadata` property.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * When the live selection sits in the patched node, offsets are clamped to
+   * the node's new text length.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useTexts()
+   *
+   * patch({ blockId, nodeId, metadata: { value: { fontColor: 'purple' } } })
+   * patch({ blockId, nodeId, text: 'Hello' })
+   * patch({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: {
+      blockId: BlockId
+      nodeId: NodeId
+      text?: string
+      marks?: Partial<Marks>
+      metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
+/**
+ * Returns {@link TextNode}s commands.
+ *
+ * @example
+ * ```tsx
+ * const { insert, patch } = useTexts()
+ * ```
+ */
+export function useTexts(): UseTextsReturnType {
+  const { editor } = useComposer()
+
+  const insert = useStableCallback(
+    (
+      opts?: {
+        text?: string
+        marks?: Partial<Marks>
+        metadata?: TNM
+      } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => {
+      const { text, marks, metadata, ...target } = opts ?? {}
+      return editor.nodes.commands.insert(
+        {
+          ...target,
+          spec: {
+            type: 'text',
+            text,
+            marks,
+            metadata,
+          },
+        },
+        source,
+      )
+    },
+  )
+
+  const patch = useStableCallback(
+    (
+      opts: {
+        blockId: BlockId
+        nodeId: NodeId
+        text?: string
+        marks?: Partial<Marks>
+        metadata?: { value: TNM; policy?: PatchMetadataPolicy }
+      },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) =>
+      editor.nodes.commands.patch(
+        {
+          blockId: opts.blockId,
+          nodeId: opts.nodeId,
+          spec: {
+            type: 'text',
+            text: opts.text,
+            marks: opts.marks,
+            metadata: opts.metadata,
+          },
+        },
+        source,
+      ),
+  )
+
+  return {
+    insert,
+    patch,
+  }
+}
+
+/** {@link LinkNode}s commands return type */
+export interface UseLinksReturnType {
+  /**
+   * Inserts a {@link LinkNode} into a block.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useLinks()
+   *
+   * insert({ text: 'Dactylo', url: { href: 'https://example.com', title: '' } })
+   * insert({ text: 'Dactylo', url: { href: 'https://example.com', title: '' }, at: selection })
+   * insert({ text: 'Dactylo', url: { href: 'https://example.com', title: '' } }, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts: {
+      url: {
+        href: string
+        title: string
+      }
+      text: string
+      marks?: Partial<Marks>
+      metadata?: LNM
+    } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
+   * Patches a {@link LinkNode} in place.
+   *
+   * Metadata can be patched by providing the `metadata` property.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * When the live selection sits in the patched node, offsets are clamped to
+   * the node's new text length.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useLinks()
+   *
+   * patch({ blockId, nodeId, url: { href: 'https://example.com', title: '' } })
+   * patch({ blockId, nodeId, text: 'Dactylo' })
+   * patch({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: {
+      blockId: BlockId
+      nodeId: NodeId
+      url?: {
+        href: string
+        title: string
+      }
+      text?: string
+      marks?: Partial<Marks>
+      metadata?: { value: LNM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
+/**
+ * Returns {@link LinkNode}s commands.
+ *
+ * @example
+ * ```tsx
+ * const { insert, patch } = useLinks()
+ * ```
+ */
+export function useLinks(): UseLinksReturnType {
+  const { editor } = useComposer()
+
+  const insert = useStableCallback(
+    (
+      opts: {
+        url: {
+          href: string
+          title: string
+        }
+        text: string
+        marks?: Partial<Marks>
+        metadata?: LNM
+      } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => {
+      const { url, text, marks, metadata, ...target } = opts
+      return editor.nodes.commands.insert(
+        {
+          ...target,
+          spec: {
+            type: 'link',
+            url,
+            text,
+            marks,
+            metadata,
+          },
+        },
+        source,
+      )
+    },
+  )
+
+  const patch = useStableCallback(
+    (
+      opts: {
+        blockId: BlockId
+        nodeId: NodeId
+        url?: {
+          href: string
+          title: string
+        }
+        text?: string
+        marks?: Partial<Marks>
+        metadata?: { value: LNM; policy?: PatchMetadataPolicy }
+      },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) =>
+      editor.nodes.commands.patch(
+        {
+          blockId: opts.blockId,
+          nodeId: opts.nodeId,
+          spec: {
+            type: 'link',
+            url: opts.url,
+            text: opts.text,
+            marks: opts.marks,
+            metadata: opts.metadata,
+          },
+        },
+        source,
+      ),
+  )
+
+  return {
+    insert,
+    patch,
+  }
+}
+
+/** {@link MentionNode}s commands return type */
+export interface UseMentionsReturnType {
+  /**
+   * Inserts a {@link MentionNode} into a block.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * After a mention, an empty unmarked {@link TextNode} is
+   * inserted when the next sibling is not already editable text, so the caret
+   * still has a typing surface.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useMentions()
+   *
+   * insert({ entity: { id: 'jane', data: { name: 'Jane' } } })
+   * insert({ entity: { id: 'jane', data: { name: 'Jane' } }, at: selection })
+   * insert({ entity: { id: 'jane', data: { name: 'Jane' } } }, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts: {
+      entity: {
+        id: string
+        data: MNED
+      }
+      metadata?: MNM
+    } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
+   * Patches a {@link MentionNode} in place.
+   *
+   * Metadata can be patched by providing the `metadata` property.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useMentions()
+   *
+   * patch({ blockId, nodeId, entity: { id: 'jane', data: { name: 'Jane' } } })
+   * patch({ blockId, nodeId, metadata: { value: { role: 'editor' } } })
+   * patch({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: {
+      blockId: BlockId
+      nodeId: NodeId
+      entity?: {
+        id: string
+        data: MNED
+      }
+      metadata?: { value: MNM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
+/**
+ * Returns {@link MentionNode}s commands.
+ *
+ * @example
+ * ```tsx
+ * const { insert, patch } = useMentions()
+ * ```
+ */
+export function useMentions(): UseMentionsReturnType {
+  const { editor } = useComposer()
+
+  const insert = useStableCallback(
+    (
+      opts: {
+        entity: {
+          id: string
+          data: MNED
+        }
+        metadata?: MNM
+      } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => {
+      const { entity, metadata, ...target } = opts
+      return editor.nodes.commands.insert(
+        {
+          ...target,
+          spec: {
+            type: 'mention',
+            entity,
+            metadata,
+          },
+        },
+        source,
+      )
+    },
+  )
+
+  const patch = useStableCallback(
+    (
+      opts: {
+        blockId: BlockId
+        nodeId: NodeId
+        entity?: {
+          id: string
+          data: MNED
+        }
+        metadata?: { value: MNM; policy?: PatchMetadataPolicy }
+      },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) =>
+      editor.nodes.commands.patch(
+        {
+          blockId: opts.blockId,
+          nodeId: opts.nodeId,
+          spec: {
+            type: 'mention',
+            entity: opts.entity,
+            metadata: opts.metadata,
+          },
+        },
+        source,
+      ),
+  )
+
+  return {
+    insert,
+    patch,
+  }
+}
+
+/** {@link LineBreakNode}s commands return type */
+export interface UseLineBreaksReturnType {
+  /**
+   * Inserts a {@link LineBreakNode} into a block.
+   *
+   * Pass `blockId`, `nodeId`, and `offset` to insert at one
+   * {@link InlineNodeWithEditableText} and ignore the live selection.
+   * Otherwise uses `at` {@link Selection}, or the current selection if it exists.
+   *
+   * After a line break, an empty unmarked {@link TextNode} is
+   * inserted when the next sibling is not already editable text, so the caret
+   * still has a typing surface.
+   *
+   * Returns the inserted {@link NodeId} on success, or `null` if no ops were applied.
+   *
+   * @example
+   * ```tsx
+   * const { insert } = useLineBreaks()
+   *
+   * insert()
+   * insert({ at: selection })
+   * insert({}, 'ai-agent')
+   * ```
+   */
+  readonly insert: (
+    opts?: {
+      metadata?: LBNM
+    } & (
+      | {
+          blockId: BlockId
+          nodeId: NodeId
+          offset: number
+        }
+      | {
+          at?: Selection | null
+        }
+    ),
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => NodeId | null
+
+  /**
+   * Patches a {@link LineBreakNode} in place.
+   *
+   * Metadata can be patched by providing the `metadata` property.
+   * By default metadata are replaced with the provided ones.
+   * Set the `policy` property to `'merge'` to merge the existing metadata with the provided ones.
+   *
+   * Returns a boolean indicating whether the patch command was successful.
+   *
+   * @example
+   * ```tsx
+   * const { patch } = useLineBreaks()
+   *
+   * patch({ blockId, nodeId, metadata: { value: { kind: 'soft' } } })
+   * patch({ blockId, nodeId }, 'ai-agent')
+   * ```
+   */
+  readonly patch: (
+    opts: {
+      blockId: BlockId
+      nodeId: NodeId
+      metadata?: { value: LBNM; policy?: PatchMetadataPolicy }
+    },
+    source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+  ) => boolean
+}
+
+/**
+ * Returns {@link LineBreakNode}s commands.
+ *
+ * @example
+ * ```tsx
+ * const { insert, patch } = useLineBreaks()
+ * ```
+ */
+export function useLineBreaks(): UseLineBreaksReturnType {
+  const { editor } = useComposer()
+
+  const insert = useStableCallback(
+    (
+      opts?: {
+        metadata?: LBNM
+      } & (
+        | {
+            blockId: BlockId
+            nodeId: NodeId
+            offset: number
+          }
+        | {
+            at?: Selection | null
+          }
+      ),
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) => {
+      const { metadata, ...target } = opts ?? {}
+      return editor.nodes.commands.insert(
+        {
+          ...target,
+          spec: {
+            type: 'line_break',
+            metadata,
+          },
+        },
+        source,
+      )
+    },
+  )
+
+  const patch = useStableCallback(
+    (
+      opts: {
+        blockId: BlockId
+        nodeId: NodeId
+        metadata?: { value: LBNM; policy?: PatchMetadataPolicy }
+      },
+      source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
+    ) =>
+      editor.nodes.commands.patch(
+        {
+          blockId: opts.blockId,
+          nodeId: opts.nodeId,
+          spec: {
+            type: 'line_break',
+            metadata: opts.metadata,
+          },
+        },
+        source,
+      ),
+  )
+
+  return {
+    insert,
+    patch,
   }
 }
 
