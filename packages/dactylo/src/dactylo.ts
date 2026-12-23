@@ -1482,7 +1482,7 @@ export interface DactyloInlineNodesCommands {
    *
    * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
    *
-   * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
+   * Returns the isolated and or created {@link InlineNode} ids, or en empty array when nothing was applied.
    *
    * @example
    * ```ts
@@ -1515,8 +1515,16 @@ export interface DactyloInlineNodesCommands {
     ) & {
       /** Discussion to add. */
       discussion: {
+        /** Developer-provided discussion id. */
         id: string
+
+        /** Whether the discussion is resolved. */
         resolved?: boolean
+
+        /**
+         * Developer-provided additional JSON structured data to store with the discussion.
+         * Defaults to `{}`.
+         */
         data?: IDD
       }
 
@@ -3489,7 +3497,7 @@ export class Dactylo {
          *
          * ⚠️ Provided discussion `id` must be unique in the document. ⚠️
          *
-         * Returns the isolated/created {@link InlineNode} ids, or en empty array when nothing was applied.
+         * Returns the isolated and or created {@link InlineNode} ids, or en empty array when nothing was applied.
          */
         addDiscussion: (
           opts: (
@@ -3505,8 +3513,16 @@ export class Dactylo {
           ) & {
             /** Discussion to add. */
             discussion: {
+              /** Developer-provided discussion id. */
               id: string
+
+              /** Whether the discussion is resolved. */
               resolved?: boolean
+
+              /**
+               * Developer-provided additional JSON structured data to store with the discussion.
+               * Defaults to `{}`.
+               */
               data?: IDD
             }
 

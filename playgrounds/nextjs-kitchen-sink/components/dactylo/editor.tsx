@@ -43,6 +43,7 @@ import {
   useInlineNodes,
   useIsDocumentEmpty,
   useIsFocused,
+  useLinks,
   useMark,
   useMarks,
   useMention,
@@ -701,7 +702,7 @@ export function FontColorMenu() {
 export function InsertLinkButton() {
   const canEdit = useCanEdit()
   const selection = useSelection()
-  const { insert } = useInlineNodes()
+  const { insert } = useLinks()
   const [open, setOpen] = useState(false)
   const [selectionAt, setSelectionAt] = useState<Selection | null>(null)
   const [href, setHref] = useState('')
@@ -754,11 +755,8 @@ export function InsertLinkButton() {
 
             insert({
               at: selectionAt,
-              spec: {
-                text: text.trim() || url,
-                type: 'link',
-                url: { href: url, title: '' },
-              },
+              text: text.trim() || url,
+              url: { href: url, title: '' },
             })
             setOpen(false)
             setHref('')
