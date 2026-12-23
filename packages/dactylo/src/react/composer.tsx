@@ -1039,10 +1039,21 @@ export interface UseBlocksReturnType {
    * ```
    */
   readonly read: (blockId: BlockId) => Block | null
+
+  /**
+   * Returns whether the block has no inline content.
+   *
+   * @example
+   * ```tsx
+   * const { isEmpty } = useBlocks()
+   * console.log(isEmpty(blockId))
+   * ```
+   */
+  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
- * Returns {@link Block}s shared commands.
+ * Returns {@link Block}s shared commands and tools.
  *
  * @example
  * ```tsx
@@ -1052,6 +1063,7 @@ export interface UseBlocksReturnType {
  *   mutate,
  *   remove,
  *   read,
+ *   isEmpty,
  * } = useBlocks()
  * ```
  */
@@ -1092,12 +1104,18 @@ export function useBlocks(): UseBlocksReturnType {
     editor.blocks.tools.read(blockId),
   )
 
+  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
+    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
+    return emptiness === 'empty'
+  })
+
   return {
     duplicate,
     move,
     mutate,
     remove,
     read,
+    isEmpty,
   }
 }
 
@@ -1157,17 +1175,6 @@ export interface UseParagraphsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the paragraph block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useParagraphs()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1175,7 +1182,7 @@ export interface UseParagraphsReturnType {
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useParagraphs()
+ * const { insert, patch } = useParagraphs()
  * ```
  */
 export function useParagraphs(): UseParagraphsReturnType {
@@ -1225,14 +1232,8 @@ export function useParagraphs(): UseParagraphsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1293,17 +1294,6 @@ export interface UseQuotesReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the quote block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useQuotes()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1311,7 +1301,7 @@ export interface UseQuotesReturnType {
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useQuotes()
+ * const { insert, patch } = useQuotes()
  * ```
  */
 export function useQuotes(): UseQuotesReturnType {
@@ -1361,14 +1351,8 @@ export function useQuotes(): UseQuotesReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1409,17 +1393,6 @@ export interface UseHeadingsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the heading block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useHeadings()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1427,7 +1400,7 @@ export interface UseHeadingsReturnType {
  *
  * @example
  * ```tsx
- * const { iEmpty, insert, patch } = useHeadings()
+ * const { insert, patch } = useHeadings()
  * ```
  */
 export function useHeadings(): UseHeadingsReturnType {
@@ -1481,14 +1454,8 @@ export function useHeadings(): UseHeadingsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1551,7 +1518,7 @@ export interface UseDividersReturnType {
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useDividers()
+ * const { insert, patch } = useDividers()
  *
  * // commands
  * insert()
@@ -1668,17 +1635,6 @@ export interface UseBulletListsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the bullet list item block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useBulletLists()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /*
@@ -1686,7 +1642,7 @@ export interface UseBulletListsReturnType {
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useBulletLists()
+ * const { insert, patch } = useBulletLists()
  * ```
  */
 export function useBulletLists(): UseBulletListsReturnType {
@@ -1736,14 +1692,8 @@ export function useBulletLists(): UseBulletListsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1808,17 +1758,6 @@ export interface UseNumberedListsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the numbered list item block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useNumberedLists()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1826,7 +1765,7 @@ export interface UseNumberedListsReturnType {
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useNumberedLists()
+ * const { insert, patch } = useNumberedLists()
  * ```
  */
 export function useNumberedLists(): UseNumberedListsReturnType {
@@ -1880,14 +1819,8 @@ export function useNumberedLists(): UseNumberedListsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
@@ -1951,17 +1884,6 @@ export interface UseCheckboxListsReturnType {
     },
     source?: Extract<TransactionSource, 'user' | 'ai-agent'>,
   ) => boolean
-
-  /**
-   * Returns whether the checkbox list item block has no inline content.
-   *
-   * @example
-   * ```tsx
-   * const { isEmpty } = useCheckboxLists()
-   * console.log(isEmpty(blockId))
-   * ```
-   */
-  readonly isEmpty: (blockId: BlockId) => boolean
 }
 
 /**
@@ -1969,7 +1891,7 @@ export interface UseCheckboxListsReturnType {
  *
  * @example
  * ```tsx
- * const { isEmpty, insert, patch } = useCheckboxLists()
+ * const { insert, patch } = useCheckboxLists()
  * ```
  */
 export function useCheckboxLists(): UseCheckboxListsReturnType {
@@ -2021,14 +1943,8 @@ export function useCheckboxLists(): UseCheckboxListsReturnType {
       ),
   )
 
-  const isEmpty = useStableCallback((blockId: BlockId): boolean => {
-    const emptiness = editor.blocks.tools.isWithEmptyInlineContent(blockId)
-    return emptiness === 'empty'
-  })
-
   return {
     insert,
-    isEmpty,
     patch,
   }
 }
