@@ -325,6 +325,15 @@ export const MARKDOWN_HARD_LINE_BREAK = '\\\n' as const
  */
 export const MARKDOWN_SOFT_LINE_BREAK = '\\\r' as const
 
+/** Newlines that are not a {@link MARKDOWN_HARD_LINE_BREAK}. */
+export const MARKDOWN_NON_HARD_LINE_BREAK_PATTERN = /(?<!\\)\n/gu
+
+/**
+ * Characters a backslash can escape: ASCII punctuation only, any other backslash is literal.
+ * @see https://spec.commonmark.org/0.31.2/#backslash-escapes
+ */
+export const MARKDOWN_ESCAPABLE_CHARACTER_PATTERN = /[!-/:-@[-`{-~]/u
+
 /** ATX markdown heading pattern. */
 export const MARKDOWN_ATX_HEADING_PATTERN =
   /^(?<level>#{1,6})(?: (?<content>.*))?$/u

@@ -2653,7 +2653,8 @@ export class TransactionPipeline {
    * Enforces core constraints invariants:
    *  - While an inline buffer is active, only plain text is pasted, on one line and without
    *    autolink or markdown transformations, so it lands in the buffer query.
-   *  - After `Mod+Shift+V`, only plain text is pasted, even when Dactylo data is available.
+   *  - After `Mod+Shift+V`, only plain text is pasted, even when Dactylo data is available,
+   *    and markdown is not interpreted.
    *  - Otherwise Dactylo data is pasted as a document slice, falling back to plain text.
    *  - The paste is pushed to the {@link HistoryStack} as one entry.
    *
@@ -2732,6 +2733,7 @@ export class TransactionPipeline {
         const intent = this.#operationsEngine.buildPlainTextPasteOps(
           this.#context,
           data,
+          { markdown: this.#markdown.enabled && !pasteAsPlainText },
         )
         if (intent === null) {
           return false

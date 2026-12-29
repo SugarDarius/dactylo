@@ -1,6 +1,14 @@
-import { cloneBlock, isBlockWithInlineContent } from './blocks'
-import type { BlockWithInlineContent, UnpositionedBlock } from './blocks'
-import { DOCUMENT_SLICE_HTML_ATTRIBUTE } from './constants'
+import {
+  cloneBlock,
+  createParagraphBlock,
+  isBlockWithInlineContent,
+  isParagraphBlock,
+} from './blocks'
+import type { Block, BlockWithInlineContent, UnpositionedBlock } from './blocks'
+import {
+  DOCUMENT_SLICE_HTML_ATTRIBUTE,
+  MARKDOWN_NON_HARD_LINE_BREAK_PATTERN,
+} from './constants'
 import {
   getBlockSelectionCoverageTopology,
   getInlineNodeSelectionCoverageTopologyInRange,
@@ -15,12 +23,20 @@ import {
 import type { DocumentJsonInput } from './document-json-input'
 import { serializeBlockToJson } from './document-json-output'
 import {
+  createBlockFromMarkdownInput,
+  parseMarkdownStringToBlocksInput,
+} from './document-markdown-input'
+import {
+  createTextNode,
   isDiscussableInlineNode,
   isInlineNodeWithEditableText,
+  isTextNode,
 } from './inline-nodes'
 import type { InlineNode, MentionNode } from './inline-nodes'
+import { createBaseMarks, isMarksEqual } from './marks'
 import type { MarkKey, Marks } from './marks'
 import type { OperationsBuilderInitialMetadata } from './operations-builder'
+import { plainTextToEditableTextNodes } from './plain-text'
 import { makeInitialPosition } from './position'
 import { mentionsTextResolver } from './resolve-mentions-text'
 import type { ResolveMentionsTextCallback } from './resolve-mentions-text'
@@ -213,6 +229,87 @@ export function createDocumentSliceFromJson(
     openEnd: json.openEnd,
     openStart: json.openStart,
   }
+}
+
+/** Transforms the links of non-code text nodes into link nodes. */
+function autolinkInlineContent(
+  content: readonly InlineNode[],
+  initialMetadata: OperationsBuilderInitialMetadata,
+): InlineNode[] {
+  return content.flatMap((node) =>
+    isTextNode(node) && node.text.length > 0 && !node.marks.code
+      ? plainTextToEditableTextNodes(node.text, node.marks, initialMetadata)
+      : node,
+  )
+}
+
+/**
+ * Creates a {@link DocumentSlice} from non-empty plain text lines.
+ *
+ * Each line is a block, except after a markdown hard line break.
+ * Paragraph ends are open so they merge into the text at the caret, other blocks are pasted whole.
+ */
+export function createDocumentSliceFromPlainTextLines(
+  lines: readonly string[],
+  opts: {
+    /** Whether links are transformed into link nodes. */
+    readonly autolink: boolean
+
+    /** Whether markdown is interpreted, otherwise each line is a paragraph. */
+    readonly markdown: boolean
+
+    readonly initialMetadata: OperationsBuilderInitialMetadata
+  },
+): DocumentSlice {
+  const { autolink, markdown, initialMetadata } = opts
+
+  /** Factories require a `posKey`: it's dropped as blocks of a slice are unpositioned. */
+  const posKey = makeInitialPosition()
+
+  const created: Block[] = markdown
+    ? parseMarkdownStringToBlocksInput(
+        lines
+          .join('\n')
+          .replaceAll(MARKDOWN_NON_HARD_LINE_BREAK_PATTERN, '\n\n'),
+      ).map((input) =>
+        createBlockFromMarkdownInput(input, posKey, { initialMetadata }),
+      )
+    : lines.map((text) =>
+        createParagraphBlock({
+          content: [createTextNode({ metadata: initialMetadata.text, text })],
+          metadata: initialMetadata.paragraph,
+          posKey,
+        }),
+      )
+
+  const blocks = created.map(({ posKey: _posKey, ...block }) =>
+    autolink && isBlockWithInlineContent(block)
+      ? {
+          ...block,
+          content: autolinkInlineContent(block.content, initialMetadata),
+        }
+      : block,
+  )
+
+  return {
+    blocks,
+    openEnd: created.at(-1)?.__type === 'paragraph',
+    openStart: created.at(0)?.__type === 'paragraph',
+  }
+}
+
+/** Whether a {@link DocumentSlice} is a single paragraph without marks nor line breaks. */
+export function isUnformattedDocumentSlice(slice: DocumentSlice): boolean {
+  const [block, ...others] = slice.blocks
+  if (!block || others.length > 0 || !isParagraphBlock(block)) {
+    return false
+  }
+
+  const baseMarks = createBaseMarks()
+  return block.content.every(
+    (node) =>
+      isInlineNodeWithEditableText(node) && isMarksEqual(node.marks, baseMarks),
+  )
 }
 
 /** Resolves the text of a copied {@link MentionNode} for `text/plain` and `text/html`. */
