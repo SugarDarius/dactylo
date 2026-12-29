@@ -210,12 +210,13 @@ export function validateDocumentSliceJson(
  *
  * Blocks and inline nodes are minted with a fresh identity and fresh dates:
  * pasted content is new content, like a duplicated block.
- * Blocks are created unpositioned, the block factories' `posKey` is dropped right away.
  */
 export function createDocumentSliceFromJson(
   json: DocumentSliceJson,
   initialMetadata: OperationsBuilderInitialMetadata,
 ): DocumentSlice {
+  // Blocks of a `DocumentSlice` are unpositioned, but `createBlockFromJsonInput` requires a `posKey`:
+  // a fake initial one is passed, then dropped. The real one is assigned when the slice is pasted.
   const posKey = makeInitialPosition()
 
   return {
