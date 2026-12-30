@@ -657,3 +657,155 @@ describe('TransactionPipeline clipboard paste as plain text', () => {
     )
   })
 })
+
+/** Pastes `text/plain` through the clipboard event. */
+function pasteText(pipeline: TransactionPipeline, text: string): void {
+  sendClipboard(pipeline, 'paste', createDataTransfer({ 'text/plain': text }))
+}
+
+describe('TransactionPipeline clipboard paste of multi-line text and markdown', () => {
+  test('pastes each line as a paragraph merged at the caret', () => {
+    const pipeline = makeHelloWorldPipeline()
+    caretInBlock(pipeline, 0, 2)
+    const before = snapshot(pipeline.context)
+
+    pasteText(pipeline, 'one\r\n\r\ntwo\nthree\n')
+
+    expect(blockTexts(pipeline.context)).toEqual([
+      'Heone',
+      'two',
+      'threello',
+      'World',
+    ])
+    expect(requireCursor(pipeline.context)).toMatchObject({
+      blockId: nthInlineBlock(pipeline.context, 2).id,
+      offset: 5,
+    })
+    assertUndoRedo(pipeline, before)
+  })
+
+  test('replaces a cross-block range', () => {
+    const pipeline = makeHelloWorldPipeline()
+    selectRange(
+      pipeline,
+      { ...startOfBlock(nthInlineBlock(pipeline.context, 0)), offset: 1 },
+      { ...startOfBlock(nthInlineBlock(pipeline.context, 1)), offset: 4 },
+    )
+    const before = snapshot(pipeline.context)
+
+    pasteText(pipeline, 'one\ntwo')
+
+    expect(blockTexts(pipeline.context)).toEqual(['Hone', 'twod'])
+    assertUndoRedo(pipeline, before)
+  })
+
+  test('interprets markdown blocks', () => {
+    const pipeline = makePipeline()
+    focus(pipeline)
+
+    pasteText(
+      pipeline,
+      '# Title\n\nText\n- a\n- [x] b\n1. c\n2. d\n> e\n---\nend',
+    )
+
+    expect(blockTypes(pipeline.context)).toEqual([
+      'heading',
+      'paragraph',
+      'bullet_list_item',
+      'checkbox_list_item',
+      'numbered_list_item',
+      'numbered_list_item',
+      'quote',
+      'divider',
+      'paragraph',
+    ])
+    expect(blockTexts(pipeline.context)).toEqual([
+      'Title',
+      'Text',
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      '',
+      'end',
+    ])
+  })
+
+  test('interprets inline markdown at the caret', () => {
+    const pipeline = makeHelloWorldPipeline()
+    const markdownPipeline = makePipeline({ initialContent: 'abcd' })
+    caretInBlock(pipeline, 0, 2)
+    caretInBlock(markdownPipeline, 0, 2)
+    const before = snapshot(markdownPipeline.context)
+
+    pasteText(pipeline, '**x**')
+    pasteText(markdownPipeline, '**x**')
+
+    expect(blockTexts(pipeline.context)).toEqual(['He**x**llo', 'World'])
+    expect(firstInlineBlock(markdownPipeline.context).content).toMatchObject([
+      { marks: { bold: false }, text: 'ab' },
+      { marks: { bold: true }, text: 'x' },
+      { marks: { bold: false }, text: 'cd' },
+    ])
+    assertUndoRedo(markdownPipeline, before)
+  })
+
+  test('keeps markdown hard line breaks in the same block', () => {
+    const pipeline = makePipeline()
+    focus(pipeline)
+
+    pasteText(pipeline, '- a\\\n  b\n- c')
+
+    expect(blockTypes(pipeline.context)).toEqual([
+      'bullet_list_item',
+      'bullet_list_item',
+    ])
+    expect(firstInlineBlock(pipeline.context).content).toMatchObject([
+      { text: 'a' },
+      { __type: 'line_break' },
+      { text: 'b' },
+    ])
+  })
+
+  test('keeps backslashes that escape nothing', () => {
+    const pipeline = makePipeline()
+    focus(pipeline)
+
+    pasteText(pipeline, 'C:\\Users\\me\n**b** \\*c\\*')
+
+    expect(blockTexts(pipeline.context)).toEqual(['C:\\Users\\me', 'b *c*'])
+  })
+
+  test('Mod+Shift+V keeps markdown as text', () => {
+    const pipeline = makePipeline()
+    focus(pipeline)
+
+    pressChord(pipeline, 'KeyV', true)
+    pasteText(pipeline, '# Title\n**b**')
+
+    expect(blockTypes(pipeline.context)).toEqual(['paragraph', 'paragraph'])
+    expect(blockTexts(pipeline.context)).toEqual(['# Title', '**b**'])
+  })
+
+  test.each([true, false])('autolink %s applies to every line', (autolink) => {
+    const pipeline = makePipeline({ autolink })
+    focus(pipeline)
+
+    pasteText(
+      pipeline,
+      'see https://liveblocks.io now\n`https://liveblocks.io`',
+    )
+
+    expect(blockTexts(pipeline.context)).toEqual([
+      'see https://liveblocks.io now',
+      'https://liveblocks.io',
+    ])
+    expect(firstInlineBlock(pipeline.context).content.some(isLinkNode)).toBe(
+      autolink,
+    )
+    expect(nthInlineBlock(pipeline.context, 1).content.some(isLinkNode)).toBe(
+      false,
+    )
+  })
+})

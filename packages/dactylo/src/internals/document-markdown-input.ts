@@ -15,6 +15,7 @@ import {
   MARKDOWN_CHECKBOX_LIST_ITEM_PATTERN,
   MARKDOWN_DECIMAL_LIST_TOKEN_PATTERN,
   MARKDOWN_DIVIDER_LINE_PATTERN,
+  MARKDOWN_ESCAPABLE_CHARACTER_PATTERN,
   MARKDOWN_HARD_LINE_BREAK,
   MARKDOWN_INLINE_WRAP_PAIRS,
   MARKDOWN_LINK_DESTINATION_DOUBLE_QUOTED_PATTERN,
@@ -725,7 +726,10 @@ export function createInlineContentFromMarkdownInput(
       continue
     }
 
-    if (source[index] === '\\' && source[index + 1] !== undefined) {
+    if (
+      source[index] === '\\' &&
+      MARKDOWN_ESCAPABLE_CHARACTER_PATTERN.test(source[index + 1] ?? '')
+    ) {
       text += source[index + 1]
       index += 2
       continue

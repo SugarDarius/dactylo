@@ -2440,8 +2440,8 @@ export type DactyloOptions = DactyloBaseOptions &
       /**
        * Resolves the text of {@link MentionNode}s for:
        *  - Copied mentions written to the clipboard as `text/plain` and `text/html`.
-       * Called once per copy with the distinct entity ids of the copied content.
-       * Unresolved mentions fall back to the mention character followed by the entity id.
+       *  - Called once per copy with the distinct entity ids of the copied content.
+       *  - Unresolved mentions fall back to the mention character followed by the entity id.
        *
        * @example
        * ```ts

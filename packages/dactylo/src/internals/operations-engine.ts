@@ -53,7 +53,12 @@ import {
   createBlockFromMarkdownInput,
   parseMarkdownStringToBlocksInput,
 } from './document-markdown-input'
-import { createDocumentSliceFromJson } from './document-slice'
+import {
+  createDocumentSliceFromJson,
+  createDocumentSliceFromPlainTextLines,
+  isUnformattedDocumentSlice,
+} from './document-slice'
+import type { DocumentSlice } from './document-slice'
 import type { EditorContext } from './editor-context'
 import { DactyloError } from './errors'
 import { ExitCodeMarkOpsBuilder } from './exit-code-mark-ops-builder'
@@ -118,6 +123,7 @@ import {
 } from './paste-document-slice-ops-builder'
 import type { PastedMention } from './paste-document-slice-ops-builder'
 import { PastePlainTextOpsBuilder } from './paste-plain-text-ops-builder'
+import { splitPlainText } from './plain-text'
 import { makeInitialPosition, makePosition } from './position'
 import { RemoveDiscussionOpsBuilder } from './remove-discussion-ops-builder'
 import type { RemoveDiscussionInput } from './remove-discussion-ops-builder'
@@ -233,6 +239,9 @@ export class OperationsEngine {
   /** Markdown shortcut ops builder. */
   readonly #markdownShortcutOpsBuilder: MarkdownShortcutOpsBuilder
 
+  /** Whether autolink detection is enabled. */
+  readonly #autolinkEnabled: boolean
+
   /** Autolink ops builder. */
   readonly #autolinkOpsBuilder: AutolinkOpsBuilder
 
@@ -272,6 +281,7 @@ export class OperationsEngine {
   constructor(options: OperationsEngineOptions) {
     this.#debug = options.debug ?? false
     this.#initialMetadata = options.initialMetadata
+    this.#autolinkEnabled = options.autolink.enabled
     this.#opsRuntime = makeOperationsRuntime()
 
     this.#marksOpsBuilder = new MarksOpsBuilder()
@@ -1109,13 +1119,38 @@ export class OperationsEngine {
     return this.#softBreakOpsBuilder.build(context)
   }
 
-  /** Builds operations for a pasted plain text. */
+  /**
+   * Builds operations for a pasted plain text. Blank lines are dropped.
+   *
+   *  - A single unformatted line is inserted at the caret and inherits its marks.
+   *  - Otherwise the text is pasted as a {@link DocumentSlice}.
+   */
   buildPlainTextPasteOps(
     context: EditorContext,
     /** Plain text data to paste. */
     data: TextPlainData,
+    opts: {
+      /** Whether markdown is interpreted. */
+      readonly markdown: boolean
+    },
   ): BuilderOpsIntent | null {
-    return this.#pastePlainTextOpsBuilder.build(context, { data })
+    const lines = splitPlainText(data.text).filter(
+      (line) => line.trim().length > 0,
+    )
+    const slice = createDocumentSliceFromPlainTextLines(lines, {
+      autolink: this.#autolinkEnabled,
+      initialMetadata: this.#initialMetadata,
+      markdown: opts.markdown,
+    })
+
+    if (slice.blocks.length === 0 || isUnformattedDocumentSlice(slice)) {
+      return this.#pastePlainTextOpsBuilder.build(context, {
+        data: { ...data, text: lines[0] ?? data.text },
+      })
+    }
+
+    const [intent] = this.#buildPasteSliceOps(context, slice) ?? [null]
+    return intent
   }
 
   /** Applies ops to a draft context, so follow-up ops are built against the post-apply document. */
@@ -1132,15 +1167,30 @@ export class OperationsEngine {
   /**
    * Builds operations to paste the {@link DocumentSlice} of {@link DactyloData} at the selection.
    *
-   * A range selection is deleted first, as when typing over it, then the slice is pasted
-   * at the resulting caret. Numbered lists are re-indexed after the paste.
-   *
    * Returns the intent and the pasted mentions.
    */
   buildPasteDocumentSliceOps(
     context: EditorContext,
     /** Dactylo data holding the document slice to paste. */
     data: DactyloData,
+  ): [BuilderOpsIntent, PastedMention[]] | null {
+    return this.#buildPasteSliceOps(
+      context,
+      createDocumentSliceFromJson(data.data, this.#initialMetadata),
+    )
+  }
+
+  /**
+   * Builds operations to paste a {@link DocumentSlice} at the selection.
+   *
+   * A range selection is deleted first, as when typing over it, then the slice is pasted
+   * at the resulting caret. Numbered lists are re-indexed after the paste.
+   *
+   * Returns the intent and the pasted mentions.
+   */
+  #buildPasteSliceOps(
+    context: EditorContext,
+    slice: DocumentSlice,
   ): [BuilderOpsIntent, PastedMention[]] | null {
     const { selection } = context
     if (!isSelectionActive(selection)) {
@@ -1159,7 +1209,7 @@ export class OperationsEngine {
 
     const pasted = buildPasteDocumentSliceOpsAtCaret(
       draft.state,
-      createDocumentSliceFromJson(data.data, this.#initialMetadata),
+      slice,
       resolvePasteDocumentSliceCaret(draft),
       this.#initialMetadata,
     )
